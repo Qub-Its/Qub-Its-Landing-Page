@@ -56,5 +56,10 @@ function solve(l, hands) {
 }
 for (const l of LESSONS.filter((x) => x.demo)) { check(`${l.id}: the instructor solves it`, () => { const t = solve(l, true); assert.ok(t !== null, 'not solved'); return `${t.toFixed(0)} s`; }); check(`${l.id}: it does not solve itself`, () => assert.equal(solve(l, false), null)); }
 
+check('a takeoff that settles back for a moment still counts from its first lift-off', () => {
+  const l = LESSONS.find((x) => x.id === 'takeoff'), r = createRunner(), c = newCtx(), s = (onGround, ias, agl) => ({ onGround, ias, agl, alt: 45 + agl, bank: 0, trim: 0, yoke: { pitch: 0 }, stallWarn: false, stalled: false });
+  for (const x of [s(true, 58, 0), s(false, 59, 1), s(true, 61, 0), s(false, 72, 1)]) r.tick(l, x, 0.1, c);
+  assert.equal(c.liftoff, 59); assert.ok(!l.lost.when(null, c)); assert.ok(r.tick(l, s(false, 74, 600), 0.1, c).held > 0);
+});
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

@@ -219,7 +219,8 @@ export function createRunner() {
       if (s.stallWarn) c.warned = true;
       // Height is counted from the first stall on.
       if (s.stalled && !c.stalled) { c.stalled = true; c.stallAlt = c.minAlt = s.alt; }
-      if (onGround && !s.onGround) c.liftoff = s.ias;
+      // The first one counts: settling back for a moment and leaving the ground again is not a second takeoff.
+      if (onGround && !s.onGround) c.liftoff ??= s.ias;
       onGround = s.onGround;
       const need = lesson.hold ?? 0, ok = !!lesson.check?.(s, c);
       held = ok ? held + dt : 0;
