@@ -16,6 +16,10 @@ import { createTape, LDG_FIELDS } from '../src/labs/ldg/lib/tape.js';
 import { alongFor, BANDS, scoreLanding } from '../src/labs/ldg/lib/scoring.js';
 import { createRecorder } from '../src/labs/shared/replay/recorder.js';
 
+import * as THREE from 'three';
+import { buildCity, reliefGeometry } from '../src/labs/shared/three/site.js';
+import { runwayFrame } from '../src/labs/shared/world/runway.js';
+
 let ok = 0, failed = 0;
 function check(name, fn) { try { fn(); ok++; console.log(`  ok   ${name}`); } catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.message}`); } }
 const near = (v, want, tol, what = '') => assert.ok(Math.abs(v - want) <= tol, `${what} ${v} is not ${want} ± ${tol}`);
@@ -62,6 +66,16 @@ for (const a of real) {
   });
   check(`${a.id}: the glide path clears the ground`, () => { for (let d = 400; d <= 15000; d += 50) for (const c of [-60, 0, 60]) { const [x, y] = ground(a, -d, c), path = (a.runway.aimM + d) * Math.tan(a.runway.gpDeg * RAD); assert.ok(t.height(x, y) < path - 15, `${d} m out: ground ${t.height(x, y).toFixed(0)}, path ${path.toFixed(0)}`); } });
 }
+for (const a of real) check(`${a.id}: buildings stand clear of the runways and of the glide path, and the shapes are light`, () => {
+  const t = terrain[a.id], rw = a.runway, city = buildCity(THREE, a, t).geometry.attributes.position, f = { along: 0, cross: 0 };
+  for (let i = 0; i < city.count; i++) {
+    const x = city.getX(i), y = -city.getZ(i), h = city.getY(i); assert.ok(Number.isFinite(x + y + h));
+    for (const r of [rw, ...a.others]) { const [ox, oy] = offset(rw, r); runwayFrame(r, x - ox, y - oy, f); if (f.along > -(r.displacedM ?? 0) && f.along < r.lengthM) assert.ok(Math.abs(f.cross) > 150, `${Math.round(f.cross)} m from ${r.id}`); }
+    runwayFrame(rw, x, y, f); if (f.along < 0 && Math.abs(f.cross) < 150) assert.ok(h < (rw.aimM - f.along) * Math.tan(rw.gpDeg * RAD) - 15);
+  }
+  const relief = reliefGeometry(THREE, t, ...offset(a.site.ref, rw)); for (const v of relief.attributes.position.array) assert.ok(Number.isFinite(v));
+  assert.ok(city.count / 3 + relief.index.count / 3 < 45000, `${city.count / 3 + relief.index.count / 3} triangles`);
+});
 check('San Francisco: bay under the approach, hills to the west', () => { const a = real[0], t = terrain.KSFO; for (const d of [900, 1500, 3000, 5000]) assert.ok(t.water(...ground(a, -d)), `${d}`); assert.ok(t.height(...offset(a.site.ref, { lat: 37.688, lon: -122.435 })) > 250); });
 check('New York: the sea to the south', () => { assert.ok(terrain.KJFK.water(0, -9000)); assert.ok(!terrain.KJFK.water(0, 6000)); });
 check('San Diego: the bay to the south and the ocean to the west', () => { assert.ok(terrain.KSAN.water(0, -1800)); assert.ok(terrain.KSAN.water(-12000, 0)); });

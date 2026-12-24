@@ -42,7 +42,7 @@ const PLACES = /** @type {Record<string, { name: { es: string, en: string }, tex
   },
   KJFK: {
     name: { es: 'Nueva York JFK', en: 'New York JFK' },
-    text: { es: 'Es la pista más larga de las tres. Llegas desde el Atlántico y pasas sobre la costa antes de tocar.', en: 'The longest runway of the three. You arrive from the Atlantic and cross the shore before touching down.' },
+    text: { es: 'Vienes del Atlántico, pasas sobre las casas de Long Island y cruzas un canal justo antes de la pista.', en: 'You come in from the Atlantic, pass over the houses of Long Island and cross a channel just before the runway.' },
     terminal: { lat: 40.6440, lon: -73.7825 }, towers: [{ lat: 40.7560, lon: -73.9790, n: 60, top: 330, spread: 1300 }, { lat: 40.7090, lon: -74.0110, n: 34, top: 380, spread: 500 }], hill: 0x5d7440,
   },
   KSAN: {

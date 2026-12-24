@@ -18,7 +18,7 @@
 <fieldset class="scenarios">
   <legend>{t.runway}</legend>
   {#each AIRPORTS as a (a.id)}
-    <label><input type="radio" name="airport" value={a.id} checked={session.airport === a.id} onchange={() => chooseAirport(a.id)} /><span>{a.name[lang]}{#if a.icao}<small>{t.runwayId(a.runway.id)}</small>{/if}</span></label>
+    <label><input type="radio" name="airport" value={a.id} checked={session.airport === a.id} onchange={() => chooseAirport(a.id)} /><span>{a.name[lang]}{#if a.icao}<small>{a.runway.id}</small>{/if}</span></label>
   {/each}
 </fieldset>
 <p>{activeAirport().text[lang]}{#if activeAirport().icao}{' '}{t.runwayFacts(activeAirport().runway.lengthM)}{/if}</p>

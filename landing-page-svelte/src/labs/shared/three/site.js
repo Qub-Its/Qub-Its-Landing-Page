@@ -46,6 +46,9 @@ void main() {
   float wet = mix(wide.g, texture2D(uMask, 0.5 + 0.5 * (p + wob) / uNear).r, inNear), soft = clamp(px / 60.0, 0.06, 0.45);
   float water = smoothstep(0.5 - soft, 0.5 + soft, wet) * (1.0 - smoothstep(4.0, 12.0, vHigh));
 
+  // Each half is worked out only where it shows.
+  vec3 col = vec3(0.0);
+  if (water < 0.995) {
   // City: blocks of roofs and gardens between streets, each detail gone before it gets smaller than the pixel.
   vec2 c = vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34), size = vec2(190.0, 95.0), block = floor(c / size), in_ = fract(c / size) * size;
   float street = min(min(in_.x, size.x - in_.x), min(in_.y, size.y - in_.y));
@@ -56,10 +59,12 @@ void main() {
   town = mix(town, vec3(0.115, 0.118, 0.122), (1.0 - smoothstep(5.0, 6.0 + px, street)) * mid * 0.85);
   vec3 green = mix(vec3(0.085, 0.135, 0.050), vec3(0.150, 0.170, 0.075), noise(p / 160.0));
   float parks = smoothstep(0.60, 0.72, noise(p / 900.0 + 3.0) * 0.8 + noise(p / 260.0) * 0.2);
-  vec3 col = mix(town, green, parks);
+  col = mix(town, green, parks);
   // Hills are bare or wooded.
-  vec3 wild = mix(uHill, vec3(0.070, 0.105, 0.045), smoothstep(0.42, 0.68, noise(p / 620.0) * 0.6 + noise(p / 170.0) * 0.4));
-  col = mix(col, wild, smoothstep(70.0, 170.0, vHigh + 60.0 * (noise(p / 1300.0) - 0.5)));
+  if (vHigh > 30.0) {
+    vec3 wild = mix(uHill, vec3(0.070, 0.105, 0.045), smoothstep(0.42, 0.68, noise(p / 620.0) * 0.6 + noise(p / 170.0) * 0.4));
+    col = mix(col, wild, smoothstep(70.0, 170.0, vHigh + 60.0 * (noise(p / 1300.0) - 0.5)));
+  }
   // Marsh and beach along the coast.
   col = mix(col, vec3(0.24, 0.21, 0.13), smoothstep(0.10, 0.42, wet));
 
@@ -76,17 +81,22 @@ void main() {
   col = mix(col, grass, 1.0 - smoothstep(420.0, 520.0, strip));
   col = mix(col, vec3(0.215, 0.215, 0.205) * (0.94 + 0.12 * hash(floor(p / 15.0)) * near_), max(apron * step(110.0, strip), taxi));
 
-  float grain = (noise(p / 60.0) - 0.5) * 0.22 * (1.0 - smoothstep(25.0, 60.0, px))
-    + (noise(p / 9.0) - 0.5) * 0.26 * (1.0 - smoothstep(4.0, 9.0, px)) + (noise(p / 1.6) - 0.5) * 0.26 * (1.0 - smoothstep(0.7, 1.6, px));
+  float grain = 0.0;
+  if (px < 60.0) grain += (noise(p / 60.0) - 0.5) * 0.22 * (1.0 - smoothstep(25.0, 60.0, px));
+  if (px < 9.0) grain += (noise(p / 9.0) - 0.5) * 0.26 * (1.0 - smoothstep(4.0, 9.0, px));
+  if (px < 1.6) grain += (noise(p / 1.6) - 0.5) * 0.26 * (1.0 - smoothstep(0.7, 1.6, px));
   col *= 1.0 + grain;
   // Slopes: brighter towards the sun. Level ground keeps its colour.
   col *= clamp(1.0 + 1.5 * (dot(normalize(vNormal2), uSun) - uSun.y), 0.45, 1.6);
+  }
 
+  if (water > 0.005) {
   // The sea mirrors the sky at low angles; ripples up close keep the sense of speed.
   float flat_ = 1.0 - clamp(-vWorld.y / max(length(vWorld), 1.0), 0.0, 1.0);
   float ripple = (noise(p / vec2(7.0, 11.0)) - 0.5) * (1.0 - smoothstep(3.0, 9.0, px)) + (noise(p / vec2(46.0, 70.0)) - 0.5) * (1.0 - smoothstep(18.0, 55.0, px)) + 0.6 * (noise(p / 700.0) - 0.5);
   vec3 sea = mix(vec3(0.030, 0.085, 0.105), uSky, 0.08 + 0.62 * pow(flat_, 7.0)) * (1.0 + 0.32 * ripple);
   col = mix(col, sea, water);
+  }
   gl_FragColor = vec4(mix(col, uFog, smoothstep(uFogNear, uFogFar, d)), 1.0);
   #include <colorspace_fragment>
 }`;
@@ -203,7 +213,7 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
   const material = (/** @type {any} */ o) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, ...o });
   const plane = new THREE.BufferGeometry(), E = 60000;
   plane.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-E, 0, E, E, 0, E, E, 0, -E, -E, 0, -E]), 3)); plane.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3)); plane.setIndex([0, 1, 2, 0, 2, 3]);
-  // Drawn first and without depth, so the runways can lie in the same plane.
+  // Without depth, so the runways can lie in the same plane; after the hills, so what they hide is not worked out.
   const ground = new THREE.Mesh(plane, material({ depthWrite: false })); ground.name = 'site-ground'; ground.renderOrder = -1; ground.frustumCulled = false;
   const group = new THREE.Group(); group.name = 'site';
   for (const r of airport.others) {
@@ -224,7 +234,7 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
       // Some private browsing modes change the pixels a page reads. The runway is level: if it is not, the hills are left out.
       const terrain = createTerrain(picture.px), honest = [0, 0.25, 0.5, 0.75, 1].every((k) => { const p = fromRunway(start, k * start.lengthM, 0, { x: 0, y: 0 }); return terrain.height(ox + p.x, oy + p.y) < 2; });
       if (!honest) return true;
-      const hills = new THREE.Mesh(reliefGeometry(THREE, terrain, ox, oy), material({})); hills.name = 'hills'; hills.renderOrder = -0.9; hills.frustumCulled = false; group.add(hills);
+      const hills = new THREE.Mesh(reliefGeometry(THREE, terrain, ox, oy), material({})); hills.name = 'hills'; hills.renderOrder = -1.5; hills.frustumCulled = false; group.add(hills);
       group.remove(city); city.geometry.dispose(); city.material.dispose(); city = buildCity(THREE, airport, terrain); group.add(city);
       return true;
     },

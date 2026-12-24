@@ -1,11 +1,12 @@
 // The world outside the cockpit for the flight labs: sky, fields, runway, hills, airport buildings and PAPI. Camera-relative:
 // setEye() puts the world at minus the eye position and the camera stays at the origin, so nothing jitters kilometres away
 // from the threshold. Takes THREE as a parameter (needs BackSide, BufferAttribute, BufferGeometry, Color, EqualStencilFunc,
-// Fog, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, Vector2–4).
+// Fog, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2–4).
 // Scene axes: x east, y up, −z north.
 import { papiState } from '../world/runway.js';
 import { buildRunway } from './runway.js';
 import { buildScenery } from './scenery.js';
+import { createSite, SITE_FOG } from './site.js';
 
 const RAD = Math.PI / 180;
 /** Colours of the day and distances of the haze, m. */
@@ -92,8 +93,8 @@ void main() {
 /** Frees the geometries and materials of a branch. @param {any} root */
 export const disposeTree = (root) => root.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); o.material?.dispose(); });
 
-/** @param {any} THREE @param {{ runway: Runway, layout: Layout, haze?: number }} o */
-export function buildOutdoor(THREE, { runway, layout, haze = DAY.haze }) {
+/** @param {any} THREE @param {{ runway: Runway, layout: Layout, airport?: import('../world/airports.js').Airport, haze?: number }} o airport: draws its real surroundings */
+export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }) {
   const scene = new THREE.Scene(), world = new THREE.Group();
   scene.add(world); scene.fog = new THREE.Fog(haze, DAY.fogNear, DAY.fogFar);
   /** Drawn only where no part of a cockpit was drawn before (see cockpit-view.js). */
@@ -112,7 +113,7 @@ export function buildOutdoor(THREE, { runway, layout, haze = DAY.haze }) {
   ground.rotation.x = -Math.PI / 2; ground.renderOrder = -1; ground.frustumCulled = false; scene.add(behind(ground));
 
   const lightMat = () => new THREE.ShaderMaterial({ vertexShader: LIGHT_VERT, fragmentShader: LIGHT_FRAG, transparent: true, depthWrite: false, uniforms: { uPxPerRad: { value: 1000 }, uMin: { value: 5 } } });
-  let field = /** @type {any} */ (null), papi = /** @type {any} */ (null), whites = -1, sinH = 0, cosH = 1, minPx = 5;
+  let site = /** @type {ReturnType<typeof createSite>|null} */ (null), field = /** @type {any} */ (null), papi = /** @type {any} */ (null), whites = -1, sinH = 0, cosH = 1, minPx = 5;
   // PAPI: four lights, white or red from the eye's angle.
   const setPapi = (/** @type {number} */ n) => {
     if (n === whites) return;
@@ -122,20 +123,29 @@ export function buildOutdoor(THREE, { runway, layout, haze = DAY.haze }) {
     for (let i = 0; i < 4; i++) { const w = i >= 4 - n; tint.setXYZ(i, 1, w ? 0.96 : 0.012, w ? 0.86 : 0.01); }
     tint.needsUpdate = true;
   };
-  /** Builds the airport of a runway in place of the one before. @param {Runway} next @param {Layout} plan */
-  function place(next, plan) {
+  /** Builds the airport of a runway in place of the one before. @param {Runway} next @param {Layout} plan @param {import('../world/airports.js').Airport} [real] without it, or without a site, the made-up plain */
+  function place(next, plan, real) {
+    if (site) { world.remove(site.group); scene.remove(site.ground); site.dispose(); site = null; }
+    const far = real?.site ? SITE_FOG : DAY;
+    scene.fog.near = far.fogNear; scene.fog.far = far.fogFar; ground.visible = !real?.site;
     if (field) { world.remove(field); disposeTree(field); }
     runway = next; sinH = Math.sin(next.hdg * RAD); cosH = Math.cos(next.hdg * RAD); whites = -1;
     ground.material.uniforms.uAlong.value.set(sinH, -cosH); ground.material.uniforms.uRunway.value.set(plan.length, 150, 0);
     field = new THREE.Group(); field.rotation.y = -next.hdg * RAD;
-    field.add(buildRunway(THREE, plan, { fog: haze, fogNear: DAY.fogNear, fogFar: DAY.fogFar }));
-    field.add(buildScenery(THREE, plan, { haze }));
+    field.add(buildRunway(THREE, plan, { fog: haze, fogNear: far.fogNear, fogFar: far.fogFar }));
+    if (!real?.site) field.add(buildScenery(THREE, plan, { haze }));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(plan.papi.flatMap((p) => [p.cross, 1, -p.along])), 3)); geo.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(12), 3));
     papi = new THREE.Points(geo, lightMat()); papi.frustumCulled = false; papi.renderOrder = 1; papi.material.uniforms.uMin.value = minPx; field.add(papi);
     world.add(behind(field));
+    if (real?.site) {
+      const here = site = createSite(THREE, real, { fog: haze, sky: DAY.sky, sun: new THREE.Vector3(...SUN) });
+      world.add(behind(here.group)); scene.add(behind(here.ground));
+      // Sea, hills and houses arrive a moment later; the flight does not wait for them.
+      here.load().then(() => { behind(here.group); });
+    }
   }
-  place(runway, layout);
+  place(runway, layout, airport);
 
   return {
     scene, place,
@@ -145,6 +155,7 @@ export function buildOutdoor(THREE, { runway, layout, haze = DAY.haze }) {
       ground.position.y = -h;
       const along = x * sinH + y * cosH;
       ground.material.uniforms.uEye.value.set(along, x * cosH - y * sinH);
+      site?.look(x, y, h);
       setPapi(papiState(runway, along, h));
       papi.material.uniforms.uPxPerRad.value = heightPx / (2 * Math.tan((fov * RAD) / 2));
     },
@@ -153,6 +164,6 @@ export function buildOutdoor(THREE, { runway, layout, haze = DAY.haze }) {
     /** Something else that stands in the world (x east, y up, −z north). @param {any} object */
     add(object) { world.add(behind(object)); },
     whites: () => whites,
-    dispose() { disposeTree(scene); },
+    dispose() { site?.dispose(); disposeTree(scene); },
   };
 }

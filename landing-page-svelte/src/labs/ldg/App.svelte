@@ -3,7 +3,6 @@
   import { onMount, tick, untrack } from 'svelte';
   import { seo } from '../../seo.js';
   import { createInput } from '../shared/input/input.js';
-  import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
   import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
   import { activeAirport, carryOn, chooseAirport, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
@@ -56,6 +55,7 @@
   const loadLate = () => Promise.all([import('./components/Debrief.svelte'), import('./components/ReplayBar.svelte')]).then(([a, b]) => { late = { Debrief: a.default, ReplayBar: b.default }; }).catch(() => { lateFailed = true; });
   let lateFailed = $state(false); // the connection failed: the flight goes on, only the result needs a reload
   const values = $state({ height: 0, vs: 0, ias: 0, pitch: 0, bank: 0, stickPitch: 0, stickRoll: 0, lever: 0, rudder: 0, auto: false, reverse: false });
+  let placed = /** @type {import('../shared/world/airports.js').Airport|null} */ (null); // airport that the view has built
   let filmed = -1, before = 0;
 
   /** One frame of the replay. */
@@ -136,6 +136,7 @@
     // The store pauses by itself when the page is hidden.
     if (session.mode === 'flying' && flight.paused) pause();
     if (session.mode === 'replay') { playback(); perf.add(cost.frame, performance.now() - cost.start, cost.sim); overlay(); return; }
+    if (view && placed !== activeAirport()) view.place(placed = activeAirport());
     before = performance.now();
     shot.fov = cockpit.update(s, session.mode === 'flying', aspect);
     if (view) {
@@ -162,7 +163,7 @@
     chooseAirport(params.get('airport'), false);
     toBriefing();
     import('./view3d/world3d.js')
-      .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
+      .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, airport: (placed = activeAirport()), debugFail: params.get('debug3d') === 'nowebgl' }))
       .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); return loadLate(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
     const off = onFrame(onframe), offTick = onTick(cockpit.feed), ro = new ResizeObserver(resize);

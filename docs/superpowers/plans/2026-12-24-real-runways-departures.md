@@ -1,7 +1,12 @@
 # Real runways and published departures — design and plan
 
 Date: 2026-12-24
-Status: **proposal, waiting for the owner's approval. Nothing is built.**
+Status: **approved by the owner on 2026-12-24, starting with the runways. Stage 1 (KSFO 28R, KJFK 31L, KSAN 27 for the A320 landing) is built on
+`claude/project-thread-4ua53x`, not published. Stages 2 to 4 are not started.**
+
+Differences from the proposal below: relief is already in stage 1, from USGS elevation data; the data lives in `shared/world/airports.data.js` and
+`shared/world/terrain/*.png`; the surroundings are drawn by `shared/three/site.js`. How it works is in `AGENTS.md`, "Real airports".
+Known limits: the radio altitude ignores the hills, buildings are approximate, and KSAN shows an RNAV path because its localizer has no glide slope.
 Owner's request: let the visitor choose well-known runways, and fly the manoeuvre that public charts publish for
 leaving a runway. Reader's version (Spanish): https://claude.ai/artifact/EYfC1dv7drpgVAnE8fCauF
 Sibling plan: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md` (737 MAX and Cessna take-off, another branch).

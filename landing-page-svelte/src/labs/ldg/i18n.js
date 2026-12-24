@@ -15,7 +15,7 @@ export const UI = {
     view: 'Vista desde la cabina', loading: 'Cargando la cabina…', reload: 'Recargar', failed: 'No se ha podido cargar el resultado',
     noWebgl: 'No se puede mostrar la vista 3D', noWebglText: 'Este navegador no tiene WebGL disponible. Activa la aceleración por hardware o prueba con otro navegador.',
     lost: 'La vista 3D se ha detenido', lostText: 'Recarga la página para volver a intentarlo.',
-    heading: 'Aterriza el A320', runway: 'Pista', runwayId: (/** @type {string} */ id) => `pista ${id}`,
+    heading: 'Aterriza el A320', runway: 'Pista',
     runwayFacts: (/** @type {number} */ m) => `Tienes ${(Math.round(m / 10) * 10).toLocaleString('es', { useGrouping: 'always' })} m para aterrizar.`, scenarios: 'Situación',
     brief: {
       final15: 'Estás a 1,5 millas náuticas de la pista, en la senda, con la velocidad controlada y sin viento.',
@@ -54,7 +54,7 @@ export const UI = {
     view: 'View from the cockpit', loading: 'Loading the cockpit…', reload: 'Reload', failed: 'The result could not be loaded',
     noWebgl: 'The 3D view cannot be shown', noWebglText: 'WebGL is not available in this browser. Turn on hardware acceleration or try another browser.',
     lost: 'The 3D view has stopped', lostText: 'Reload the page to try again.',
-    heading: 'Land the A320', runway: 'Runway', runwayId: (/** @type {string} */ id) => `runway ${id}`,
+    heading: 'Land the A320', runway: 'Runway',
     runwayFacts: (/** @type {number} */ m) => `You have ${(Math.round(m / 10) * 10).toLocaleString('en')} m to land.`, scenarios: 'Situation',
     brief: {
       final15: 'You are 1.5 nautical miles from the runway, on the glide path, with the speed under control and no wind.',
