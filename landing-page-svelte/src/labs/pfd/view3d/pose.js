@@ -51,3 +51,18 @@ export function aoaArc(p, n, r) {
   }
   return { points, angle: (ang * 180) / Math.PI };
 }
+
+/** Metres from the centre of gravity down to the wheels (gear extended). */
+export const GEAR_M = 4.2;
+const FT = 0.3048, RA_MAX = 2500;
+
+/**
+ * Metres from the centre of gravity down to the ground, to scale: wheels on the ground at radio altitude 0, and
+ * the height at 2500 ft held above it (radioAlt is null there), so the value is continuous through 2500 ft.
+ * @param {{radioAlt: number|null}} s
+ */
+export function groundDrop(s) {
+  const ra = s?.radioAlt;
+  const ft = ra == null || !Number.isFinite(ra) ? RA_MAX : Math.min(RA_MAX, Math.max(0, ra));
+  return GEAR_M + ft * FT;
+}

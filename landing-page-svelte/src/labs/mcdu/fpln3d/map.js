@@ -2,14 +2,14 @@
 // imports so the lazy chunk tree-shakes). 1 world unit = 1 NM horizontally; altitude exaggerated ×20.
 import {
   Box3, BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog,
-  GridHelper, Group, HemisphereLight, Line, LineBasicMaterial, LineCurve3, LineDashedMaterial, Mesh,
+  GridHelper, Group, HemisphereLight, LatheGeometry, Line, LineBasicMaterial, LineCurve3, LineDashedMaterial, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, RingGeometry,
   Scene, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer, CurvePath, DoubleSide,
 } from 'three';
 import { buildA320 } from '../../shared/three/aircraft.js';
 import { buildRoute, pointAt, runwayHeading } from './route.js';
 
-const THREE = { Group, Mesh, MeshStandardMaterial, Shape, Vector2, ExtrudeGeometry, CylinderGeometry, ConeGeometry, BoxGeometry };
+const THREE = { Group, Mesh, MeshStandardMaterial, Shape, Vector2, ExtrudeGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, LatheGeometry };
 // The plane is drawn at 8 % of the route's extent (min 6 NM): true scale would be a few pixels on a 1000 NM route.
 const FT_PER_NM = 6076, VEX = 20, RWY_X = 4, PLANE_NM = 6, PLANE_FRAC = 0.08, FLY_S = 20;
 const GREEN = 0x45df80, YELLOW = 0xf3e24c, CYAN = 0x3ccbe8, GREY = 0x97a5b1;
@@ -188,6 +188,7 @@ export async function createPlanMap(canvas, { onLabels, debugFail = false } = {}
       this.stop();
       disposeGroup(routeGroup);
       scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => x.dispose()); });
+      renderer.forceContextLoss(); // release the context now instead of at GC
       renderer.dispose();
     },
     get frames() { return frames; },

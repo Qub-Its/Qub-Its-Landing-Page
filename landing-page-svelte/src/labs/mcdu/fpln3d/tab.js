@@ -52,6 +52,9 @@ export function initPlanTab() {
       .catch((e) => setStatus(e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'));
   }
 
+  // A lost context (GPU reset, phone under memory pressure) would leave a frozen picture: show the error message.
+  canvas.addEventListener('webglcontextlost', () => { if (!map) return; const m = map; map = null; m.dispose(); setStatus('error'); });
+
   document.addEventListener('mcdu:tab', (e) => {
     selected = /** @type {CustomEvent} */ (e).detail === 'map';
     if (selected && !map && !loading) load();

@@ -16,6 +16,7 @@
 
   let canvas = $state(/** @type {HTMLCanvasElement|undefined} */ (undefined));
   let stage = $state(/** @type {HTMLDivElement|undefined} */ (undefined));
+  let labelsEl = $state(/** @type {HTMLDivElement|undefined} */ (undefined));
   let status = $state(/** @type {'loading'|'ready'|'nowebgl'|'error'} */ ('loading'));
   /** @type {Awaited<ReturnType<typeof import('../view3d/director.js').createDirector>> | null} */
   let view = null;
@@ -30,7 +31,7 @@
   function load() {
     status = 'loading';
     import('../view3d/director.js')
-      .then((m) => m.createDirector(/** @type {HTMLCanvasElement} */ (canvas), { debugFail: debug === 'nowebgl', reduced, screens }))
+      .then((m) => m.createDirector(/** @type {HTMLCanvasElement} */ (canvas), { debugFail: debug === 'nowebgl', reduced, screens, labelsEl }))
       .then((v) => {
         if (gone) { v.dispose(); return; }
         view = v;
@@ -75,9 +76,13 @@
     const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); });
     if (stage) { ro.observe(stage); io.observe(stage); }
     document.addEventListener('visibilitychange', sync);
+    // A lost context (GPU reset, phone under memory pressure) would leave a frozen picture: show the SVG fallback.
+    const onLost = () => { if (gone || !view) return; const v = view; view = null; v.dispose(); status = 'error'; };
+    canvas?.addEventListener('webglcontextlost', onLost);
     if (debug !== null) /** @type {any} */ (window).__g1000_3d = () => ({ status, scene: view?.scene ?? null, frames: view?.frames ?? 0 });
     return () => {
       gone = true;
+      canvas?.removeEventListener('webglcontextlost', onLost);
       ro.disconnect(); io.disconnect();
       document.removeEventListener('visibilitychange', sync);
       view?.dispose(); view = null;
@@ -87,6 +92,7 @@
 
 <div class="scene3d" bind:this={stage} data-status={status}>
   <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} onpointerup={tap} style:cursor={pickable ? 'pointer' : 'default'}></canvas>
+  <div class="s3d-lrus" bind:this={labelsEl} aria-hidden="true"></div>
   {#if status === 'nowebgl' || status === 'error'}
     <Fallback3d {lang} {scene} {cue} {pickable} {onpick} />
     <p class="s3d-note">{status === 'nowebgl' ? t.nowebgl : t.error3d}

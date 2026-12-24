@@ -1,13 +1,14 @@
 // WebGL scene for the labs' cockpit fly-in intro. The only intro module that imports three.js; loaded with a
 // dynamic import() by intro.js so three stays in its lazy chunk. Named imports so Vite can tree-shake three.
 import {
-  BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog, GridHelper, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Shape, ShapeGeometry, Vector2, Vector3, WebGLRenderer,
+  BackSide, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog, Group, HemisphereLight, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, ShaderMaterial, Shape, ShapeGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { buildA320 } from '../three/aircraft.js';
 import { buildCockpit, SCREENS } from '../three/cockpit.js';
-import { keyframes, cameraAt, veilAt, fovFor, DURATION } from './path.js';
+import { buildGroundGrid } from '../three/ground-grid.js';
+import { keyframes, cameraAt, veilAt, fovFor, handoff, settleAt, DURATION } from './path.js';
 
-const THREE = { BackSide, BoxGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, ShapeGeometry, Vector2 };
+const THREE = { BackSide, BoxGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector2, LatheGeometry };
 const DIM = 0x14303d; // the other displays: powered on, nothing to read
 
 // Stylised content for the target screen, so the last frame matches the page the overlay fades to.
@@ -44,9 +45,10 @@ function screenTexture(target) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{target?: 'pfd'|'mcdu', debugFail?: boolean}} [opts]
+ * @param {{target?: 'pfd'|'mcdu', debugFail?: boolean, getRect?: () => ({left: number, top: number, width: number, height: number}|null|undefined)}} [opts]
+ *   getRect: on-screen box of the real screen in the page; the fly-in ends framed on it
  */
-export async function createFlyin(canvas, { target = 'pfd', debugFail = false } = {}) {
+export async function createFlyin(canvas, { target = 'pfd', debugFail = false, getRect } = {}) {
   let renderer;
   try {
     if (debugFail) throw new Error('forced');
@@ -61,14 +63,18 @@ export async function createFlyin(canvas, { target = 'pfd', debugFail = false } 
   scene.fog = new Fog(0x9fc3e0, 200, 1400);
   scene.add(new HemisphereLight(0xe6f2ff, 0x6b4a2a, 1.3));
   const sun = new DirectionalLight(0xffffff, 1.6); sun.position.set(40, 80, 30); scene.add(sun);
-  const grid = new GridHelper(2000, 40, 0xc9a26b, 0xa77d4a); grid.position.y = -60; scene.add(grid);
+  const ground = buildGroundGrid(THREE, { cell: 50, fadeNear: 150, fadeFar: 900, fogNear: 200, fogFar: 1400 });
+  ground.position.y = -60; scene.add(ground);
 
   const plane = buildA320(THREE);
   plane.add(buildCockpit(THREE));
   scene.add(plane);
   plane.updateMatrixWorld(true);
   const screen = /** @type {import('three').Mesh} */ (plane.getObjectByName(SCREENS[target] ?? SCREENS.pfd));
-  const frames = keyframes(target, screen.getWorldPosition(new Vector3()).toArray(), screen.getWorldDirection(new Vector3()).toArray());
+  const screenPos = screen.getWorldPosition(new Vector3()).toArray(), screenNormal = screen.getWorldDirection(new Vector3()).toArray();
+  const screenW = /** @type {any} */ (screen.geometry).parameters.width;
+  let frames = keyframes(target, screenPos, screenNormal);
+  let shift = /** @type {[number, number]|null} */ (null), vw = 1, vh = 1;
   const windowMesh = plane.getObjectByName('cockpit');
   const mat = /** @type {import('three').MeshBasicMaterial} */ (screen.material);
   const dark = mat.color.clone(), lit = new Color(0xffffff);
@@ -82,6 +88,14 @@ export async function createFlyin(canvas, { target = 'pfd', debugFail = false } 
   const veil = new Mesh(new PlaneGeometry(2, 2), veilMat);
   veil.position.z = -0.06; veil.renderOrder = 999;
   cam.add(veil); scene.add(cam);
+  // Where the fly-in ends: on the real screen's box in the page. Measured on resize and again behind the veil
+  // at the cut, because the page may still be settling (fonts, late panels) when the intro starts.
+  let fitted = false;
+  const refit = () => {
+    const end = handoff({ rect: getRect?.(), vw, vh, fovDeg: cam.fov, screenW });
+    shift = end?.shift ?? null;
+    frames = keyframes(target, screenPos, screenNormal, end?.dist);
+  };
   let count = 0, raf = 0, last = 0, /** @type {(() => void)|null} */ finish = null;
   const pose = (t) => {
     last = t;
@@ -90,6 +104,11 @@ export async function createFlyin(canvas, { target = 'pfd', debugFail = false } 
     cam.lookAt(look[0], look[1], look[2]);
     if (windowMesh) windowMesh.visible = pos[2] < -16.4;
     mat.color.lerpColors(dark, lit, Math.min(1, Math.max(0, (t - 0.8) / 0.15)));
+    // Lens shift towards the real screen's place in the page, eased in after the cut.
+    if (!fitted && (veilAt(t) > 0.9 || settleAt(t) > 0)) { fitted = true; refit(); }
+    const k = shift ? settleAt(t) : 0;
+    if (k > 0) cam.setViewOffset(vw, vh, shift[0] * k, shift[1] * k, vw, vh);
+    else if (cam.view?.enabled) cam.clearViewOffset();
     veilMat.opacity = veilAt(t);
     veil.visible = veilMat.opacity > 0;
     renderer.render(scene, cam);
@@ -122,6 +141,8 @@ export async function createFlyin(canvas, { target = 'pfd', debugFail = false } 
       cam.aspect = w / Math.max(1, h);
       cam.fov = fovFor(cam.aspect);
       cam.updateProjectionMatrix();
+      vw = w; vh = Math.max(1, h);
+      refit();
       if (!raf) pose(last);
     },
     dispose() {

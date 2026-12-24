@@ -5,13 +5,13 @@
 import {
   Box3, BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, EdgesGeometry, Group,
   HemisphereLight, Line, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera,
-  PlaneGeometry, Raycaster, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
+  PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
   WebGLRenderer,
 } from 'three';
 import { buildC172Panel, SCREENS } from '../../shared/three/c172-panel.js';
 import { LRUS, FLOWS } from '../content/lru.js';
 import { frameBox, tweenFrame } from './camera.js';
-import { lruAt, flowPoint } from './explode-math.js';
+import { lruAt, flowPoint, padBox, placeLabels } from './explode-math.js';
 
 const THREE = { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, TorusGeometry };
 const FOV = 40;
@@ -19,9 +19,9 @@ const LRU_COLORS = { gdu: 0x2c3a46, gia: 0x3d5a6c, ahrs: 0x6c4f8a, gmu: 0x6c4f8a
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ debugFail?: boolean, reduced?: boolean, screens?: () => Partial<Record<'pfd'|'mfd', SVGSVGElement|null>> }} [opts]
+ * @param {{ debugFail?: boolean, reduced?: boolean, labelsEl?: HTMLElement|null, screens?: () => Partial<Record<'pfd'|'mfd', SVGSVGElement|null>> }} [opts]
  */
-export async function createDirector(canvas, { debugFail = false, reduced = false, screens = () => ({}) } = {}) {
+export async function createDirector(canvas, { debugFail = false, reduced = false, labelsEl = null, screens = () => ({}) } = {}) {
   let renderer;
   try {
     if (debugFail) throw new Error('forced');
@@ -44,10 +44,13 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
   const tex = {};
   for (const [key, name] of Object.entries(SCREENS)) {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 768;
+    const g2 = c.getContext('2d');
+    if (g2) { g2.fillStyle = '#05080a'; g2.fillRect(0, 0, c.width, c.height); }
     const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace;
-    tex[key] = { canvas: c, texture: t, busy: false };
+    const material = new MeshBasicMaterial({ map: t, toneMapped: false });
+    tex[key] = { canvas: c, texture: t, material, busy: false };
     const mesh = /** @type {any} */ (panel.getObjectByName(name));
-    mesh.material = new MeshBasicMaterial({ map: t, toneMapped: false });
+    mesh.material = material;
   }
   let lastTex = 0;
   function refreshScreens(now) {
@@ -83,7 +86,13 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
     m.userData.part = l.part;
     const edges = new LineSegments(new EdgesGeometry(m.geometry), new LineBasicMaterial({ color: 0x9fb3c2 }));
     m.add(edges);
-    m.add(label(l.model, l.size[1] / 2 + 0.08));
+    // The two displays show the live G1000, so the exploded view reads as the same system as the cockpit.
+    const live = l.id === 'gdu1' ? tex.pfd : l.id === 'gdu2' ? tex.mfd : null;
+    if (live) {
+      const face = new Mesh(new PlaneGeometry(l.size[1] * 0.88 * (4 / 3), l.size[1] * 0.88), live.material);
+      face.position.z = l.size[2] / 2 + 0.002;
+      m.add(face);
+    }
     lruGroup.add(m);
     lruMesh[l.id] = m;
   }
@@ -96,15 +105,40 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
     return { f, line, pulses, phase: k * 0.23 };
   });
 
-  /** Canvas-texture sprite with a short text (LRU model name). */
-  function label(text, y) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d');
-    if (ctx) { ctx.fillStyle = '#e4eaef'; ctx.font = 'bold 30px B612, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(text, 128, 42); }
-    const sp = new Sprite(new SpriteMaterial({ map: new CanvasTexture(c), transparent: true, depthTest: false }));
-    sp.scale.set(0.36, 0.09, 1);
-    sp.position.y = y;
-    return sp;
+  // Unit names as HTML over the canvas (sharp at any size, page font), placed each time the picture changes.
+  const labels = LRUS.map((l) => {
+    const el = document.createElement('span');
+    el.className = 's3d-lru';
+    el.textContent = l.model;
+    el.style.opacity = '0';
+    labelsEl?.append(el);
+    return { l, el, w: 0, css: '' };
+  });
+  if (labelsEl) labelsEl.hidden = true; // shown by setScene('explode')
+  let labelsDirty = true, viewW = 1, viewH = 1;
+  const corner = new Vector3();
+  function layoutLabels(p) {
+    if (!labelsEl) return;
+    const items = [];
+    for (const lb of labels) {
+      if (!lb.w) lb.w = lb.el.offsetWidth;
+      const m = lruMesh[lb.l.id], hy = lb.l.size[1] / 2;
+      corner.set(m.position.x, m.position.y + hy, m.position.z).project(camera);
+      const x = (corner.x + 1) / 2 * viewW, top = (1 - corner.y) / 2 * viewH, behind = corner.z > 1;
+      corner.set(m.position.x, m.position.y - hy, m.position.z).project(camera);
+      const bottom = (1 - corner.y) / 2 * viewH;
+      if (!behind && x > 0 && x < viewW && bottom > 0 && top < viewH) items.push({ id: lb.l.id, x, top, bottom, w: lb.w });
+    }
+    const at = placeLabels(items);
+    for (const lb of labels) {
+      const a = at[lb.l.id];
+      const css = a && p > 0.85 ? `1|translate(${Math.round(a.x)}px,${Math.round(a.y)}px)` : '0|';
+      if (css === lb.css) continue;
+      lb.css = css;
+      const [o, tr] = css.split('|');
+      lb.el.style.opacity = o;
+      if (tr) lb.el.style.transform = tr;
+    }
   }
 
   // ---------- highlight halo (pulsing cyan box around the cue target)
@@ -122,9 +156,10 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
   let frames = 0;
   const current = () => (sceneId === 'cockpit' ? cockpit : explode);
 
+  const tmpBox = new Box3(), tmpSize = new Vector3(), lookAt = new Vector3();
   function boxOf(obj) {
     obj.updateMatrixWorld(true);
-    const b = new Box3().setFromObject(obj);
+    const b = tmpBox.setFromObject(obj);
     return { min: /** @type {[number,number,number]} */ (b.min.toArray()), max: /** @type {[number,number,number]} */ (b.max.toArray()) };
   }
   /** Framing box of the FINAL exploded layout (the live meshes start packed at the origin). */
@@ -154,7 +189,8 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
       const flow = FLOWS.find((f) => f.id === focus);
       if (flow) { focusFlow = flow.id; obj = lruGroup; }
       else obj = focus === 'all' ? lruGroup : lruMesh[focus] ?? lruGroup;
-      box = explodedBox(obj === lruGroup ? LRUS : LRUS.filter((l) => l.id === focus));
+      // One unit: keep its neighbours in view instead of filling the picture with a single face.
+      box = obj === lruGroup ? explodedBox(LRUS) : padBox(explodedBox(LRUS.filter((l) => l.id === focus)), [1.5, 0.85, 0]);
     } else obj = focus === 'panel' ? panel : sc.getObjectByName(focus) ?? panel;
     if (obj !== lruGroup && obj !== panel) haloTarget = obj;
     sc.add(halo);
@@ -166,6 +202,8 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
     sceneId = id;
     if (id === 'explode') explodeT0 = performance.now();
     halo.visible = false;
+    if (labelsEl) labelsEl.hidden = id !== 'explode';
+    labelsDirty = true;
   }
 
   /** Cockpit only: flies into a screen (before the 2D G1000 crossfades in). */
@@ -189,27 +227,36 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
 
   function frame(now) {
     const c = tweenAt(now);
-    if ((now - tween0) / tweenMs >= 1) { tweenDone(); tweenDone = () => {}; }
+    const moving = (now - tween0) / tweenMs < 1;
+    if (!moving) { tweenDone(); tweenDone = () => {}; }
     camera.position.set(...c.pos);
-    camera.lookAt(new Vector3(...c.target));
+    camera.lookAt(lookAt.set(...c.target));
+    refreshScreens(now);
     if (sceneId === 'explode') {
       const p = reduced ? 1 : Math.min(1, (now - explodeT0) / 2400);
       for (const l of LRUS) lruMesh[l.id].position.set(...lruAt(l, p));
+      // Reduced motion: the flows stay drawn with their pulses parked along them.
+      const clock = reduced ? 0 : now / 2600;
       for (const fl of flows) {
         const on = !focusFlow || focusFlow === fl.f.id;
         /** @type {any} */ (fl.line.material).opacity = p < 1 ? 0 : on ? (focusFlow ? 1 : 0.45) : 0.08;
         fl.pulses.forEach((s, i) => {
           s.visible = p >= 1 && on;
-          s.position.set(...flowPoint(fl.f.path, (now / 2600 + fl.phase + i / 3) % 1));
+          s.position.set(...flowPoint(fl.f.path, (clock + fl.phase + i / 3) % 1));
         });
       }
-    } else refreshScreens(now);
+      if (moving || p < 1 || labelsDirty) {
+        camera.updateMatrixWorld();
+        layoutLabels(p);
+        labelsDirty = p < 1 || moving; // one more pass after the last moving frame
+      }
+    }
     if (haloTarget && halo.visible) {
-      const b = new Box3().setFromObject(haloTarget);
+      const b = tmpBox.setFromObject(haloTarget);
       b.getCenter(halo.position);
-      const size = b.getSize(new Vector3());
+      const size = b.getSize(tmpSize);
       halo.scale.set(size.x + 0.02, size.y + 0.02, size.z + 0.02);
-      /** @type {any} */ (halo.material).opacity = 0.55 + 0.45 * Math.sin(now / 220);
+      /** @type {any} */ (halo.material).opacity = reduced ? 0.9 : 0.55 + 0.45 * Math.sin(now / 220);
     }
     renderer.render(current(), camera);
     frames++;
@@ -225,6 +272,8 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      viewW = w; viewH = h; labelsDirty = true;
+      for (const lb of labels) lb.w = 0;
     },
     start() { if (raf == null) raf = requestAnimationFrame(frame); },
     stop() { if (raf != null) cancelAnimationFrame(raf); raf = null; },
@@ -233,6 +282,8 @@ export async function createDirector(canvas, { debugFail = false, reduced = fals
       raf = null;
       tweenDone();
       for (const sc of [cockpit, explode]) sc.traverse((o) => { /** @type {any} */ (o).geometry?.dispose?.(); const m = /** @type {any} */ (o).material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.dispose?.(); }); });
+      for (const lb of labels) lb.el.remove();
+      renderer.forceContextLoss(); // release the context now instead of at GC
       renderer.dispose();
     },
   };

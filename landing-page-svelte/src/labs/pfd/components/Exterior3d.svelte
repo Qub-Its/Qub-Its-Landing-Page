@@ -66,12 +66,16 @@
     const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync(); });
     if (stage) { ro.observe(stage); io.observe(stage); }
     document.addEventListener('visibilitychange', sync);
+    // A lost context (GPU reset, phone under memory pressure) would leave a frozen picture: show the message.
+    const onLost = () => { if (gone || !view) return; const v = view; view = null; v.dispose(); status = 'error'; };
+    canvas?.addEventListener('webglcontextlost', onLost);
     if (debug !== null) {
       /** @type {any} */ (window).__pfd3dFrames = () => view?.frames ?? 0;
       /** @type {any} */ (window).__pfd3dCam = () => view?.cameraPosition ?? null;
     }
     return () => {
       gone = true;
+      canvas?.removeEventListener('webglcontextlost', onLost);
       ro.disconnect(); io.disconnect();
       document.removeEventListener('visibilitychange', sync);
       view?.dispose(); view = null;

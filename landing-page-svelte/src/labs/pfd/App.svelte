@@ -59,7 +59,17 @@
   function saveView3d() {
     try { localStorage.setItem(VIEW3D_KEY, JSON.stringify(view3d)); } catch { /* storage unavailable */ }
   }
-  function toggle3d() { view3d.open = !view3d.open; if (view3d.open) view3dMounted = true; saveView3d(); }
+  // Opening must show the view: wide screens dock it beside the PFD (panel collapsed to its rail), the rest
+  // scroll to it.
+  function toggle3d() {
+    view3d.open = !view3d.open;
+    saveView3d();
+    if (!view3d.open) return;
+    view3dMounted = true;
+    if (window.matchMedia('(min-width: 1100px)').matches) setCollapsed(true);
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tick().then(() => document.querySelector('.ext3d')?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
+  }
   function setCamera3d(id) { view3d.camera = id; saveView3d(); }
   /** × inside the window: close and give focus back to the header toggle (the window becomes hidden). */
   function close3d() { toggle3d(); tick().then(() => /** @type {HTMLElement|null} */ (document.querySelector('[data-3d]'))?.focus()); }
@@ -266,8 +276,8 @@
 
     <Pfd s={flight} {explain} {highlight} {onpart} label={t.pfdLabel} />
     <div class="sim-side">
-      <Fcu {lang} />
       {#if view3dMounted}<Exterior3d {lang} open={view3d.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
+      <Fcu {lang} />
       <Controls {lang} />
     </div>
 

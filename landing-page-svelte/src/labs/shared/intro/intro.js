@@ -11,6 +11,8 @@ const TEXT = {
   es: { title: 'Entrando a la cabina del A320…', skip: 'Saltar intro', label: 'Intro de cabina' },
   en: { title: 'Entering the A320 cockpit…', skip: 'Skip intro', label: 'Cockpit intro' },
 };
+// The real screen in each trainer: the fly-in ends framed on it, so the fade to the page is a match cut.
+const SCREEN_SEL = { pfd: '.bezel', mcdu: '#mcdu .screen' };
 const query = () => new URLSearchParams(location.search);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const readSeen = () => { try { return localStorage.getItem(KEY); } catch { return undefined; } };
@@ -73,7 +75,7 @@ export async function maybeIntro({ target = 'pfd', lang = 'es', force = false } 
   try {
     const canvas = /** @type {HTMLCanvasElement} */ (el.querySelector('canvas'));
     const load = import('./flyin.js')
-      .then((m) => m.createFlyin(canvas, { target, debugFail: q.get('debug3d') === 'nowebgl' }))
+      .then((m) => m.createFlyin(canvas, { target, debugFail: q.get('debug3d') === 'nowebgl', getRect: () => document.querySelector(SCREEN_SEL[target] ?? SCREEN_SEL.pfd)?.getBoundingClientRect() }))
       .then((v) => { if (abandoned) { v.dispose(); return null; } return v; });
     view = (await Promise.race([load, wait(LOAD_MS), skipP]).catch(() => null)) || null;
     if (!view) abandoned = true;

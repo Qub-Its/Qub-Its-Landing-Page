@@ -1,7 +1,7 @@
 // Checks for the PFD 3D exterior view: pose math, consistency with the sim, procedural model.
 // Run from landing-page-svelte/:  node scripts/check-pfd-3d.mjs
 import assert from 'node:assert/strict';
-import { poseFrom, rotate, aoaArc } from '../src/labs/pfd/view3d/pose.js';
+import { poseFrom, rotate, aoaArc, groundDrop, GEAR_M } from '../src/labs/pfd/view3d/pose.js';
 import { createInitialState } from '../src/labs/pfd/lib/schema.js';
 import { step, applyStick } from '../src/labs/pfd/lib/sim.js';
 import { applyScenario } from '../src/labs/pfd/lib/scenarios.js';
@@ -81,6 +81,27 @@ await check('A320 model: real proportions, nose toward −z', () => {
   assert.ok(wl.max.x < 0, 'left wing on −x');
   const fin = new THREE.Box3().setFromObject(g.getObjectByName('fin')).getCenter(new THREE.Vector3());
   assert.ok(fin.z > 10 && fin.y > 3, `fin centre ${fin.toArray()}`);
+});
+
+await check('groundDrop: wheels on the ground at RA 0, to scale, continuous through 2500 ft', () => {
+  near(groundDrop({ radioAlt: 0 }), GEAR_M);
+  near(groundDrop({ radioAlt: 1000 }), GEAR_M + 304.8, 1e-9);
+  near(groundDrop({ radioAlt: null }), groundDrop({ radioAlt: 2500 }));
+  near(groundDrop({ radioAlt: NaN }), groundDrop({ radioAlt: null }));
+  assert.ok(groundDrop({ radioAlt: -5 }) === GEAR_M);
+});
+await check('takeoff scenario starts on the ground (radio altitude 0), cruise has no radio altitude', () => {
+  const s = createInitialState(); applyScenario(s, 'takeoff'); step(s, 1 / 30);
+  assert.equal(s.radioAlt, 0);
+  const c = createInitialState(); step(c, 1 / 30);
+  assert.equal(c.radioAlt, null);
+});
+await check('model: gear group hidden by default, wheels GEAR_M below the CG', async () => {
+  const THREE = await import('three');
+  const { buildA320 } = await import('../src/labs/shared/three/aircraft.js');
+  const gear = buildA320(THREE).getObjectByName('gear');
+  assert.ok(gear && gear.visible === false);
+  near(new THREE.Box3().setFromObject(gear).min.y, -GEAR_M, 1e-6);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
