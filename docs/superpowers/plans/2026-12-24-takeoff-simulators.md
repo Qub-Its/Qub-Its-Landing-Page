@@ -193,7 +193,7 @@ Faces are painted once on one 1,024 px sheet from the scales in `layout.js`; nee
 
 ### Task 9: "Cabina" view and short-field lesson
 
-**Files:** create `src/labs/c172/view3d/cockpit3d.js`, `components/Cockpit3d.svelte`; modify `c172/App.svelte`, `i18n.js`, `lib/{maneuver.svelte,input-profile}.js`, `content/{lessons,controls}.js`, `c172.css`; test `check-c172-content.mjs`.
+**Files:** create `src/labs/c172/view3d/cockpit3d.js`, `components/Cockpit3d.svelte`; modify `c172/App.svelte`, `i18n.js`, `lib/{maneuver.svelte,input-profile}.js`, `content/{lessons,guide}.js`, `c172.css`; test `check-c172-content.mjs`.
 
 **Interfaces — consumes:** `createCockpitView`, `buildOutdoor`, `buildDeckC172`. **Produces:** `createCockpit3d(canvas, getState, { debugFail })`; setting `qubits.c172.cockpit` (`'1'`/`'0'`); lesson `shortField`.
 
