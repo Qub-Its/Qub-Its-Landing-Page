@@ -60,8 +60,8 @@ export function instructor(s, target, dt) {
   };
   const holdSpeedByThrottle = (ias) => {
     const e = ias - s.ias;
-    const out = m.thr + e * 0.06 - m.accel * 0.12;
-    if (out > 0 && out < 1) m.thr = clamp(m.thr + e * 0.02 * dt, 0, 1);
+    const out = m.thr + e * 0.1 - m.accel * 0.3;
+    if (out > 0 && out < 1) m.thr = clamp(m.thr + e * 0.04 * dt, 0, 1);
     cmd.throttle = clamp(out, 0, 1);
   };
 
