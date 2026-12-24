@@ -134,7 +134,7 @@
         <h1>Aterriza el A320</h1>
         <p>Estás a 1,5 millas náuticas de la pista, ya en la senda y con la velocidad controlada. En esta prueba solo cuenta el <strong>cabeceo</strong>: el avión se mantiene centrado y frena solo.</p>
         <ol>
-          <li>Deja que baje sin tocar nada durante la bajada.</li>
+          <li>No toques nada durante la bajada.</li>
           <li>Entre <strong>40 y 30 ft</strong> empieza a tirar con suavidad para frenar el descenso.</li>
           <li>A <strong>20 ft</strong> pon el empuje a ralentí.</li>
         </ol>
