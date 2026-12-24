@@ -1,16 +1,17 @@
 <script>
   // Right-hand panel (bottom sheet at ≤ 980px): Guía tab (explain card, colour legend, reading concepts)
-  // and Ejercicios tab (rendered by the `exercises` snippet from App).
+  // and the Ejercicios and Maniobras tabs (rendered by the `exercises` / `maneuvers` snippets from App).
   import ExplainCard from './ExplainCard.svelte';
   import { LEGEND, GUIDE } from '../content/guide.js';
   import { glossHtml } from '../content/glossary.js';
   import { UI } from '../i18n.js';
 
   /**
-   * @type {{ lang: 'es'|'en', tab: 'guide'|'ex', open: boolean, part: string|null, explain: boolean,
-   *   onclearpart: () => void, onclose: () => void, oncollapse: () => void, exercises: import('svelte').Snippet }}
+   * @type {{ lang: 'es'|'en', tab: 'guide'|'ex'|'man', open: boolean, part: string|null, explain: boolean,
+   *   onclearpart: () => void, onclose: () => void, oncollapse: () => void, exercises: import('svelte').Snippet,
+   *   maneuvers: import('svelte').Snippet }}
    */
-  let { lang, tab = $bindable(), open, part, explain, onclearpart, onclose, oncollapse, exercises } = $props();
+  let { lang, tab = $bindable(), open, part, explain, onclearpart, onclose, oncollapse, exercises, maneuvers } = $props();
 
   const t = $derived(UI[lang]);
   const sections = $derived(GUIDE[lang]);
@@ -20,6 +21,7 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tabGuide" aria-selected={tab === 'guide'} aria-controls="guideBody" onclick={() => (tab = 'guide')}>{t.guide}</button>
     <button class="tab" role="tab" id="tabEx" aria-selected={tab === 'ex'} aria-controls="exBody" onclick={() => (tab = 'ex')}>{t.exercises}</button>
+    <button class="tab" role="tab" id="tabMan" aria-selected={tab === 'man'} aria-controls="manBody" onclick={() => (tab = 'man')}>{t.maneuvers}</button>
     <button class="collapse-panel" type="button" data-collapse aria-controls="panel" aria-expanded="true" aria-label={t.collapsePanel}
       title={t.collapsePanel} onclick={oncollapse}>»</button>
     <button class="close-sheet" aria-label={t.closePanel} onclick={onclose}>×</button>
@@ -57,5 +59,9 @@
 
   <div class="tabbody" id="exBody" role="tabpanel" aria-labelledby="tabEx" hidden={tab !== 'ex'}>
     {@render exercises()}
+  </div>
+
+  <div class="tabbody" id="manBody" role="tabpanel" aria-labelledby="tabMan" hidden={tab !== 'man'}>
+    {@render maneuvers()}
   </div>
 </aside>

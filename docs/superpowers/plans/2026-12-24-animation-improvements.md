@@ -1,7 +1,7 @@
 # Labs — animation and polish improvements plan
 
 Date: 2026-12-24
-Status: Phase 1 implemented (plus a redesigned A320 model and its landing gear / ground shadow from Phase 2 item 4); Phases 2–4 proposed
+Status: Phases 1 and 2 implemented (plus a redesigned A320 model and the PFD Manoeuvres mode); Phases 3–4 proposed
 
 ## How this was audited
 

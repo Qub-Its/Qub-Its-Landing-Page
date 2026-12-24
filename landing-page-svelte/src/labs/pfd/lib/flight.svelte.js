@@ -77,6 +77,12 @@ export function stop() {
   document.removeEventListener('visibilitychange', onVisibility);
 }
 
+/** After writing the state from outside the loop (a manoeuvre set-up): restart the step timing and the blend. */
+export function resync() {
+  acc = 0;
+  snap();
+}
+
 export function togglePause() {
   flight.paused = !flight.paused;
 }
