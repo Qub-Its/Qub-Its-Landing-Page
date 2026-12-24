@@ -188,8 +188,8 @@ panel (beginners, small screens, screen readers).
 | Pause / view | `P` / `C` | Buttons |
 
 Keys are ignored while an input has focus or with Ctrl/Meta/Alt. Phone: landscape is recommended (hint, not
-enforced); in portrait the simulator stacks SVG, then yoke pad (right thumb) and throttle (left thumb). Gamepad and
-device tilt are MVP2.
+enforced); in portrait the simulator stacks SVG, then yoke pad (right thumb) and throttle (left thumb). A
+standard gamepad works from the MVP through the shared input layer; remapping and device tilt are MVP2.
 
 ## Flight model
 
@@ -277,12 +277,12 @@ landing-page-svelte/
       aircraft.js       constants: speeds, limits, coefficients, tables (the only place numbers live)
       schema.js         state shape + createInitialState()
       layout.js         SVG regions, dial centres, scales, colours
-      atmosphere.js     ISA helpers
       sim.js            step(state, dt), control setters, derived values (pure)
       scenarios.js      SCENARIO_LIST, applyScenario(state, id)
       world.js          airport, runway, pattern geometry (fictional)
       outside.js        pure projection for the SVG windshield
       interp.js         render interpolation fields
+      input-profile.js  this lab's changes to the shared default bindings
       instructor.js     pilot laws (pure)
       maneuvers.js      manoeuvre definitions, tolerances, tips
       flight.svelte.js  the ONLY flight store + fixed-step loop
@@ -334,7 +334,7 @@ constant wind, failures, other traffic, ATC, night, terrain, weight and balance,
 
 - **MVP2:** rudder lessons (takeoff directional control, coordinated turns, slips), crosswind takeoff and landing,
   full traffic pattern scored leg by leg, ground effect, engine-failure glide to the runway, engine and stall-horn
-  sound (opt-in), gamepad and device tilt, a C172 version of the cockpit intro.
+  sound (opt-in), controller remapping and device tilt, a C172 version of the cockpit intro.
 - **MVP3:** VOR tracking and a short cross-country tied to the E6B trainer; a glass-panel skin reusing the G1000
   course's displays; C152 and PA-28 skins (constants table + panel variations); weight and balance.
 
@@ -356,6 +356,8 @@ constant wind, failures, other traffic, ATC, night, terrain, weight and balance,
 - Aircraft: 172S with the analogue panel. Confirmed.
 - Rudder: auto-rudder on by default, rudder lessons in MVP2. Confirmed.
 - Sound: opt-in, in MVP2. Confirmed.
+- Order: built after Phases 0 and 1 of the landing simulator, on its shared input, runway, atmosphere and touchdown
+  modules (see the plan's "Prerequisite"). Confirmed.
 
 ## Open questions for the owner
 

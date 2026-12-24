@@ -420,7 +420,10 @@ export function ilsDeviation(rw, along, cross, heightM, out) {}   // → out.loc
 /** Four PAPI units for a 3° path: unit angles gp − 0.50, gp − 0.17, gp + 0.17, gp + 0.50 (2.50 / 2.83 / 3.17 / 3.50).
  *  @returns number of WHITE lights seen from that eye position, 0…4 (2 = on path). */
 export function papiState(rw, along, heightM) {}
-/** Everything the runway shader and the light builder need, in runway metres. */
+/** Everything the runway shader and the light builder need, in runway metres. The values shown are for SQ07; they are
+ *  DERIVED from `rw`, never fixed: designation from id, aim and PAPI from aimM, stripes from widthM (12 at 45 m, 8 at
+ *  30 m), marking widths and offsets scaled by widthM / 45, touchdown-zone pairs only up to lengthM / 2 − 270.
+ *  The C172 lab passes a 1,585 × 30 m runway with aimM 300. */
 export function runwayLayout(rw) {}
 // → { length, width, threshold: {from: 6, len: 30, stripes: 12}, designation: {text: '07', at: 48, height: 18},
 //     centre: {from: 78, stripe: 30, gap: 20}, aim: {at: 400, len: 45, width: 10, offset: 9},
@@ -448,6 +451,8 @@ export function radialDeadzone(x, y, dz, out) {}    // → out.x, out.y
 export function expo(v, e) {}                       // (1 − e)·v + e·v³
 export function normalizeAxis(raw, calib) {}        // calib = { rest, min, max, invert }; rest ≈ −1 → unipolar 0…1
 // bindings.js (pure)
+/** Another lab passes a profile: { keys?, axes?, buttons? } merged over the defaults below (e.g. the C172 lab puts trim on
+ *  buttons 14 / 15). Order: defaults < profile < stored overrides. Actions a lab does not use are simply ignored by it. */
 export const DEFAULT_KEYS;                          // { [event.code + modifiers]: action } per the table below
 export const STANDARD_GAMEPAD;                      // { axes: {...}, buttons: {...} } per the table below
 export function mergeBindings(defaults, stored) {}  // stored = the qubits.input.v1 object (validated)
@@ -457,7 +462,7 @@ export function resolve(bindings, snapshot, prev, frame) {}
 export function loadStored(storage) {} export function saveStored(obj, storage) {}
 // gamepad.js / keyboard.js / pointer.js (DOM): fill the snapshot. gamepad.js takes `getGamepads` as a parameter (tests).
 // input.js (DOM facade)
-export function createInput({ target, getGamepads = () => navigator.getGamepads?.() ?? [] }) {}
+export function createInput({ target, profile = {}, getGamepads = () => navigator.getGamepads?.() ?? [] }) {}
 // → { poll(nowMs) → frame, devices() → [{ id, mapping, kind: 'standard'|'other', axes, buttons }],
 //     capture(cb) → cancel   (next moved axis or pressed button/key: cb({ device, type: 'axis'|'button'|'key', index|code })),
 //     bindings, setBinding(...), resetBindings(), pointerState (written by on-screen controls), onchange(fn), destroy() }
@@ -850,7 +855,8 @@ carries `<meta name="robots" content="noindex">` until Task 4.6.
   direction; `expo(±1) = ±1`, odd; `normalizeAxis` with rest −1 gives 0…1; every R action of the table is
   produced by a fake standard pad and by a fake key set; `yaw = button7 − button6`; a tap on button 5 moves the
   lever by 0.05 and a 1 s hold by 0.35; `throttleIdle` on a double tap; press actions fire once per press; stored
-  overrides replace defaults and invalid entries are dropped; two pads at once combine; a pad that disappears
+  overrides replace defaults and invalid entries are dropped; a profile binding wins over a default and loses to a
+  stored one; two pads at once combine; a pad that disappears
   yields `pause`. **Browser:** with the fake controller, the aircraft responds; with a key held and the window
   blurred, the axis returns to 0; typing in a text field does not fly the aircraft.
 - **Depends on:** Phase 0.
@@ -862,7 +868,8 @@ carries `<meta name="robots" content="noindex">` until Task 4.6.
 - **Verify — Node:** `runwayFrame` and `fromRunway` are inverses; heading 070: a point 1,000 m along the runway is
   at `x = 939.7, y = 342.0`; `glidepathDev` is 0 on the 3° path to the aiming point; `papiState` = 2 on the path,
   4 at 3.6°, 0 at 2.4°, monotonic in height; `ilsDeviation`: 1 dot of glideslope at 0.35° off, 1 dot of localizer
-  at 1.25° off, clamped at ±2, signs as stated; `runwayLayout` positions inside the runway, PAPI left of it;
+  at 1.25° off, clamped at ±2, signs as stated; `runwayLayout` positions inside the runway, PAPI left of it, for SQ07 **and** for a
+  1,585 × 30 m runway `09` with `aimM` 300 (8 stripes, aiming marks at 300);
   `createWind` with the same seed gives the same sequence, mean within 5 % of the request at 10 m, gust standard
   deviation within 30 % of the amplitude / 2, zero gust → constant.
 - **Depends on:** nothing.
@@ -952,7 +959,7 @@ carries `<meta name="robots" content="noindex">` until Task 4.6.
   (engines from `n1`, airflow from `ias`, gear and flap states, touchdown thump scaled by `g`, tyre chirp, rollout
   rumble from `gs` on the ground, spoiler and reverse roar, warning chime); callouts: captions always; speech
   synthesis only when `settings.audio.voice` is on and the browser has an ES or EN voice. Suspended while paused
-  or hidden. Default `settings.audio.on = true` (see "Open questions").
+  or hidden. Default `settings.audio.on = true` (owner decision).
 - **Verify:** no audio node exists before the first gesture; mute persists across reloads; pausing silences
   within 100 ms; the chunk is ≤ 6 kB gzip and loads only when audio is on.
 - **Depends on:** Task 1.4 (events).
@@ -1118,16 +1125,24 @@ implements this plan:
   sky}.js`:** created here, written aircraft-agnostic (no A320 constant inside them) so the C172 lab can adopt
   them. The spec's section "Relationship with the C172 simulator" lists what that plan would change; do not make
   those changes to the C172 lab from this plan.
+- **The C172 simulator starts after this plan's Phase 1** (Tasks 1.2, 1.3 and 1.4 finished and their checks passing) and
+  imports those modules. After that point, changes to their exported contracts must keep the C172 checks passing.
 - Keyboard defaults are aligned with the C172 plan's table; do not change one without the other.
 - If `src/labs/c172/` already exists when Phase 1 starts, check whether it contains its own `lib/atmosphere.js` or
   runway maths and report the duplication instead of refactoring it.
 
+## Owner decisions (2026-12-24)
+
+- Aircraft: A320 for the first version; the light trainer later as a shared profile. Confirmed.
+- Cockpit: the light 3D window frame with the SVG PFD and the status strip docked over it. A fully modelled cockpit
+  with clickable levers is not part of the MVP. Confirmed.
+- Build order: Phases 0 and 1 of this plan first, then the C172 simulator and Phases 2–4 in parallel. Confirmed.
+- Sound: on by default after "Fly", with a visible mute. Confirmed.
+
 ## Open questions (defaults used by this plan in brackets)
 
-1. Aircraft for the first version: A320 [yes], light trainer later as a shared profile.
+1. **The two reference devices for the frame-rate criteria: not named yet. Ask the owner before Task 0.3**, and
+   agree who flies the human flare test (G2) with keyboard and with a gamepad.
 2. Name and URL: "A320 Landing Simulator" at `/labs/landing-trainer/` [yes].
-3. Build order relative to the C172 simulator: this plan's Phases 0–1 first, then both in parallel [yes].
-4. Sound on by default after "Fly", with a visible mute [yes]; or opt-in, as chosen for the C172 simulator.
-5. Callouts: captions, plus optional browser speech [yes]; original recordings later if a voice is provided.
-6. The two reference devices for the frame-rate criteria [to be named by the owner before Task 0.3].
-7. A pilot's review of numbers and feedback texts before Task 4.6 [recommended, not assumed].
+3. Callouts: captions, plus optional browser speech [yes]; original recordings later if a voice is provided.
+4. A pilot's review of numbers and feedback texts before Task 4.6 [recommended, not assumed].

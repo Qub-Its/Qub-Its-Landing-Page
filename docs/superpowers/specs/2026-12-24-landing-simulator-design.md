@@ -491,7 +491,7 @@ isolation breach.
 | World | Fictional procedural airport `SQ07 PUNTA CORAL` | Section 6. |
 | Input | Shared action layer (`src/labs/shared/input/`): keyboard, Gamepad API, mouse, touch; bindings and calibration stored | Section 4. |
 | Replay | Recorded state, exterior cameras, timeline; no video export in the MVP | Section 7. |
-| Audio | Web Audio, synthesised, captions always; default on after "Fly" with a visible mute (open question) | Section 10. |
+| Audio | Web Audio, synthesised, captions always; default on after "Fly" with a visible mute | Section 10. |
 | Without WebGL | The page explains it and offers an instrument-only mode (PFD, status strip and a side-profile plot): still flyable on the ILS | 3D explains, never blocks, as in every lab. |
 | Intro | No cockpit fly-in in the MVP | The page opens on a briefing screen; the fly-in can be reused later. |
 | Branding | "A320" only as a nominative reference; no logos, liveries, manual text or manufacturer audio | As the other labs. |
@@ -650,15 +650,17 @@ account, no server, no cookies.
 - **Concurrent work.** The C172 plan creates `shared/maneuvers/run.js` and edits the same integration files.
   Mitigation: identical contract, append-only edits.
 
+## Owner decisions (2026-12-24)
+
+- A320 for the first version; light trainer later as a shared profile. Confirmed.
+- Light window frame with docked instruments instead of a fully modelled cockpit. Confirmed.
+- Order: this simulator's Phases 0 and 1, then both simulators in parallel. Confirmed.
+- Sound on by default after "Fly", with a visible mute. Confirmed.
+
 ## Open questions for the owner
 
-1. Aircraft: the A320 for the first version (recommended), with the light trainer later as a shared profile?
-2. Name and URL: "A320 Landing Simulator" at `/labs/landing-trainer/` (recommended for consistency)?
-3. Order: this simulator's spike and shared foundations first, then both simulators in parallel (recommended), or
-   the C172 MVP first?
-4. Sound: on by default after pressing "Fly" with a visible mute (recommended here because the height callouts are
-   a flying cue), or opt-in as chosen for the C172 simulator?
-5. Callout voice: captions only for now (default), or will original recordings be provided?
-6. Which two devices are the performance references (a specific mid-range phone and a specific laptop)?
-7. Should a licensed pilot review the numbers and the feedback texts before launch?
-8. Is a real-world airport ever wanted? It changes the data, licence and performance picture; the design assumes no.
+1. Which two devices are the performance references, and who flies the human flare test? Needed before Task 0.3.
+2. Name and URL: "A320 Landing Simulator" at `/labs/landing-trainer/` (default)?
+3. Callout voice: captions and optional browser speech for now (default), or original recordings?
+4. Should a licensed pilot review the numbers and the feedback texts before launch (recommended)?
+5. Is a real-world airport ever wanted? The design assumes no.
