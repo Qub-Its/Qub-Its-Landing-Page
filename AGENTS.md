@@ -115,3 +115,10 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - 3D outside view: `components/World3d.svelte` lazy-loads `view3d/world3d.js` (the only module importing `three`); aircraft `src/labs/shared/three/c172.js`. Renders only while open, on screen and with the tab visible.
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
+
+## Takeoff Test (737 MAX)
+
+`labs/takeoff-trainer/` (`src/labs/tko/`): takeoff roll and rotation test, `noindex`, not linked. Plan and status: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
+- Shared with the A320 landing simulator: flight model `src/labs/shared/flight/{jet,jet-systems}.js` (`createJet({ aircraft, runway, laws, outcomes })`), cockpit and outside view `src/labs/shared/three/{cockpit-view,outdoor,deck-shape}.js`. After changing them run `check-jet.mjs`, which compares ten A320 flights with a recording (`scripts/record-ldg-trace.mjs` redoes it, only for an intended A320 change).
+- For now it borrows the A320's cockpit, displays, view and sound settings, and styles.
+- V speeds are derived, not book values. `?lang=en`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`. Check: `node scripts/check-tko.mjs`.

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to 3 in progress.**
+Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to 3 built; waiting for the owner to fly the rotation test (`/labs/takeoff-trainer/`, not indexed, not linked).**
 
 **Goal:** a hand-flown Boeing 737 MAX 8 takeoff from a 3D cockpit, and a 3D cockpit for the existing Cessna 172 simulator.
 
@@ -63,11 +63,11 @@ Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to
   `offRunway`, `overrun`, `gearUp`) stay in the core.
 - `placeOnRunway(s, along)`: at rest, struts settled, heading of the runway. Default `along = -(runway.displacedM ?? 0) + 30`.
 
-- [ ] **Step 1:** before touching the model, record with the present code all ten scenarios flown by `flyReference` (seed 1): `x, y, h, pitch, bank, ias, vs, outcome` every 0.5 s → `ldg-trace.json`.
-- [ ] **Step 2:** write `check-jet.mjs`: `ldg/lib/sim.js` replays the ten flights with **exactly equal** values; a nine-flap aircraft reads the first, a middle and the last entry of its tables; `placeOnRunway` with
+- [x] **Step 1:** before touching the model, record with the present code all ten scenarios flown by `flyReference` (seed 1): `x, y, h, pitch, bank, ias, vs, outcome` every 0.5 s → `ldg-trace.json`.
+- [x] **Step 2:** write `check-jet.mjs`: `ldg/lib/sim.js` replays the ten flights with **exactly equal** values; a nine-flap aircraft reads the first, a middle and the last entry of its tables; `placeOnRunway` with
   brakes held moves less than 0.05 m in 10 s; two jets on two runways do not affect each other. Run it: the last three fail (`jet.js` missing).
-- [ ] **Step 3:** extract `jet.js`; `ldg/lib/sim.js` becomes `createJet({ aircraft: AC, runway: SQ07.runway, … })` plus re-exports. `c172/lib/world.js` gets `createWorld(runway)`; its present exports are the SQ01 instance.
-- [ ] **Step 4:** `node scripts/check-jet.mjs`, every `check-ldg*.mjs` and every `check-c172*.mjs` pass. Commit.
+- [x] **Step 3:** extract `jet.js`; `ldg/lib/sim.js` becomes `createJet({ aircraft: AC, runway: SQ07.runway, … })` plus re-exports. `c172/lib/world.js` gets `createWorld(runway)`; its present exports are the SQ01 instance.
+- [x] **Step 4:** `node scripts/check-jet.mjs`, every `check-ldg*.mjs` and every `check-c172*.mjs` pass. Commit.
 
 ### Task 2: Shared cockpit drawing, A320 unchanged
 
@@ -79,9 +79,9 @@ Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to
 - `createCockpitView(THREE, canvas, { deck, outdoor, debugFail }) → { render(sample, view), renderExterior(rig, before), resize, info, dispose }`.
 - `eyePose(sample, look, opts, out, eye)`: `eye` is a new last argument, `AC.eye` by default.
 
-- [ ] **Step 1:** screenshot the A320 at `?seed=1`, paused, in the three views and one replay camera (1280×720).
-- [ ] **Step 2:** move the code. In `check-ldg-cockpit.mjs` assert that the deck has the same mesh names and triangle count as before (write the present numbers in first).
-- [ ] **Step 3:** repeat the four screenshots; at most 0.1 % of pixels differ. All `check-ldg*.mjs` pass; `npm run build` passes and the A320's lazy chunk grows by no more than 1 kB gzip. Commit.
+- [x] **Step 1:** screenshot the A320 at `?seed=1`, paused, in the three views and one replay camera (1280×720).
+- [x] **Step 2:** move the code. In `check-ldg-cockpit.mjs` assert that the deck has the same mesh names and triangle count as before (write the present numbers in first).
+- [x] **Step 3:** repeat the four screenshots; at most 0.1 % of pixels differ. All `check-ldg*.mjs` pass; `npm run build` passes and the A320's lazy chunk grows by no more than 1 kB gzip. Commit.
 
 ### Task 3: The rotation test (owner's go-ahead)
 
@@ -95,7 +95,7 @@ Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to
 - `fly(s, target, dt)` reference pilot, `target = { hdg?, track?, alt, ias }` **given by the caller**.
 - `laws.js`, yoke with trim. Air: yoke and trim command an angle of attack; released, it returns to the trimmed speed. Ground: pitch rate = yoke × 5°/s × min(1, (ias / VR)²), and the nose settles at 2°/s when released.
 
-- [ ] **Step 1:** write `check-tko.mjs`:
+- [x] **Step 1:** write `check-tko.mjs`:
 
 | Check | Accept |
 |---|---|
@@ -114,10 +114,14 @@ Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to
 | 30° bank at V2 + 15; then clean at 210 kt; then climb with `endFt: null` | altitude held in the turn; reaches 10,000 ft with a falling rate of climb |
 | Aids off, 10 kt crosswind, no pedal | leaves the centre line; with the reference pilot stays within 5 m |
 
-- [ ] **Step 2:** run it: fails, modules missing. Implement; tune only coefficients in `aircraft-737.js`. Run until it passes.
-- [ ] **Step 3:** minimal page: SQ07, the A320 deck as a stand-in with the speed, pitch and height read-outs, TOGA, yoke, brakes, restart, and a result line (rotation speed and rate, lift-off attitude, tail margin).
-- [ ] **Step 4:** in a browser, fly it with real key presses: a normal takeoff, a tail strike, a reject. No console errors. Commit, push, send the owner the preview link.
+- [x] **Step 2:** run it: fails, modules missing. Implement; tune only coefficients in `aircraft-737.js`. Run until it passes.
+- [x] **Step 3:** minimal page: SQ07, the A320 deck as a stand-in with the speed, pitch and height read-outs, TOGA, yoke, brakes, restart, and a result line (rotation speed and rate, lift-off attitude, tail margin).
+- [x] **Step 4:** in a browser, fly it with real key presses: a normal takeoff, a tail strike, a reject. No console errors. Commit, push, send the owner the preview link.
 - [ ] **Step 5: STOP.** The owner flies it with the keyboard. Go-ahead question: does the rotation feel controllable? If not, adjust the key ramp and `laws.js` before continuing.
+
+**Built differently from the text above:** the per-run memory, brakes, autothrust and rudder aid are in `shared/flight/jet-systems.js`; `createCockpitView` creates the outside world itself and takes
+`deck: (sheet) => ({ group, update })`; `outdoor.place(runway, layout)` rebuilds the airport; a brake hold below 0.05 m/s stops a parked aircraft from creeping; a held key moves the yoke 60 %.
+The test page borrows the A320's displays, `cockpit.svelte.js` (and its stored view and sound settings) and styles: Task 5 gives the 737 its own. English for now with `?lang=en`; the `/en/` address is part of Task 7.
 
 ### Task 4: 737 flight deck and displays
 
