@@ -1,0 +1,47 @@
+/* Page shell of the landing simulator: header, start, pause and result screens, touch controls. */
+.top { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); background: #0b0f12e0; font-size: 14px; }
+.top strong { font-weight: 600; font-size: 15px; margin-right: auto; }
+.top a, .top button { color: var(--fg); text-decoration: none; padding: 5px 2px; background: none; border: 0; font: inherit; cursor: pointer; }
+.top a:hover, .top button:hover { color: var(--cyan); }
+.top nav { display: flex; gap: 16px; align-items: center; }
+.stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
+.stage :is(a, button, input, summary):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
+.scenarios legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+.scenarios label { position: relative; cursor: pointer; }
+.scenarios input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.scenarios span { display: block; padding: 8px 14px; border: 1px solid #ffffff4d; border-radius: 8px; }
+.scenarios input:checked + span { background: var(--cyan); border-color: var(--cyan); color: #06222a; font-weight: 600; }
+.scenarios input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+.switch { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 15px; }
+.switch input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--cyan); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.actions button { flex: 1 1 180px; padding: 10px 14px; color: var(--fg); background: #ffffff14; border: 1px solid #ffffff40; border-radius: 8px; font: inherit; cursor: pointer; }
+.actions button:hover { background: #ffffff26; }
+.help { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 24px; margin: 10px 0; font-size: 14px; }
+.help h2 { margin: 0 0 4px; font-size: 14px; }
+.help dl { margin: 0; }
+.help dl div { display: flex; gap: 10px; padding: 3px 0; }
+.help dt { flex: 0 0 42%; font-weight: 600; }
+.help dd { margin: 0; color: var(--muted); }
+.card details { margin: 4px 0 10px; font-size: 14px; }
+.card summary { cursor: pointer; padding: 6px 0; }
+.rotate { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #0e1418; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.rotate span { flex: 1; }
+.rotate button { padding: 8px 14px; color: #06222a; background: var(--cyan); border: 0; border-radius: 8px; font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+
+.touch { position: absolute; inset: 0; pointer-events: none; }
+.touch > * { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.touch .pad { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: clamp(110px, 34vmin, 180px); aspect-ratio: 1; border: 1px solid #ffffff80; border-radius: 50%; background: #0b0f1259; }
+.touch .pad i { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--cyan); transform: translate(-50%, -50%); }
+.touch .lever { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: 56px; height: clamp(110px, 42vmin, 210px); border: 1px solid #ffffff80; border-radius: 10px; background: #0b0f1259; }
+.touch .lever i { position: absolute; left: 5px; right: 5px; height: 18%; border-radius: 6px; background: var(--fg); }
+.touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
+.touch .hold svg { display: block; fill: currentColor; }
+@media (max-width: 560px) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px); } .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
+.by-touch { display: none; }
+@media (pointer: coarse) { .by-touch { display: block; } }
+/* The main button stays in sight when the card is taller than the screen. */
+.card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
+.stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
+.top[hidden] { display: none; }

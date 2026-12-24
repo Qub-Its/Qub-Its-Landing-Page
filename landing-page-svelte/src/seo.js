@@ -102,5 +102,25 @@ export const seo = {
       ogDescription: 'Learn the Garmin G1000 with a guided course, an interactive simulator and 3D scenes.',
       imageAlt: 'Qub-its logo'
     }
+  },
+  ldg: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/landing-trainer/`,
+      title: 'Simulador de aterrizaje A320 | Qub-its Labs',
+      description: 'Simulador gratuito de aterrizaje del Airbus A320 en el navegador: vuela la aproximación desde la cabina a pantalla completa con teclado, mando o joystick, haz la recogida y la toma, y revisa la repetición desde fuera con tu puntuación.',
+      ogDescription: 'Aterriza un A320 desde la cabina, con mando o teclado, y mira la repetición con tu puntuación.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/landing-trainer/`,
+      title: 'A320 Landing Simulator | Qub-its Labs',
+      description: 'Free Airbus A320 landing simulator in the browser: fly the approach from the cockpit in full screen with keyboard, gamepad or joystick, flare and touch down, then review the replay from outside with your score.',
+      ogDescription: 'Land an A320 from the cockpit, with a gamepad or keyboard, and watch the replay with your score.',
+      imageAlt: 'Qub-its logo'
+    }
   }
 };

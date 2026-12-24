@@ -5,6 +5,9 @@ import { ACTIONS, parseTarget } from '../src/labs/shared/input/actions.js';
 import { deadzone, expo, normalizeAxis, radialDeadzone } from '../src/labs/shared/input/curves.js';
 import { createFrame, createMemory, DEFAULT_KEYS, DEFAULTS, loadStored, mergeBindings, resolve, saveStored, STANDARD_GAMEPAD, STORAGE_KEY, withProfile } from '../src/labs/shared/input/bindings.js';
 import { createInput } from '../src/labs/shared/input/input.js';
+import { applyInput, createApplied } from '../src/labs/ldg/lib/apply-input.js';
+import { createInitialState } from '../src/labs/ldg/lib/schema.js';
+import { DT, step } from '../src/labs/ldg/lib/sim.js';
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -205,6 +208,35 @@ check('new bindings apply at once, are stored, and can be reset', () => {
   assert.throws(() => l.input.setBinding({ device: 'keyboard', type: 'key', code: 'KeyJ' }, 'nope'));
 });
 check('destroy() stops listening', () => { const l = live(); l.input.destroy(); key(l.target, 'keydown', 'KeyG'); assert.deepEqual(l.poll().pressed, []); });
+
+console.log('Landing simulator');
+/** Polls the same snapshot for some seconds and applies every frame to the state. */
+const drive = (s, r, applied, snap, seconds = 1 / 60) => { for (let i = 0, n = Math.max(1, Math.round(seconds * 60)); i < n; i++) applyInput(s, r.poll(snap), applied, 1 / 60); return s; };
+check('stick, pedals and lever reach the aircraft', () => {
+  const s = createInitialState(), r = rig(), a = createApplied(); s.assist.rudder = false; r.poll(); const l0 = s.lever;
+  drive(s, r, a, { pads: [pad({ 0: -1, 1: 1 }, { 7: 1 })] }); assert.deepEqual([s.stick.pitch > 0.6, s.stick.roll < -0.6, s.rudder], [true, true, 1]);
+  drive(s, r, a, { pads: [pad()] }); assert.deepEqual([s.stick.pitch, s.stick.roll, s.rudder], [0, 0, 0]); drive(s, r, a, { keys: ['KeyA'], pads: [pad()] }, 1); near(s.lever, l0 + 0.35, 0.01); assert.equal(s.athr.on, true);
+  drive(s, r, a, { pads: [pad()] }); drive(s, r, a, { keys: ['ShiftLeft', 'KeyZ'], pads: [pad()] }); assert.deepEqual([s.lever, s.athr.on], [0, false]); drive(s, r, a, { pads: [pad({}, { 3: 1 })] }); assert.equal(s.lever, 1);
+});
+check('flaps, gear, spoilers, autobrake and autothrust, one step per press', () => {
+  const s = createInitialState(), r = rig(), a = createApplied(); r.poll(); const tap = (code) => { drive(s, r, a, { keys: [code] }, 0.3); drive(s, r, a, {}); };
+  tap('KeyR'); assert.equal(s.flapSel, 3); tap('KeyF'); tap('KeyF'); assert.equal(s.flapSel, 4); tap('KeyG'); assert.equal(s.gearSel, false); tap('KeyV'); assert.equal(s.spoilersArmed, false);
+  const modes = [0, 1, 2].map(() => { tap('KeyK'); return s.autobrake; }); assert.deepEqual(modes, ['OFF', 'LO', 'MED']); tap('KeyT'); assert.equal(s.athr.on, false); tap('KeyT'); assert.equal(s.athr.on, true);
+});
+check('left bumper: thrust down in the air, reverse once on the ground at idle; brakes build up in half a second', () => {
+  const s = createInitialState(), r = rig(), a = createApplied(), lb = { pads: [pad({}, { 4: 1 })] }; r.poll({ pads: [pad()] }); drive(s, r, a, lb, 0.5); assert.equal(s.reverseSel, false);
+  s.onGround = true; s.lever = 0; drive(s, r, a, lb); assert.equal(s.reverseSel, true); drive(s, r, a, { pads: [pad()] }); assert.equal(s.reverseSel, false);
+  drive(s, r, a, { keys: ['KeyB'], pads: [pad()] }, 0.25); near(s.brake.l, 0.5, 0.05); drive(s, r, a, { keys: ['KeyB'], pads: [pad()] }, 0.5); assert.deepEqual(s.brake, { l: 1, r: 1 }); drive(s, r, a, { pads: [pad()] }); assert.deepEqual(s.brake, { l: 0, r: 0 });
+});
+check('a throttle device moves the lever only once it is moved', () => {
+  const s = createInitialState(), r = rig(), a = createApplied(), at = (lever) => ({ pointer: { ...noPointer(), lever } }), l0 = s.lever;
+  drive(s, r, a, at(0), 0.5); assert.equal(s.lever, l0); drive(s, r, a, at(0.5)); assert.equal(s.lever, 0.5); drive(s, r, a, {}); drive(s, r, a, at(0.9)); assert.equal(s.lever, 0.5); drive(s, r, a, at(0.7)); assert.equal(s.lever, 0.7);
+});
+check('the keyboard pull has the feel of the touchdown test', () => {
+  // The same formula the test version used: 2.4 per second in, 8 back, no curve on keys.
+  const s = createInitialState(), r = rig(), a = createApplied(); r.poll(); let want = 0;
+  for (let i = 0; i < 240; i++) { const on = i % 40 < 14, to = on ? 1 : 0, d = (to === 0 ? 8 : 2.4) / 60; want = want < to ? Math.min(to, want + d) : Math.max(to, want - d); drive(s, r, a, on ? { keys: ['ArrowDown'] } : {}); near(s.stick.pitch, want, 1e-9); step(s, DT); }
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
