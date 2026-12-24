@@ -52,3 +52,4 @@
 .stage .card.wide { width: min(820px, calc(100vw - 24px)); }
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
 .top[hidden] { display: none; }
+@media (max-width: 380px) and (orientation: portrait) { main.stage .tools button { padding-inline: 4px; } }
