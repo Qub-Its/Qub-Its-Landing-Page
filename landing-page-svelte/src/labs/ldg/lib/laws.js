@@ -1,6 +1,6 @@
 // Control laws and ground systems of the landing simulator (plain JS, called by sim.js every step).
-// Phase 0: the longitudinal part. The roll and yaw laws return 0 until Task 1.4.
 import { AC, AUTOBRAKE, G } from './aircraft-a320.js';
+import { SQ07 } from '../../shared/world/runway.js';
 
 const DEG = 180 / Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -11,10 +11,11 @@ const fresh = () => ({
   fpaRef: /** @type {number|null} */ (null), // flight path held by the normal law
   thrTrim: 0.28, thrInt: 0, // autothrust: trim thrust and integral
   spoilerCmd: false, spoilerT: 0, // ground spoilers latch and time since they extended
-  brake: 0, brakeInt: 0, decel: 0, // brake pressure, autobrake integral, measured deceleration (m/s²)
+  brakeL: 0, brakeR: 0, brakeInt: 0, decel: 0, // brake pressures, autobrake integral, measured deceleration (m/s²)
   flown: false, wasOnGround: false, airborneAfterTd: false,
   accel: 0, // filtered airspeed rate (kt/s)
   dt: 1 / 120, // the current step
+  wind: /** @type {ReturnType<typeof import('../../shared/flight/wind.js').createWind>|null} */ (null), // gust generator of this run
 });
 const memory = new WeakMap();
 
@@ -27,7 +28,7 @@ export function mem(s) {
 export function resetMem(s) { memory.set(s, fresh()); }
 
 /**
- * Air data the laws need, filled by sim.js: qS = qbar·S (N), V (m/s), qbar (Pa), clMax, alpha0 (deg), alphaMax (deg),
+ * Air data the laws need, filled by sim.js: qS = qbar·S (N), V (m/s, through the air), qbar (Pa), clMax, alpha0 (deg), alphaMax (deg),
  * clGain (ground-effect lift factor), lossK (1 − spoiler loss), thrustUp = thrust along the lift axis (N).
  * @typedef {{ qS: number, V: number, qbar: number, clMax: number, alpha0: number, alphaMax: number, clGain: number, lossK: number, thrustUp: number }} Air
  */
@@ -64,14 +65,41 @@ export function pitchLaw(s, m, air) {
     nz = (nz * cap) / cl; cl = cap; m.fpaRef = s.fpa;
     if (stick > -0.05) s.warn.lowEnergy = true;
   }
-  const target = s.fpa + cl / AC.clAlpha + air.alpha0;
-  return (target - s.pitch) / 0.6 + rate * (nz - 1);
+  // Working on the angle of attack keeps this right in wind and in a turn.
+  return ((cl / AC.clAlpha + air.alpha0 - s.aoa) / 0.6 + rate * (nz - 1)) * Math.cos(s.bank / DEG);
 }
 
-/** Bank-rate command, deg/s (Task 1.4). */
-export function rollLaw(s, m, air) { return 0; }
-/** Heading-rate command in flight, deg/s (Task 1.4). */
-export function yawLaw(s, m, air) { return 0; }
+const authority = (/** @type {Air} */ air) => Math.min(1, air.qbar / AC.groundQbarRef);
+const turnBy = (/** @type {number} */ to, /** @type {number} */ from) => ((to - from + 540) % 360) - 180;
+
+/** Bank-rate command, deg/s. @param {import('./schema.js').LdgState} s @param {Mem} m @param {Air} air */
+export function rollLaw(s, m, air) {
+  const stick = s.stick.roll, b = s.bank;
+  if (s.onGround) return stick * 10 * authority(air);
+  let pc = stick * AC.rollRate;
+  if (Math.abs(stick) < 0.02) {
+    // Released: the bank stays, or comes back to the largest one that is held.
+    pc = Math.abs(b) > AC.bankHold ? -Math.sign(b) * Math.min(5, Math.abs(b) - AC.bankHold) : 0;
+    // Close to the ground the rudder assist also keeps the wings nearly level, a little into the wind.
+    if (s.assist.rudder && s.radioAlt < ASSIST_FT) pc = clamp((clamp(0.55 * s.slip, -3, 3) - b) * 1.5, -5, 5);
+  }
+  return clamp(pc, (-AC.bankMax - b) / 0.5, (AC.bankMax - b) / 0.5);
+}
+
+/** Heading-rate command in flight, deg/s: the pedals ask for a sideslip and turns are coordinated. @param {import('./schema.js').LdgState} s @param {Mem} m @param {Air} air */
+export function yawLaw(s, m, air) {
+  const slip = -s.rudder * AC.betaMaxDeg * authority(air);
+  return ((G * Math.tan(clamp(s.bank, -AC.bankMax, AC.bankMax) / DEG)) / Math.max(30, air.V)) * DEG + (s.slip - slip) / AC.tauBeta;
+}
+
+const ASSIST_FT = 30;
+/** Pedals of the rudder assist, −1…1: neutral on the approach, nose onto the runway below 30 ft, centre line on the ground.
+ *  @param {import('./schema.js').LdgState} s */
+export function rudderAssist(s) {
+  const hdg = SQ07.runway.hdg;
+  if (s.onGround) return clamp((turnBy(hdg + clamp(-0.4 * s.cross, -4, 4), s.track) + 0.5 * turnBy(hdg, s.hdg)) * 0.1 - 0.12 * s.r, -1, 1);
+  return s.radioAlt < ASSIST_FT ? clamp(turnBy(hdg, s.hdg) * 0.15, -1, 1) : 0;
+}
 
 /** Thrust fraction command while the autothrust holds the speed. @param {import('./schema.js').LdgState} s @param {Mem} m */
 export function autothrust(s, m, dt) {
@@ -80,7 +108,7 @@ export function autothrust(s, m, dt) {
   return clamp(raw, 0, 0.9);
 }
 
-/** Ground spoilers, autobrake and reverser gating. Writes s.spoilers, s.autobrakeOn and the brake pressure m.brake. */
+/** Ground spoilers, autobrake and reverser gating. Writes s.spoilers, s.autobrakeOn and the brake pressures m.brakeL and m.brakeR. */
 export function groundSystems(s, m, dt) {
   // Once extended they stay out through a skip; advancing the lever stows them.
   const idle = s.lever < 0.05;
@@ -94,11 +122,13 @@ export function groundSystems(s, m, dt) {
   const pedal = Math.max(s.brake.l, s.brake.r);
   const target = AUTOBRAKE[s.autobrake];
   s.autobrakeOn = target > 0 && s.onGround && m.spoilerT > 2 && pedal <= 0.1;
-  let cmd = pedal;
+  let auto = 0;
   if (s.autobrakeOn) {
     const e = target - m.decel;
     m.brakeInt = clamp(m.brakeInt + 0.35 * e * dt, 0, 1);
-    cmd = clamp(0.12 * e + m.brakeInt, 0, 1);
+    auto = clamp(0.12 * e + m.brakeInt, 0, 1);
   } else m.brakeInt = 0;
-  m.brake += ((cmd - m.brake) * dt) / (AC.brakeLagS + dt);
+  const lag = dt / (AC.brakeLagS + dt);
+  m.brakeL += (Math.max(auto, s.brake.l) - m.brakeL) * lag;
+  m.brakeR += (Math.max(auto, s.brake.r) - m.brakeR) * lag;
 }

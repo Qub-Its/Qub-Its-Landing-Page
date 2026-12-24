@@ -1,11 +1,11 @@
 // Force-based flight model of the landing simulator (plain JS, no DOM, no runes). Units and axes: schema.js.
-// Phase 0: vertical plane only (bank, heading and cross stay at the runway's, no wind). Task 1.4 adds the rest.
 import { AC, FLAPS, FT, G, GROUND_EFFECT, KT, MS_TO_FPM, RHO0, SINK_BANDS, TYRE } from './aircraft-a320.js';
 import { sigma } from '../../shared/flight/atmosphere.js';
 import { legForce } from '../../shared/flight/gear.js';
 import { makeTouchdown } from '../../shared/flight/touchdown.js';
+import { createWind } from '../../shared/flight/wind.js';
 import { SQ07, ilsDeviation, runwayFrame, fromRunway } from '../../shared/world/runway.js';
-import { autothrust, groundSystems, mem, pitchLaw, resetMem } from './laws.js';
+import { autothrust, groundSystems, mem, pitchLaw, resetMem, rollLaw, rudderAssist, yawLaw } from './laws.js';
 
 /** @typedef {import('./schema.js').LdgState} LdgState */
 export const DT = 1 / 120;
@@ -20,7 +20,8 @@ const at = (t, f) => { const i = Math.min(3, Math.max(0, Math.floor(f))); return
 
 // Reused objects: a step allocates nothing (except the single Touchdown record).
 const frame = { along: 0, cross: 0 }, ils = { loc: 0, gs: 0 };
-const air = { qS: 0, V: 0, qbar: 0, clMax: 0, alpha0: 0, alphaMax: 0, clGain: 1, lossK: 1, thrustUp: 0 };
+const body = { fx: 0, fy: 0, fz: 0, rx: 0, ry: 0, rz: 0, ux: 0, uy: 0, uz: 0 }; // forward, right and up axes in the earth frame
+const air = { x: 0, y: 0, z: 0, u: 0, qS: 0, V: 0, qbar: 0, clMax: 0, alpha0: 0, alphaMax: 0, clGain: 1, lossK: 1, thrustUp: 0 };
 const acc = { fx: 0, fy: 0, fz: 0, mPitch: 0, mRoll: 0, mYaw: 0 };
 const ctx = { h: 0, pitch: 0, bank: 0, hdg: 0, vx: 0, vy: 0, vz: 0, q: 0, p: 0, r: 0, steerDeg: 0, brake: 0, strokeM: AC.strokeM, bottomK: AC.bottomK,
   mu: { roll: TYRE.roll, brake: TYRE.brakeDry, side: TYRE.sideDry, satDeg: TYRE.satDeg } };
@@ -40,15 +41,35 @@ export function wheelHeights(s) {
 }
 const mainHeight = (s) => s.h + Math.min(rise(AC.gear.l.at, s.pitch, s.bank), rise(AC.gear.r.at, s.pitch, s.bank));
 
-/** Fills `air` for the current state. V, aoa and qbar from the velocity relative to the air. */
+/** Fills `body` from the attitude. */
+function bodyAxes(s) {
+  const p = s.pitch / DEG, b = s.bank / DEG, h = s.hdg / DEG;
+  const sp = Math.sin(p), cp = Math.cos(p), sb = Math.sin(b), cb = Math.cos(b), sh = Math.sin(h), ch = Math.cos(h);
+  body.fx = cp * sh; body.fy = cp * ch; body.fz = sp;
+  body.rx = ch * cb + sp * sh * sb; body.ry = -sh * cb + sp * ch * sb; body.rz = -cp * sb;
+  body.ux = ch * sb - sp * sh * cb; body.uy = -sh * sb - sp * ch * cb; body.uz = cp * cb;
+}
+/** Velocity relative to the air: components, speed V and the part along the nose u. */
+function airVelocity(s) {
+  const w = s.windNow;
+  air.x = s.vx - w.x; air.y = s.vy - w.y; air.z = s.vz - w.z;
+  air.V = Math.hypot(air.x, air.y, air.z); air.u = air.x * body.fx + air.y * body.fy + air.z * body.fz;
+}
+/** Fills `air` for the current state. */
 function airData(s) {
-  const th = s.hdg / DEG, u = s.vx * Math.sin(th) + s.vy * Math.cos(th);
-  const V = Math.hypot(u, s.vz), fl = s.flaps;
-  air.V = V; air.qbar = 0.5 * RHO0 * sigma(s.h / FT + RUNWAY.elevFt) * V * V; air.qS = air.qbar * S;
+  bodyAxes(s); airVelocity(s);
+  const V = air.V, fl = s.flaps;
+  air.qbar = 0.5 * RHO0 * sigma(s.h / FT + RUNWAY.elevFt) * V * V; air.qS = air.qbar * S;
   air.clMax = clMax(fl); air.alpha0 = at(T_A0, fl); air.alphaMax = air.clMax / AC.clAlpha + air.alpha0;
   const phi = groundPhi(s.h);
   air.clGain = 1 + GROUND_EFFECT.liftGain * (1 - phi); air.lossK = 1 - AC.spoilerLiftLoss * s.spoilers;
   return phi;
+}
+/** Steady wind at the aircraft's height, or the gusts of this run when dt > 0. */
+function updateWind(s, m, dt) {
+  if (!(s.wind.kt > 0 || s.wind.gust > 0)) { s.windNow.x = s.windNow.y = s.windNow.z = 0; return; }
+  m.wind ??= createWind({ dir: s.wind.dir, kt: s.wind.kt, gust: s.wind.gust, seed: s.seed });
+  m.wind.at(s.windNow, s.h, s.t, dt);
 }
 function groundPhi(h) {
   const r = (16 * Math.max(0.5, h - AC.wingDownM)) / AC.spanM;
@@ -56,6 +77,7 @@ function groundPhi(h) {
 }
 function liftCoefficient(aoa) {
   const cl = AC.clAlpha * (aoa - air.alpha0);
+  if (cl < -0.5 * air.clMax) return -0.5 * air.clMax;
   // Past alpha-max the lift falls by a quarter per degree, down to half.
   return cl <= air.clMax ? cl : air.clMax * Math.max(0.5, 1 - 0.25 * (aoa - air.alphaMax));
 }
@@ -70,20 +92,20 @@ export const phys = { clMax, liftN, dragN, thrustN, wheelHeights };
 
 /** Display fields from position, velocity and attitude. */
 function derive(s) {
-  const th = s.hdg / DEG, u = s.vx * Math.sin(th) + s.vy * Math.cos(th), g = Math.hypot(s.vx, s.vy);
-  const V = Math.hypot(u, s.vz);
+  bodyAxes(s); airVelocity(s);
+  const V = air.V, g = Math.hypot(s.vx, s.vy);
   s.tas = V / KT; s.gs = g / KT; s.ias = s.tas * Math.sqrt(sigma(s.h / FT + RUNWAY.elevFt)); s.vs = s.vz * MS_TO_FPM;
-  s.fpa = V > 1 ? Math.atan2(s.vz, Math.max(0.1, g)) * DEG : 0;
+  s.fpa = Math.hypot(g, s.vz) > 1 ? Math.atan2(s.vz, Math.max(0.1, g)) * DEG : 0;
   s.track = g > 1 ? (Math.atan2(s.vx, s.vy) * DEG + 360) % 360 : s.hdg;
-  s.aoa = V > 1 ? s.pitch - s.fpa : 0;
-  s.slip = 0;
+  s.aoa = V > 1 ? Math.atan2(-(air.x * body.ux + air.y * body.uy + air.z * body.uz), Math.max(1, air.u)) * DEG : 0;
+  s.slip = V > 1 ? Math.asin(clamp((air.x * body.rx + air.y * body.ry + air.z * body.rz) / V, -1, 1)) * DEG : 0;
   const wheels = mainHeight(s);
   s.radioAlt = Math.max(0, wheels / FT); s.alt = RUNWAY.elevFt + s.radioAlt;
   runwayFrame(RUNWAY, s.x, s.y, frame); s.along = frame.along; s.cross = frame.cross;
   // The guidance is measured at the pilot's eye (close to the real antennas), like the PAPI.
   ilsDeviation(RUNWAY, s.along + AC.eye[0], s.cross, s.h + rise(AC.eye, s.pitch, s.bank), ils);
   s.locDev = ils.loc; s.gsDev = ils.gs;
-  const v = s.speeds; v.vls = at(T_VLS, s.flaps); v.vapp = v.vls + 5; v.vmax = at(T_VFE, s.flaps);
+  const v = s.speeds; v.vls = at(T_VLS, s.flaps); v.vapp = v.vls + 5 + clamp((s.wind.kt * Math.cos((s.wind.dir - RUNWAY.hdg) / DEG)) / 3, 0, 15); v.vmax = at(T_VFE, s.flaps);
   const vs1g = v.vls / 1.23; v.vaMax = vs1g; v.vaProt = vs1g / Math.sqrt(0.92);
   s.n1 = 20 + 80 * Math.pow(s.rev > 0.05 ? s.rev * AC.reverseMax : s.thr, 0.75);
 }
@@ -91,23 +113,32 @@ function derive(s) {
 /** Recomputes every derived field after the state has been written by hand. @param {LdgState} s */
 export function refresh(s) { derive(s); s.onGround = s.wow.l || s.wow.r; }
 
-/** Equilibrium on a path: sets pitch, velocity, thr, lever and athr.target for (ias, fpa) with the current flaps and gear. */
-export function trimFor(s, { ias, fpa = -3 }) {
-  const g = fpa / DEG, V = (ias * KT) / Math.sqrt(sigma(s.h / FT + RUNWAY.elevFt)), th = s.hdg / DEG;
-  s.vx = V * Math.cos(g) * Math.sin(th); s.vy = V * Math.cos(g) * Math.cos(th); s.vz = V * Math.sin(g);
-  const phi = airData(s);
+/**
+ * Equilibrium on a straight path over the ground: sets heading (crabbed into the wind), pitch, velocity, thr, lever and
+ * athr.target for (ias, fpa) with the current flaps and gear. @param {LdgState} s
+ * @param {{ ias: number, fpa?: number, track?: number }} o track defaults to the current heading
+ */
+export function trimFor(s, { ias, fpa = -3, track = s.hdg }) {
+  resetMem(s);
+  const m = mem(s), g = fpa / DEG, V = (ias * KT) / Math.sqrt(sigma(s.h / FT + RUNWAY.elevFt)), t = track / DEG;
+  updateWind(s, m, 0);
+  const w = s.windNow, dx = Math.cos(g) * Math.sin(t), dy = Math.cos(g) * Math.cos(t), dz = Math.sin(g);
+  // Ground speed that gives the wanted airspeed along that path.
+  const wd = dx * w.x + dy * w.y + dz * w.z, G0 = wd + Math.sqrt(Math.max(0, wd * wd - (w.x * w.x + w.y * w.y + w.z * w.z) + V * V));
+  s.vx = G0 * dx; s.vy = G0 * dy; s.vz = G0 * dz; s.bank = 0;
+  s.hdg = wd === 0 && w.x === 0 && w.y === 0 ? track : (Math.atan2(s.vx - w.x, s.vy - w.y) * DEG + 360) % 360;
+  const phi = airData(s), ga = Math.asin(clamp(air.z / Math.max(1, V), -1, 1)); // path through the air
   let T = 0, aoa = 5;
   for (let i = 0; i < 30; i++) {
-    const cl = (W * Math.cos(g) - T * Math.sin(aoa / DEG)) / (air.qS * air.clGain * air.lossK);
+    const cl = (W * Math.cos(ga) - T * Math.sin(aoa / DEG)) / (air.qS * air.clGain * air.lossK);
     aoa = cl / AC.clAlpha + air.alpha0;
-    T = (drag(s, phi, cl * air.clGain * air.lossK) + W * Math.sin(g)) / Math.cos(aoa / DEG);
+    T = (drag(s, phi, cl * air.clGain * air.lossK) + W * Math.sin(ga)) / Math.cos(aoa / DEG);
   }
-  s.pitch = fpa + aoa;
+  s.pitch = ga * DEG + aoa;
   s.thr = s.lever = clamp(T / (AC.thrustMaxN * (1 - V / AC.thrustLapseMs)), AC.idleFlight, 1);
   s.athr.target = ias;
   s.q = s.p = s.r = 0; s.nz = Math.cos(g); s.iasTrend = 0;
-  resetMem(s);
-  const m = mem(s); m.thrTrim = s.thr; m.fpaRef = fpa;
+  m.thrTrim = s.thr; m.fpaRef = fpa;
   refresh(s);
 }
 
@@ -143,6 +174,8 @@ export function step(s, dt) {
   dt = Math.min(dt, 1 / 30);
   const m = mem(s);
   m.dt = dt;
+  updateWind(s, m, dt);
+  if (s.assist.rudder) s.rudder = rudderAssist(s);
 
   // 1. Actuators
   const cmd = Math.max(s.athr.on ? autothrust(s, m, dt) : s.lever, s.onGround ? AC.idleGround : AC.idleFlight);
@@ -151,24 +184,26 @@ export function step(s, dt) {
   s.gear = toward(s.gear, s.gearSel ? 1 : 0, dt / AC.gearTravelS);
   groundSystems(s, m, dt);
 
-  // 2–4. Air data, lift, drag, thrust
-  const phi = airData(s);
-  const cl = liftCoefficient(s.aoa) * air.clGain * air.lossK, L = air.qS * cl, D = drag(s, phi, cl), T = thrustN(s);
-  const g = s.fpa / DEG, pit = s.pitch / DEG, hd = s.hdg / DEG, sH = Math.sin(hd), cH = Math.cos(hd);
-  air.thrustUp = T * Math.sin(s.aoa / DEG);
-  const fu = T * Math.cos(pit) - D * Math.cos(g) - L * Math.sin(g); // along the ground
-  const fz = T * Math.sin(pit) - D * Math.sin(g) + L * Math.cos(g);
+  // 2–4. Air data, lift, drag, side force, thrust
+  const phi = airData(s), V = Math.max(1, air.V), slip = s.slip / DEG;
+  const cl = liftCoefficient(s.aoa) * air.clGain * air.lossK, L = air.qS * cl, D = drag(s, phi, cl) / V, Y = air.qS * AC.cyBeta * slip, T = thrustN(s);
+  const sa = Math.sin(s.aoa / DEG), ca = Math.cos(s.aoa / DEG), F = T + L * sa, U = L * ca; // lift is perpendicular to the airflow
+  air.thrustUp = T * sa;
+  acc.fx = F * body.fx + U * body.ux + Y * body.rx - D * air.x; acc.fy = F * body.fy + U * body.uy + Y * body.ry - D * air.y; acc.fz = F * body.fz + U * body.uz + Y * body.rz - D * air.z;
 
   // 5. Laws
-  const qc = pitchLaw(s, m, air);
+  const qc = pitchLaw(s, m, air), pc = rollLaw(s, m, air), rc = yawLaw(s, m, air);
 
   // 6. Landing gear
-  acc.fx = fu * sH; acc.fy = fu * cH; acc.fz = fz; acc.mPitch = acc.mRoll = acc.mYaw = 0;
+  acc.mPitch = acc.mRoll = acc.mYaw = 0;
   const legs = s.legs;
   if (s.gear > 0.99) {
-    ctx.h = s.h; ctx.pitch = pit; ctx.bank = s.bank / DEG; ctx.hdg = hd; ctx.vx = s.vx; ctx.vy = s.vy; ctx.vz = s.vz;
-    ctx.q = s.q / DEG; ctx.p = s.p / DEG; ctx.r = s.r / DEG; ctx.brake = m.brake;
-    legForce(legs.n, AC.gear.n, ctx, acc); legForce(legs.l, AC.gear.l, ctx, acc); legForce(legs.r, AC.gear.r, ctx, acc);
+    ctx.h = s.h; ctx.pitch = s.pitch / DEG; ctx.bank = s.bank / DEG; ctx.hdg = s.hdg / DEG; ctx.vx = s.vx; ctx.vy = s.vy; ctx.vz = s.vz;
+    ctx.q = s.q / DEG; ctx.p = s.p / DEG; ctx.r = s.r / DEG;
+    ctx.steerDeg = s.rudder * AC.nwsMaxDeg * clamp((AC.nwsZeroAboveKt - s.gs) / (AC.nwsZeroAboveKt - AC.nwsFullBelowKt), 0, 1);
+    legForce(legs.n, AC.gear.n, ctx, acc);
+    ctx.brake = m.brakeL; legForce(legs.l, AC.gear.l, ctx, acc);
+    ctx.brake = m.brakeR; legForce(legs.r, AC.gear.r, ctx, acc);
   } else { legs.n.c = legs.n.load = legs.l.c = legs.l.load = legs.r.c = legs.r.load = 0; }
 
   // Contact: decided on the state before this step's integration, so vs is the arrival sink rate.
@@ -185,10 +220,13 @@ export function step(s, dt) {
   // 8. Integrate: velocities first, positions with the mean velocity of the step (exact for a constant acceleration)
   const u0 = Math.hypot(s.vx, s.vy);
   const ax = acc.fx / AC.massKg, ay = acc.fy / AC.massKg, az = acc.fz / AC.massKg - G;
-  const qd = (qc - s.q) / AC.tauQ + (acc.mPitch / AC.Iyy) * DEG;
-  s.vx += ax * dt; s.vy += ay * dt; s.vz += az * dt; s.q += qd * dt;
-  s.x += (s.vx - 0.5 * ax * dt) * dt; s.y += (s.vy - 0.5 * ay * dt) * dt; s.h += (s.vz - 0.5 * az * dt) * dt; s.pitch += (s.q - 0.5 * qd * dt) * dt;
-  s.nz = ((acc.fx * sH + acc.fy * cH) * -Math.sin(pit) + acc.fz * Math.cos(pit)) / W;
+  const qd = (qc - s.q) / AC.tauQ + (acc.mPitch / AC.Iyy) * DEG, pd = (pc - s.p) / AC.tauP + (acc.mRoll / AC.Ixx) * DEG;
+  // In flight the heading follows the yaw law; on the wheels, the tyres, the rudder and the fin.
+  const rd = on ? ((acc.mYaw + air.qS * AC.spanM * (AC.rudderCn * s.rudder + AC.cnBeta * slip)) / AC.Izz) * DEG - 0.8 * s.r : (rc - s.r) / AC.tauR;
+  s.vx += ax * dt; s.vy += ay * dt; s.vz += az * dt; s.q += qd * dt; s.p += pd * dt; s.r += rd * dt;
+  s.x += (s.vx - 0.5 * ax * dt) * dt; s.y += (s.vy - 0.5 * ay * dt) * dt; s.h += (s.vz - 0.5 * az * dt) * dt; 
+  s.pitch += (s.q - 0.5 * qd * dt) * dt; s.bank += (s.p - 0.5 * pd * dt) * dt; s.hdg = (s.hdg + (s.r - 0.5 * rd * dt) * dt + 360) % 360;
+  s.nz = (acc.fx * body.ux + acc.fy * body.uy + acc.fz * body.uz) / W;
   const du = (Math.hypot(s.vx, s.vy) - u0) / dt;
   m.decel += ((-du - m.decel) * dt) / 0.2;
   m.accel += ((du / KT - m.accel) * dt) / 1;
@@ -203,11 +241,16 @@ export function step(s, dt) {
   sanitize(s);
 }
 
+/** Bank at the contact that ends the run, deg (an engine or the wing tip would hit the ground). */
+const CRASH_BANK = 14;
+/** A main wheel is past the edge of the runway. */
+const offSide = (s) => Math.abs(s.cross) + AC.gear.r.at[1] > RUNWAY.widthM / 2;
+
 function touchdown(s) {
   const th = AC.gear.l.at[0] * Math.cos(s.pitch / DEG);
   s.touchdown = makeTouchdown(s, { along: s.along + th, cross: s.cross }, SINK_BANDS);
-  if (s.touchdown.along < 0) s.outcome = 'offRunway';
-  else if (s.touchdown.kind === 'crash') s.outcome = 'crash';
+  if (s.touchdown.along < 0 || offSide(s)) s.outcome = 'offRunway';
+  else if (s.touchdown.kind === 'crash' || Math.abs(s.bank) >= CRASH_BANK) s.outcome = 'crash';
 }
 
 function records(s, m) {
@@ -223,11 +266,12 @@ function records(s, m) {
   s.warn.pitchLimit = s.radioAlt < 100 && s.pitch > 11.7 - 2;
   if (s.outcome) return;
   if (s.along > RUNWAY.lengthM) { if (s.onGround) s.outcome = 'overrun'; }
+  else if (s.onGround && offSide(s)) s.outcome = 'offRunway';
   else if (td && s.onGround && s.gs < 3) s.outcome = 'landed';
   if (s.lever === 1 && s.vz > 0 && s.radioAlt > 400) s.outcome = 'goAround';
 }
 
-const LIMITS = /** @type {const} */ ([['x', 1e6], ['y', 1e6], ['h', 2e4], ['vx', 400], ['vy', 400], ['vz', 200], ['pitch', 89], ['q', 60], ['nz', 20], ['thr', 1]]);
+const LIMITS = /** @type {const} */ ([['x', 1e6], ['y', 1e6], ['h', 2e4], ['vx', 400], ['vy', 400], ['vz', 200], ['pitch', 89], ['bank', 89], ['hdg', 360], ['q', 60], ['p', 60], ['r', 60], ['nz', 20], ['thr', 1]]);
 function sanitize(s) {
   for (const [k, lim] of LIMITS) {
     if (!Number.isFinite(s[k])) s[k] = 0;
