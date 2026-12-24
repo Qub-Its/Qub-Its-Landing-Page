@@ -18,7 +18,7 @@ export const ALPHA0 = { 0: -2, 10: -4.5, 20: -7, 30: -9 };
 export const ALPHA_STALL = { 0: 16, 10: 15, 20: 14, 30: 13 };
 export const CD0 = 0.033, K_INDUCED = 0.055, CD_SLIP = 0.03;
 /** Drag of the windmilling propeller; it fades as power comes up. */
-export const CD_IDLE_PROP = 0.018;
+export const CD_IDLE_PROP = 0.021;
 export const CD_FLAP = { 0: 0, 10: 0.010, 20: 0.025, 30: 0.045 };
 /** Full-throttle thrust at sea level: [KTAS, N]. */
 export const THRUST_FULL = [[0, 2300], [55, 2200], [74, 2100], [100, 1830], [126, 1560], [165, 1000]];

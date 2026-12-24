@@ -1,0 +1,224 @@
+// Lessons of the C172 simulator: tasks by level, checked live against the flight state. Pure JS.
+import { V } from '../lib/aircraft.js';
+import { applyScenario } from '../lib/scenarios.js';
+import { refresh, trimFor } from '../lib/sim.js';
+import { glidepathDev } from '../lib/world.js';
+
+/** @typedef {{ es: string, en: string }} L10n */
+/** @typedef {{ lastPart: string|null, start: { alt: number, ias: number, hdg: number, trim: number }|null, minAlt: number, maxAlt: number, maxBank: number,
+ *   touched: boolean, warned: boolean, stalled: boolean, stallAlt: number, liftoff: number|null }} LessonCtx */
+/**
+ * @typedef {object} Lesson
+ * @property {string} id
+ * @property {0|1|2|3} level
+ * @property {string} scenario
+ * @property {{ alt?: number, trimFor?: { ias: number, vs?: number }, trim?: number }} [setup]
+ * @property {string} [part]      part to click, or to highlight with the hint
+ * @property {boolean} [explain]  turns explain mode on
+ * @property {L10n} task
+ * @property {L10n} hint
+ * @property {L10n} why
+ * @property {(s: any, ctx: LessonCtx) => boolean} [check]
+ * @property {number} [hold]      seconds the check has to stay true
+ * @property {{ choices: L10n[], answer: number }} [quiz]
+ * @property {{ maxTime: number, phases: { target: (c: any) => import('../lib/instructor.js').Target, until?: (s: any, c: any) => boolean }[] }} [demo]
+ */
+
+const near = (v, t, tol) => Math.abs(v - t) <= tol;
+const angleDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
+
+export const LEVELS = [
+  { id: 0, name: { es: 'Conoce la cabina', en: 'Know the cockpit' }, intro: { es: 'Encuentra los seis instrumentos básicos y aprende a leer sus marcas. Toca cada uno con el Modo explicar.', en: 'Find the six basic instruments and learn to read their markings. Tap each one in Explain mode.' } },
+  { id: 1, name: { es: 'Efectos de los mandos', en: 'Effects of the controls' }, intro: { es: 'Actitud más potencia da un resultado. Aquí lo compruebas: nivelado, ascenso, descenso, viraje y compensador.', en: 'Attitude plus power gives a result. Here you see it: level flight, climb, descent, turn and trim.' } },
+  { id: 2, name: { es: 'Vuelo lento y pérdidas', en: 'Slow flight and stalls' }, intro: { es: 'Vuela despacio con control, reconoce el aviso de pérdida y recupera.', en: 'Fly slowly under control, recognise the stall warning and recover.' } },
+  { id: 3, name: { es: 'Despegue y aterrizaje', en: 'Takeoff and landing' }, intro: { es: 'Despega, vuela una final estable y aterriza.', en: 'Take off, fly a stable final and land.' } },
+];
+
+/** A task that is solved by tapping an instrument. @param {string} part @param {L10n} task @param {L10n} hint @param {L10n} why @returns {Lesson} */
+const find = (part, task, hint, why) => ({ id: `find-${part}`, level: 0, scenario: 'cruise', part, explain: true, task, hint, why, check: (_s, c) => c.lastPart === part });
+
+/** @type {Lesson[]} */
+export const LESSONS = [
+  // ---- level 0
+  find('attitude', { es: 'Toca el horizonte artificial.', en: 'Tap the attitude indicator.' }, { es: 'Arriba en el centro: azul y marrón.', en: 'Top centre: blue and brown.' }, { es: 'Es el único instrumento que enseña cabeceo y alabeo a la vez, y por eso es el centro del barrido.', en: 'It is the only instrument that shows pitch and bank at once, so it is the centre of the scan.' }),
+  { ...find('asi', { es: 'Toca el anemómetro, el que marca la velocidad.', en: 'Tap the airspeed indicator.' }, { es: 'Arriba a la izquierda, con arcos de colores.', en: 'Top left, with coloured arcs.' }, { es: 'La velocidad es tu margen sobre la pérdida.', en: 'Airspeed is your margin above the stall.' }), check: (_s, c) => !!c.lastPart?.startsWith('asi') },
+  { ...find('altimeter', { es: 'Toca el altímetro.', en: 'Tap the altimeter.' }, { es: 'Arriba a la derecha del horizonte: tres agujas.', en: 'Top row, right of the attitude indicator: three pointers.' }, { es: 'Marca la altitud sobre el nivel del mar, no la altura sobre el suelo.', en: 'It shows altitude above sea level, not height above the ground.' }), check: (_s, c) => !!c.lastPart?.startsWith('alt') },
+  { ...find('turnCoordinator', { es: 'Toca el coordinador de viraje, el que tiene una bola.', en: 'Tap the turn coordinator, the one with a ball.' }, { es: 'Abajo a la izquierda.', en: 'Bottom left.' }, { es: 'El avioncito enseña hacia dónde y a qué ritmo viras; la bola, si el viraje es coordinado.', en: 'The little aeroplane shows which way and how fast you turn; the ball, whether the turn is coordinated.' }), check: (_s, c) => ['turnCoordinator', 'tcAircraft', 'tcBall'].includes(c.lastPart ?? '') },
+  { ...find('headingIndicator', { es: 'Toca el indicador de rumbo.', en: 'Tap the heading indicator.' }, { es: 'Abajo en el centro: una rosa de rumbos.', en: 'Bottom centre: a compass card.' }, { es: 'Es más estable que la brújula, que oscila en los virajes.', en: 'It is steadier than the magnetic compass, which swings in turns.' }), check: (_s, c) => ['headingIndicator', 'hiBug'].includes(c.lastPart ?? '') },
+  find('vsi', { es: 'Toca el variómetro, el que marca los pies por minuto.', en: 'Tap the vertical speed indicator.' }, { es: 'Abajo, a la derecha del indicador de rumbo.', en: 'Bottom row, right of the heading indicator.' }, { es: 'Enseña enseguida si subes o bajas, pero tarda unos segundos en dar el valor correcto.', en: 'It shows at once whether you climb or descend, but takes a few seconds to give the right value.' }),
+  {
+    id: 'quiz-white', level: 0, scenario: 'cruise', part: 'asiWhiteArc',
+    task: { es: '¿Qué indica el arco blanco del anemómetro?', en: 'What does the white arc of the airspeed indicator show?' },
+    hint: { es: `Va de ${V.s0} a ${V.fe} kt.`, en: `It runs from ${V.s0} to ${V.fe} kt.` },
+    why: { es: `Empieza en la velocidad de pérdida con flaps abajo (${V.s0} kt) y termina en la máxima con flaps 30° (${V.fe} kt).`, en: `It starts at the stall speed with flaps down (${V.s0} kt) and ends at the maximum with flaps 30° (${V.fe} kt).` },
+    quiz: { answer: 1, choices: [{ es: 'La velocidad de crucero', en: 'The cruise speed' }, { es: 'El margen para usar todos los flaps', en: 'The range for using full flaps' }, { es: 'La zona de turbulencia', en: 'The turbulence range' }] },
+  },
+  {
+    id: 'quiz-vne', level: 0, scenario: 'cruise', part: 'asiRedLine',
+    task: { es: '¿Dónde está la velocidad que nunca se debe superar?', en: 'Where is the speed you must never exceed?' },
+    hint: { es: 'Es una marca, no un arco.', en: 'It is a mark, not an arc.' },
+    why: { es: `La línea roja está en ${V.ne} kt. El arco amarillo que la precede solo se usa en aire en calma.`, en: `The red line is at ${V.ne} kt. The yellow arc before it is only for smooth air.` },
+    quiz: { answer: 2, choices: [{ es: 'Al final del arco verde', en: 'At the end of the green arc' }, { es: 'Al principio del arco amarillo', en: 'At the start of the yellow arc' }, { es: 'En la línea roja', en: 'On the red line' }] },
+  },
+  {
+    id: 'quiz-altimeter', level: 0, scenario: 'cruise', part: 'altNeedles',
+    task: { es: 'En el altímetro, la aguja larga marca el 5 y la corta está entre el 3 y el 4. ¿Qué altitud es?', en: 'On the altimeter, the long pointer is on 5 and the short one is between 3 and 4. What altitude is it?' },
+    hint: { es: 'La larga marca cientos de pies y la corta, miles.', en: 'The long one shows hundreds of feet and the short one thousands.' },
+    why: { es: 'Lee primero la aguja corta (tres mil y pico) y después la larga (quinientos). Una vuelta de la larga son 1000 ft.', en: 'Read the short pointer first (three thousand and something), then the long one (five hundred). One turn of the long pointer is 1,000 ft.' },
+    quiz: { answer: 0, choices: [{ es: '3500 ft', en: '3,500 ft' }, { es: '5300 ft', en: '5,300 ft' }, { es: '35 000 ft', en: '35,000 ft' }] },
+  },
+  // ---- level 1
+  {
+    id: 'hold', level: 1, scenario: 'cruise', setup: { alt: 3180, trimFor: { ias: 86 } }, hold: 20, part: 'attitude',
+    task: { es: 'Baja a 3000 ft, acelera a 100 kt y mantén rumbo 090 durante 20 s.', en: 'Descend to 3,000 ft, accelerate to 100 kt and hold heading 090 for 20 s.' },
+    hint: { es: 'Primero el morro en el horizonte, después la potencia. Unas 2300 rpm dan 100 kt nivelado.', en: 'First the nose on the horizon, then the power. About 2,300 rpm gives 100 kt in level flight.' },
+    why: { es: 'Actitud más potencia igual a resultado: si fijas las dos, la altitud y la velocidad se quedan quietas.', en: 'Attitude plus power equals performance: set both, and altitude and speed stay put.' },
+    check: (s) => near(s.alt, 3000, 100) && near(s.ias, 100, 10) && near(angleDiff(s.hdg, 90), 0, 10),
+    demo: { maxTime: 90, phases: [{ target: () => ({ alt: 3000, ias: 100, hdg: 90 }) }] },
+  },
+  {
+    id: 'trim', level: 1, scenario: 'cruise', setup: { trim: -0.2 }, hold: 15, part: 'trimWheel',
+    task: { es: 'El avión está mal compensado y sube el morro. Llévalo a 100 kt y usa el compensador hasta que vuele nivelado 15 s con los cuernos sueltos.', en: 'The aeroplane is out of trim and pitches up. Bring it to 100 kt and use the trim until it flies level for 15 s with the yoke released.' },
+    hint: { es: 'Sujeta la actitud con los cuernos y gira el compensador en el mismo sentido en que empujas (tecla W) hasta que no haga falta fuerza.', en: 'Hold the attitude with the yoke and turn the trim the same way you are pushing (W key) until no force is needed.' },
+    why: { es: 'El compensador fija una velocidad, no una altitud. Bien compensado, el avión se vuela con dos dedos.', en: 'Trim sets a speed, not an altitude. Well trimmed, the aeroplane flies with two fingers.' },
+    check: (s) => near(s.yoke.pitch, 0, 0.05) && near(s.ias, 100, 10) && Math.abs(s.vs) < 250,
+    demo: { maxTime: 120, phases: [{ target: () => ({ alt: 3000, ias: 100, hdg: 90 }) }] },
+  },
+  {
+    id: 'power', level: 1, scenario: 'cruise', part: 'throttle',
+    task: { es: 'Sin tocar los cuernos ni el compensador, añade potencia y gana 200 ft.', en: 'Without touching the yoke or the trim, add power and gain 200 ft.' },
+    hint: { es: 'Mantén pulsada la tecla A unos segundos, o sube la palanca de gases, y espera.', en: 'Hold the A key for a few seconds, or push the throttle up, and wait.' },
+    why: { es: 'Con el mismo compensador el avión busca la misma velocidad: la potencia de más se convierte en ascenso, no en velocidad.', en: 'With the same trim the aeroplane seeks the same speed: extra power turns into climb, not into speed.' },
+    check: (s, c) => !c.touched && !!c.start && s.alt > c.start.alt + 200 && near(s.ias, c.start.ias, 7),
+    demo: { maxTime: 90, phases: [{ target: () => ({ hands: true, throttle: 1 }) }] },
+  },
+  {
+    id: 'climb', level: 1, scenario: 'cruise', hold: 20, part: 'asi',
+    task: { es: `Sube con toda la potencia a ${V.y} kt durante 20 s.`, en: `Climb with full power at ${V.y} kt for 20 s.` },
+    hint: { es: 'Toda la potencia y morro unos 10° arriba. Con la velocidad estable, compensa.', en: 'Full power and the nose about 10° up. Once the speed is steady, trim.' },
+    why: { es: `${V.y} kt es la velocidad de mejor régimen de ascenso, unos 700 ft/min a nivel del mar.`, en: `${V.y} kt is the best rate-of-climb speed, about 700 ft/min at sea level.` },
+    check: (s) => near(s.ias, V.y, 5) && s.vs > 200,
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'climb', ias: V.y, hdg: 90 }) }] },
+  },
+  {
+    id: 'leveloff', level: 1, scenario: 'cruise', setup: { alt: 3600, trimFor: { ias: V.y, vs: 450 } }, hold: 10, part: 'altimeter',
+    task: { es: 'Vienes subiendo. Nivela a 4000 ft y mantén la altitud 10 s.', en: 'You are climbing. Level off at 4,000 ft and hold the altitude for 10 s.' },
+    hint: { es: 'Empieza a bajar el morro unos 50 ft antes. Deja que acelere y luego reduce la potencia.', en: 'Start lowering the nose about 50 ft early. Let it accelerate, then reduce the power.' },
+    why: { es: 'La anticipación es el 10 % del régimen de ascenso: a 500 ft/min, 50 ft antes.', en: 'The lead is 10 % of the rate of climb: at 500 ft/min, 50 ft early.' },
+    check: (s) => near(s.alt, 4000, 100) && Math.abs(s.vs) < 200,
+    demo: { maxTime: 120, phases: [{ target: () => ({ alt: 4000, ias: 100, hdg: 90 }) }] },
+  },
+  {
+    id: 'descend', level: 1, scenario: 'cruise', hold: 20, part: 'vsi',
+    task: { es: 'Baja a unos 500 ft/min durante 20 s.', en: 'Descend at about 500 ft/min for 20 s.' },
+    hint: { es: 'Reduce unas 300 rpm y no toques nada más. Ajusta con poca potencia.', en: 'Reduce about 300 rpm and touch nothing else. Adjust with small power changes.' },
+    why: { es: 'Menos potencia con la misma velocidad es un descenso. El variómetro va unos segundos por detrás.', en: 'Less power at the same speed is a descent. The vertical speed indicator lags a few seconds behind.' },
+    check: (s) => near(s.vsiShown, -500, 200) && near(s.vs, -500, 250),
+    demo: { maxTime: 90, phases: [{ target: () => ({ vs: -500, ias: 100, hdg: 90 }) }] },
+  },
+  {
+    id: 'turn', level: 1, scenario: 'cruise', hold: 5, part: 'headingIndicator',
+    task: { es: 'Vira a la derecha con al menos 20° de alabeo hasta el rumbo 180, sin salirte de ±150 ft.', en: 'Turn right with at least 20° of bank to heading 180, staying within ±150 ft.' },
+    hint: { es: 'Alabea a 30°, centra los cuernos y tira un poco. Empieza a nivelar en 165.', en: 'Roll to 30°, centre the yoke and pull a little. Start rolling out at 165.' },
+    why: { es: 'El avión vira porque la sustentación se inclina. Al inclinarse sostiene menos peso: por eso hay que tirar.', en: 'An aeroplane turns because its lift is tilted. Tilted lift holds up less weight, and that is why you pull.' },
+    check: (s, c) => !!c.start && near(angleDiff(s.hdg, 180), 0, 10) && Math.abs(s.bank) < 10 && c.maxBank >= 20 && c.start.alt - c.minAlt <= 150 && c.maxAlt - c.start.alt <= 150,
+    demo: { maxTime: 90, phases: [{ target: () => ({ bank: 30, alt: 3000, ias: 100 }), until: (s) => angleDiff(180, s.hdg) < 15 }, { target: () => ({ hdg: 180, alt: 3000, ias: 100 }) }] },
+  },
+  // ---- level 2
+  {
+    id: 'slow', level: 2, scenario: 'cruise', setup: { trimFor: { ias: 80 } }, hold: 20, part: 'flapLever',
+    task: { es: 'Vuela a 55 kt con flaps 30°, a 3000 ft, durante 20 s.', en: 'Fly at 55 kt with flaps 30°, at 3,000 ft, for 20 s.' },
+    hint: { es: `Por debajo de ${V.fe} kt saca los flaps por pasos (tecla F). Sube el morro para frenar y añade potencia para no bajar.`, en: `Below ${V.fe} kt lower the flaps in stages (F key). Raise the nose to slow down and add power so as not to descend.` },
+    why: { es: 'A esta velocidad el avión necesita más potencia que a 70 kt. Con poca velocidad, la potencia controla la altitud.', en: 'At this speed the aeroplane needs more power than at 70 kt. When slow, power controls altitude.' },
+    check: (s) => near(s.ias, 55, 5) && s.flaps > 29 && near(s.alt, 3000, 100) && !s.stalled,
+    demo: { maxTime: 120, phases: [{ target: () => ({ alt: 3000, ias: 55, hdg: 90, flaps: 30 }) }] },
+  },
+  {
+    id: 'warning', level: 2, scenario: 'cruise', setup: { trimFor: { ias: 70 } }, hold: 3, part: 'stallWarning',
+    task: { es: 'Reduce potencia y tira hasta que se encienda el aviso de pérdida. Quítalo sin llegar a la pérdida y vuelve a más de 65 kt.', en: 'Reduce power and pull until the stall warning comes on. Get rid of it without stalling and return to more than 65 kt.' },
+    hint: { es: 'Con el aviso encendido, afloja los cuernos y pon toda la potencia. No esperes a que caiga el morro.', en: 'With the warning on, release the yoke and apply full power. Do not wait for the nose to drop.' },
+    why: { es: 'El aviso llega de 5 a 10 kt antes de la pérdida. Reaccionar ahí es lo que evita el problema.', en: 'The warning comes 5 to 10 kt before the stall. Reacting there is what avoids the problem.' },
+    check: (s, c) => c.warned && !c.stalled && !s.stallWarn && s.ias > 65,
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'stall', alt: 3000, hdg: 90 }), until: (s) => s.stallWarn }, { target: () => ({ law: 'recover', hdg: 90, alt: 3000 }) }] },
+  },
+  {
+    id: 'stall', level: 2, scenario: 'cruise', setup: { trimFor: { ias: 65 } }, hold: 3, part: 'stallWarning',
+    task: { es: 'Entra en pérdida sin potencia y recupera hasta volver a subir, perdiendo menos de 300 ft.', en: 'Stall with no power and recover to a climb, losing less than 300 ft.' },
+    hint: { es: 'Ralentí y tira hasta que caiga el morro. Entonces: afloja, toda la potencia y, con más de 60 kt, sube con suavidad.', en: 'Idle, and pull until the nose drops. Then release, apply full power and, above 60 kt, climb gently.' },
+    why: { es: 'Lo primero es siempre bajar el ángulo de ataque. Tirar para no perder altura mantiene la pérdida.', en: 'Reducing the angle of attack always comes first. Pulling to save height keeps the stall going.' },
+    check: (s, c) => c.stalled && !s.stalled && s.vs > 100 && s.ias > 60 && c.stallAlt - c.minAlt < 300,
+    demo: { maxTime: 120, phases: [{ target: () => ({ law: 'stall', alt: 3000, hdg: 90 }), until: (s) => s.stalled }, { target: () => ({ law: 'recover', hdg: 90 }) }] },
+  },
+  // ---- level 3
+  {
+    id: 'takeoff', level: 3, scenario: 'runway', hold: 3, part: 'asi',
+    task: { es: `Despega entre 50 y 65 kt y sube hasta 500 ft sobre el campo con ${V.y} kt.`, en: `Lift off between 50 and 65 kt and climb to 500 ft above the field at ${V.y} kt.` },
+    hint: { es: `Toda la potencia, mantén el eje con ← y →, y a ${V.r} kt tira con suavidad. Después deja que acelere.`, en: `Full power, keep to the centre line with ← and →, and at ${V.r} kt pull gently. Then let it accelerate.` },
+    why: { es: 'Despegar demasiado pronto deja al avión volando justo por encima de la pérdida, sin fuerza para subir.', en: 'Lifting off too early leaves the aeroplane flying just above the stall, with nothing left to climb.' },
+    check: (s, c) => c.liftoff !== null && c.liftoff >= 50 && c.liftoff <= 65 && s.agl > 500 && near(s.ias, V.y, 7),
+    demo: { maxTime: 150, phases: [{ target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }) }] },
+  },
+  {
+    id: 'final', level: 3, scenario: 'final', part: 'windshield', hold: 1,
+    task: { es: 'Baja por la senda hasta 200 ft sobre el campo, terminando a 65 kt.', en: 'Follow the glidepath down to 200 ft above the field, arriving at 65 kt.' },
+    hint: { es: 'Dos luces blancas y dos rojas: vas bien. Más rojas, vas bajo; más blancas, vas alto. Flaps 30° para frenar.', en: 'Two white and two red lights: you are fine. More red, you are low; more white, you are high. Flaps 30° to slow down.' },
+    why: { es: 'Una final estable deja el aterrizaje medio hecho. Si a 200 ft no lo está, lo correcto es irse al aire y repetir.', en: 'A stable final is half the landing. If it is not stable at 200 ft, the right thing is to go around and try again.' },
+    check: (s) => s.agl < 260 && s.agl > 120 && near(s.ias, 65, 5) && Math.abs(glidepathDev(s) ?? 9) <= 0.7 && Math.abs(s.y) < 40,
+    demo: { maxTime: 200, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30 }) }] },
+  },
+  {
+    id: 'land', level: 3, scenario: 'final', part: 'windshield',
+    task: { es: 'Aterriza en la pista con una toma suave o firme y para.', en: 'Land on the runway with a smooth or firm touchdown and stop.' },
+    hint: { es: 'Final a 65 kt con flaps 30°. A unos 20 ft corta la potencia y sube el morro poco a poco. Después, frenos.', en: 'Final at 65 kt with flaps 30°. At about 20 ft close the throttle and raise the nose little by little. Then brakes.' },
+    why: { es: 'La recogida cambia velocidad por menos descenso: el avión toca cuando ya no quiere volar.', en: 'The flare trades speed for less sink: the aeroplane touches down when it no longer wants to fly.' },
+    check: (s) => s.onGround && !!s.touchdown && (s.touchdown.kind === 'smooth' || s.touchdown.kind === 'firm') && s.gs < 1.5,
+    demo: { maxTime: 240, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30 }), until: (s) => s.agl < 22 }, { target: () => ({ law: 'flare' }) }] },
+  },
+];
+
+export const tasksOf = (/** @type {number} */ level) => LESSONS.filter((l) => l.level === level);
+
+/** Puts the simulation at the start of a lesson. @param {import('../lib/schema.js').C172State} s @param {Lesson} lesson */
+export function setupLesson(s, lesson) {
+  const p = lesson.setup;
+  applyScenario(s, lesson.scenario);
+  if (p?.alt != null) { s.alt = p.alt; if (!p.trimFor) refresh(s); }
+  if (p?.trimFor) trimFor(s, p.trimFor);
+  if (p?.trim != null) s.trim = p.trim;
+  return s;
+}
+
+const KEY = 'qubits.c172.progress.v1';
+/** @returns {Record<string, true>} ids of the finished lessons */
+export function loadProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    return Object.fromEntries(LESSONS.filter((l) => raw?.[l.id] === true).map((l) => [l.id, /** @type {true} */ (true)]));
+  } catch { return {}; }
+}
+/** @param {Record<string, true>} done */
+export function saveProgress(done) { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* storage unavailable: it lasts for this visit */ } }
+
+/** @returns {LessonCtx} */
+export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null });
+
+export function createRunner() {
+  let held = 0, onGround = false;
+  return {
+    reset() { held = 0; onGround = false; },
+    /** Call it after every simulation step. @param {Lesson} lesson @param {any} s @param {number} dt @param {LessonCtx} c */
+    tick(lesson, s, dt, c) {
+      if (!c.start) { c.start = { alt: s.alt, ias: s.ias, hdg: s.hdg, trim: s.trim }; onGround = s.onGround; }
+      c.minAlt = Math.min(c.minAlt, s.alt); c.maxAlt = Math.max(c.maxAlt, s.alt); c.maxBank = Math.max(c.maxBank, Math.abs(s.bank));
+      if (Math.abs(s.yoke.pitch) > 0.05 || Math.abs(s.trim - c.start.trim) > 0.01) c.touched = true;
+      if (s.stallWarn) c.warned = true;
+      // Height is counted from the first stall on.
+      if (s.stalled && !c.stalled) { c.stalled = true; c.stallAlt = c.minAlt = s.alt; }
+      if (onGround && !s.onGround) c.liftoff = s.ias;
+      onGround = s.onGround;
+      const need = lesson.hold ?? 0, ok = !!lesson.check?.(s, c);
+      held = ok ? held + dt : 0;
+      return { done: ok && held >= need, held, need };
+    },
+  };
+}

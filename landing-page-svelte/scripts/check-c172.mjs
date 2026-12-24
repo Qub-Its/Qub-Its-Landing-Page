@@ -54,8 +54,8 @@ check('service ceiling', () => { let alt = 9000; while (alt < 18000 && climb(alt
 
 check('takeoff, flaps 10°', () => {
   const s = applyScenario(createInitialState(), 'runway'); setFlaps(s, 10); s.flaps = 10; setThrottle(s, 1);
-  const x0 = s.x; let off = 0, vOff = 0; const fly = holdSpeed(58);
-  assert.ok(run(s, 90, () => { if (s.onGround) setYoke(s, s.ias < 43 ? 0 : s.pitch < 10.4 ? 0.85 : 0.05, 0); else { if (!off) { off = s.x - x0; vOff = s.ias; } fly(s); } return s.agl >= 50; }), 'never reached 50 ft');
+  const x0 = s.x; let off = 0, vOff = 0; const fly = pilot();
+  assert.ok(run(s, 90, () => { if (s.onGround) setYoke(s, s.ias < 43 ? 0 : s.pitch < 10.4 ? 0.85 : 0.05, 0); else { if (!off) { off = s.x - x0; vOff = s.ias; } fly(s, clamp((s.ias - 50) * 1.2, 0, 8)); } return s.agl >= 50; }), 'never reached 50 ft');
   within(vOff, 49, 54, 'lift-off speed'); within(off / FT, 800, 1150, 'roll, ft'); within((s.x - x0) / FT, 1350, 1950, 'to 50 ft');
   return `${(off / FT).toFixed(0)} ft at ${vOff.toFixed(0)} kt, 50 ft at ${((s.x - x0) / FT).toFixed(0)} ft`;
 });
