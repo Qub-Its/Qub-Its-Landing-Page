@@ -1202,6 +1202,8 @@ carries `<meta name="robots" content="noindex">` until Task 4.6.
 
 #### Task 4.6 — Links, documentation, final QA (last)
 
+> Brought forward on 2026-12-24 at Edwin's request: the home card (ES/EN), the sitemap entries and the removal of `noindex`. The links from the MCDU and PFD trainers are still pending.
+
 - **Owns:** `src/App.svelte` (`copy.labs`), `public/sitemap.xml`, `src/labs/pfd/i18n.js` and
   `src/labs/pfd/App.svelte` (links), removal of `noindex` from the entry HTML, `../AGENTS.md`, the status lines of
   this plan and of the spec.
