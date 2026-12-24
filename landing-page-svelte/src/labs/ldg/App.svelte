@@ -37,7 +37,9 @@
 
   /** @type {Awaited<ReturnType<typeof import('./view3d/world3d.js').createWorldView>> | null} */
   let view = null;
-  const input = createInput({ target: window });
+  // Shift+arrows look around; until the view can turn, they stay as the stick.
+  const PROFILE = { keys: { 'Shift+ArrowDown': null, 'Shift+ArrowUp': null, 'Shift+ArrowLeft': null, 'Shift+ArrowRight': null } };
+  const input = createInput({ target: window, profile: PROFILE });
   const perf = createPerf();
   const look = { yaw: 0, pitch: 0 }, opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
   const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 50 };
@@ -95,7 +97,7 @@
     if (stage) ro.observe(stage);
     const lost = () => { pause(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
-    const offPads = input.onchange(() => { control.pad = input.devices()[0]?.id ?? null; });
+    const offPads = input.onchange(() => { const pads = input.devices(); control.pad = pads.find((d) => d.kind === 'standard')?.id ?? null; control.otherPad = !control.pad && pads.length > 0; });
     const onFull = () => { if (!isFullscreen()) pause(); };
     document.addEventListener('fullscreenchange', onFull); document.addEventListener('visibilitychange', onVisible);
     start();

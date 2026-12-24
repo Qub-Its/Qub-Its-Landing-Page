@@ -21,8 +21,9 @@ export function createInput({ target, profile = {}, getGamepads = () => navigato
   /** @type {Set<() => void>} */
   const listeners = new Set();
   const changed = () => { for (const fn of listeners) fn(); };
-  /** Written by the on-screen controls; `buttons` holds action ids. */
-  const pointerState = { stickX: 0, stickY: 0, lookX: 0, lookY: 0, lever: /** @type {number|null} */ (null), rudder: 0, buttons: /** @type {Set<string>} */ (new Set()) };
+  /** Written by the on-screen controls; `buttons` holds action ids. leverUp = the finger has left the lever, whose last
+   *  position still has to be read: a quick flick can end before the next frame. */
+  const pointerState = { stickX: 0, stickY: 0, lookX: 0, lookY: 0, lever: /** @type {number|null} */ (null), leverUp: false, rudder: 0, buttons: /** @type {Set<string>} */ (new Set()) };
   const release = () => {
     keyboard.clear(); releaseMemory(memory);
     pointerState.stickX = pointerState.stickY = pointerState.lookX = pointerState.lookY = pointerState.rudder = 0; pointerState.buttons.clear();
@@ -37,6 +38,7 @@ export function createInput({ target, profile = {}, getGamepads = () => navigato
       if (pads.read()) changed();
       const keys = keyboard.read();
       resolve(bindings, { keys, pads: pads.pads, pointer: pointerState, t: nowMs }, memory, frame);
+      if (pointerState.leverUp) { pointerState.lever = null; pointerState.leverUp = false; }
       if (listening) { listen(keys); return idle; }
       if (waiting) { if (isDown(waiting, keys)) return idle; waiting = null; }
       return frame;

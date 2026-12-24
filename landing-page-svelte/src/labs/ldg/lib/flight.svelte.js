@@ -21,8 +21,8 @@ const SHOWN = new Set(FIELDS);
 /** What the views draw: continuous quantities blended between the two latest steps, the rest from `flight`. @type {typeof flight} */
 export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type {string} */ (k)) ? shown[/** @type {string} */ (k)] : t[k]) });
 
-/** Which device acted last, whether a controller has been seen, and whether the reference pilot flies. */
-export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), pilot: false });
+/** Which device acted last, which usable controller there is, whether there is one without bindings, and whether the reference pilot flies. */
+export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), otherPad: false, pilot: false });
 
 /** @type {Set<(s: typeof live, dt: number) => void>} */
 const tickers = new Set();
@@ -48,7 +48,7 @@ function publish() {
   f.windNow.x = s.windNow.x; f.windNow.y = s.windNow.y; f.windNow.z = s.windNow.z;
   f.warn.lowEnergy = s.warn.lowEnergy; f.warn.pitchLimit = s.warn.pitchLimit; f.warn.flapOverspeed = s.warn.flapOverspeed;
   const v = f.speeds, w = s.speeds; v.vls = w.vls; v.vapp = w.vapp; v.vmax = w.vmax; v.vaProt = w.vaProt; v.vaMax = w.vaMax;
-  if (f.touchdown?.t !== s.touchdown?.t || f.touchdown?.g !== s.touchdown?.g) f.touchdown = s.touchdown ? { ...s.touchdown } : null;
+  if (f.touchdown?.t !== s.touchdown?.t || f.touchdown?.g !== s.touchdown?.g || f.touchdown?.hardestVs !== s.touchdown?.hardestVs) f.touchdown = s.touchdown ? { ...s.touchdown } : null;
   blend(shown, prev, cur, acc / DT);
 }
 

@@ -2,7 +2,7 @@
 import { AC, FLAPS, FT, G, GROUND_EFFECT, KT, MS_TO_FPM, RHO0, SINK_BANDS, TYRE } from './aircraft-a320.js';
 import { sigma } from '../../shared/flight/atmosphere.js';
 import { legForce } from '../../shared/flight/gear.js';
-import { makeTouchdown } from '../../shared/flight/touchdown.js';
+import { classifySink, makeTouchdown } from '../../shared/flight/touchdown.js';
 import { createWind } from '../../shared/flight/wind.js';
 import { SQ07, ilsDeviation, runwayFrame, fromRunway } from '../../shared/world/runway.js';
 import { autothrust, groundSystems, mem, pitchLaw, resetMem, rollLaw, rudderAssist, yawLaw } from './laws.js';
@@ -211,11 +211,13 @@ export function step(s, dt) {
   s.wow.n = legs.n.load > min; s.wow.l = legs.l.load > min; s.wow.r = legs.r.load > min;
   const on = s.wow.l || s.wow.r;
   if (s.radioAlt > 3) m.flown = true;
-  if (m.flown && !s.touchdown) {
-    // Recorded at the first compression, before the struts have slowed the descent.
-    if (legs.l.c > 0 || legs.r.c > 0) touchdown(s);
-    else if (legs.n.c > 0 && s.pitch < -2) { touchdown(s); s.outcome = 'crash'; }
+  // Every arrival is judged at its first compression, before the struts have slowed the descent.
+  const contact = legs.l.c > 0 || legs.r.c > 0;
+  if (m.flown && !m.contact) {
+    if (contact) impact(s, m);
+    else if (legs.n.c > 0 && s.pitch < -2) { impact(s, m); s.outcome = 'crash'; }
   }
+  m.contact = contact;
 
   // 8. Integrate: velocities first, positions with the mean velocity of the step (exact for a constant acceleration)
   const u0 = Math.hypot(s.vx, s.vy);
@@ -246,16 +248,19 @@ const CRASH_BANK = 14;
 /** A main wheel is past the edge of the runway. */
 const offSide = (s) => Math.abs(s.cross) + AC.gear.r.at[1] > RUNWAY.widthM / 2;
 
-function touchdown(s) {
-  const th = AC.gear.l.at[0] * Math.cos(s.pitch / DEG);
-  s.touchdown = makeTouchdown(s, { along: s.along + th, cross: s.cross }, SINK_BANDS);
-  if (s.touchdown.along < 0 || offSide(s)) s.outcome = 'offRunway';
-  else if (s.touchdown.kind === 'crash' || Math.abs(s.bank) >= CRASH_BANK) s.outcome = 'crash';
+/** The first contact is the touchdown; later ones only add to it when they are harder. */
+function impact(s, m) {
+  const along = s.along + AC.gear.l.at[0] * Math.cos(s.pitch / DEG), vs = Math.max(0, -s.vs), kind = classifySink(vs, SINK_BANDS);
+  m.impactT = s.t;
+  s.touchdown ??= { ...makeTouchdown(s, { along, cross: s.cross }, SINK_BANDS), hardestVs: 0, hardestKind: kind };
+  if (vs > s.touchdown.hardestVs) { s.touchdown.hardestVs = vs; s.touchdown.hardestKind = kind; }
+  if (along < 0 || offSide(s)) s.outcome = 'offRunway';
+  else if (kind === 'crash' || Math.abs(s.bank) >= CRASH_BANK) s.outcome = 'crash';
 }
 
 function records(s, m) {
   const td = s.touchdown;
-  if (td && s.t - td.t <= 1 && s.nz > td.g) td.g = s.nz;
+  if (td && s.t - m.impactT <= 1 && s.nz > td.g) td.g = s.nz;
   if (td) {
     if (!s.onGround && s.radioAlt > 1 && !m.airborneAfterTd) { m.airborneAfterTd = true; s.bounces++; }
     if (s.onGround) m.airborneAfterTd = false;

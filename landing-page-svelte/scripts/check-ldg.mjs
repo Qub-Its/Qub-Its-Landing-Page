@@ -233,6 +233,13 @@ check('gusts reach the aircraft, the same for the same seed', () => {
   const go = (seed) => { const s = load('gusty', seed); let lo = 999, hi = 0; run((s) => flyReference(s), { s, tMax: 60, seen: (s) => { lo = Math.min(lo, s.ias); hi = Math.max(hi, s.ias); } }); return [s.ias, hi - lo]; };
   assert.deepEqual(go(3), go(3)); assert.notEqual(go(3)[0], go(4)[0]); assert.ok(go(3)[1] > 4);
 });
+check('a hard second impact is judged too, and the record keeps both', () => {
+  const again = (drop, bank) => { // a good first contact, then lifted and dropped
+    const s = load('final15'); let up = false; run((s) => { if (s.touchdown && !up) { up = true; s.h += 12; s.vz = -drop / 196.85; s.bank = bank; setStick(s, 0, 0); } else if (!up) flyReference(s); }, { s }); return s; };
+  const a = again(1100, 0); assert.equal(a.outcome, 'crash'); assert.equal(a.touchdown.kind, 'smooth'); assert.equal(a.touchdown.hardestKind, 'crash'); assert.ok(a.touchdown.hardestVs > 900 && a.touchdown.vs < 180);
+  const b = again(100, 20); assert.equal(b.outcome, 'crash');
+  const c = load('final15'); run(flyReference, { s: c }); assert.equal(c.outcome, 'landed'); assert.deepEqual([c.touchdown.hardestVs, c.touchdown.hardestKind], [c.touchdown.vs, c.touchdown.kind]);
+});
 check('events: one of each, in order', () => {
   for (const id of ['final15', 'xwind10']) {
     const s = load(id), log = []; const ev = createEvents((e) => log.push(e)); run((s) => flyReference(s), { s, seen: (s) => ev.update(s) }); const ids = log.map((e) => e.id);

@@ -13,6 +13,7 @@ const fresh = () => ({
   spoilerCmd: false, spoilerT: 0, // ground spoilers latch and time since they extended
   brakeL: 0, brakeR: 0, brakeInt: 0, decel: 0, // brake pressures, autobrake integral, measured deceleration (m/s²)
   flown: false, wasOnGround: false, airborneAfterTd: false,
+  contact: false, impactT: 0, // main gear touching, and when the latest impact began
   accel: 0, // filtered airspeed rate (kt/s)
   dt: 1 / 120, // the current step
   wind: /** @type {ReturnType<typeof import('../../shared/flight/wind.js').createWind>|null} */ (null), // gust generator of this run

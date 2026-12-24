@@ -119,12 +119,17 @@ export function createMemory() {
   return {
     t: /** @type {number|null} */ (null), ramp: zeros(AXES), keyDir: zeros(AXES), held: zeros(PRESSES), now: zeros(PRESSES), sum: zeros(AXES),
     lever: { dir: 0, t: 0, tap: -Infinity, moving: false },
+    /** Whether Shift was down when each held key was pressed: pressing it later for another key must not change this one. */
+    shifted: /** @type {Map<string, boolean>} */ (new Map()),
+    /** Held actions that wait for their control to be let go. `arm` = take those held in the next frame. */
+    wait: { arm: false, ids: /** @type {Set<string>} */ (new Set()) },
     /** Per controller: whether it has been used, whether it is still there, and since when each combination is held. */
     pads: /** @type {Map<string, { used: boolean, seen: boolean, since: (number|null)[] }>} */ (new Map()),
   };
 }
-/** Forgets held keys and ramps, but not which buttons are down, so releasing never repeats a press. @param {ReturnType<typeof createMemory>} m */
-export function releaseMemory(m) { for (const id of AXES) m.ramp[id] = m.keyDir[id] = 0; m.lever.dir = 0; m.lever.tap = -Infinity; }
+/** Forgets held keys and ramps, but not which buttons are down: releasing never repeats a press, and a button still held
+ *  (the one that started the run, for example) does not brake until it is pressed again. @param {ReturnType<typeof createMemory>} m */
+export function releaseMemory(m) { for (const id of AXES) m.ramp[id] = m.keyDir[id] = 0; m.lever.dir = 0; m.lever.tap = -Infinity; m.wait.arm = true; m.wait.ids.clear(); }
 
 const KEY_IN = 2.4, KEY_BACK = 8; // per second
 const TAP_MS = 150, DOUBLE_MS = 300;
@@ -160,8 +165,10 @@ export function resolve(bindings, snapshot, m, frame) {
 
   // Keyboard: directions add up, then ramp.
   const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  for (const code of m.shifted.keys()) if (!keys.has(code)) m.shifted.delete(code);
   for (const code of keys) {
-    const to = (shift && bindings.keys.get(`Shift+${code}`)) || bindings.keys.get(code);
+    if (!m.shifted.has(code)) m.shifted.set(code, shift);
+    const combo = m.shifted.get(code) ? bindings.keys.get(`Shift+${code}`) : undefined, to = combo?.length ? combo : bindings.keys.get(code);
     if (!to?.length) continue;
     f.device = 'keyboard';
     for (const a of to) { if (a.kind === 'axis') m.keyDir[a.id] += a.sign; else digital(f, m, a); }
@@ -184,6 +191,12 @@ export function resolve(bindings, snapshot, m, frame) {
     if (p.used) { f.pressed.push('pause'); f.padLost = true; }
     m.pads.delete(key);
   }
+
+  for (const id of HOLDS) {
+    if (m.wait.arm && f.hold[id]) m.wait.ids.add(id);
+    if (m.wait.ids.size && m.wait.ids.has(id)) { if (f.hold[id]) f.hold[id] = false; else m.wait.ids.delete(id); }
+  }
+  m.wait.arm = false;
 
   leverInput(bindings.lever, m, f, t, dt);
   for (const id of PRESSES) {

@@ -44,7 +44,8 @@ import { placeOnPath, trimFor } from './sim.js';
  * @property {{vls: number, vapp: number, vmax: number, vaProt: number, vaMax: number}} speeds   kt
  * @property {{rudder: boolean}} assist
  * @property {{lowEnergy: boolean, flapOverspeed: boolean, pitchLimit: boolean}} warn
- * @property {null|Touchdown} touchdown     first main-gear contact of this run
+ * @property {null|(Touchdown & { hardestVs: number, hardestKind: Touchdown['kind'] })} touchdown  first main-gear contact of this run,
+ *   with the sink rate (positive ft/min) and class of the hardest one, bounces included
  * @property {number} bounces
  * @property {null|'landed'|'goAround'|'crash'|'tailStrike'|'offRunway'|'overrun'} outcome   set → the run is over
  */

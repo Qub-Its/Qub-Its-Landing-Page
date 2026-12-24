@@ -1,5 +1,8 @@
 // Keyboard as a set of held keys, by position (event.code).
 const FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+/** Fields without text use only a few keys. */
+const NO_TEXT = '[type="checkbox"], [type="radio"], [type="range"], [type="button"]';
+const OWN_KEY = /^(Arrow|Space$|Enter$|Home$|End$|Page)/;
 const PRESSABLE = 'button, a, summary';
 const closest = (/** @type {any} */ el, /** @type {string} */ q) => !!el?.closest?.(q);
 
@@ -16,7 +19,8 @@ export function createKeyboard({ target, wants, onrelease }) {
   const onkeydown = (/** @type {KeyboardEvent} */ e) => {
     // The system keeps the key-up events of a shortcut, so a key held before it would stay down.
     if (e.ctrlKey || e.metaKey || e.altKey) { clear(); return; }
-    if (closest(e.target, FIELD) || ((e.code === 'Enter' || e.code === 'Space') && closest(e.target, PRESSABLE))) return;
+    const field = /** @type {any} */ (e.target)?.closest?.(FIELD);
+    if ((field && (!field.matches?.(NO_TEXT) || OWN_KEY.test(e.code))) || ((e.code === 'Enter' || e.code === 'Space') && closest(e.target, PRESSABLE))) return;
     if (wants(e.code, e.shiftKey)) e.preventDefault();
     if (e.repeat || !e.code) return;
     down.add(e.code); tapped.add(e.code);

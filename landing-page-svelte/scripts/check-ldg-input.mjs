@@ -185,6 +185,25 @@ check('the page keeps its own keys unless the lab asks for them', () => {
   const l = live(); assert.equal(key(l.target, 'keydown', 'ArrowDown').defaultPrevented, false); l.input.exclusive = true; assert.equal(key(l.target, 'keydown', 'ArrowUp').defaultPrevented, true); assert.equal(key(l.target, 'keydown', 'KeyJ').defaultPrevented, false);
 });
 check('release() drops keys and ramps without repeating a held button', () => { const l = live(); l.pads.push(pad({}, { 14: 1 })); key(l.target, 'keydown', 'ArrowDown'); l.poll(20); l.input.release(); const f = l.poll(); assert.equal(f.axes.pitch, 0); assert.deepEqual(f.pressed, []); });
+check('a button still held after release() does not brake or reverse until it is pressed again', () => {
+  const l = live(), hold = (on) => { l.pads[0] = pad({}, { 0: on, 4: on }); }; hold(1); assert.ok(l.poll().pressed.includes('replayToggle')); l.input.release();
+  const f = l.poll(5); assert.deepEqual([f.hold.brake, f.hold.reverse, f.hold.throttleDown, f.throttleDelta], [false, false, false, 0]);
+  hold(0); l.poll(); hold(1); assert.equal(l.poll().hold.brake, true); hold(0); l.poll(); l.input.release(); l.poll(); hold(1); assert.equal(l.poll().hold.brake, true, 'nothing was held: nothing to wait for');
+});
+check('Shift pressed for another key does not change the keys already held', () => {
+  const l = live(); l.poll(); key(l.target, 'keydown', 'ArrowDown'); l.poll(40); key(l.target, 'keydown', 'ShiftLeft', { shiftKey: true }); key(l.target, 'keydown', 'KeyZ', { shiftKey: true });
+  const f = l.poll(); assert.equal(f.axes.pitch, 1); assert.deepEqual(f.pressed, ['throttleIdle']); key(l.target, 'keyup', 'ShiftLeft'); assert.equal(l.poll(20).axes.pitch, 1); assert.equal(l.poll().hold.throttleDown, false);
+});
+check('a Shift combination a lab removes leaves the plain key', () => {
+  const l = live({ profile: { keys: { 'Shift+ArrowDown': null } } }); l.poll(); key(l.target, 'keydown', 'ShiftLeft', { shiftKey: true }); key(l.target, 'keydown', 'ArrowDown', { shiftKey: true }); assert.ok(l.poll(30).axes.pitch > 0.9);
+});
+check('a switch or a choice that keeps the focus does not block the shortcuts, only the keys it uses itself', () => {
+  const on = { matches: (q) => q.includes('checkbox'), closest: (q) => (q.startsWith('input,') ? on : null) }, l = live(); l.poll();
+  key(l.target, 'keydown', 'KeyP', { on }); assert.deepEqual(l.poll().pressed, ['pause']); key(l.target, 'keydown', 'ArrowDown', { on }); assert.equal(l.poll(5).axes.pitch, 0);
+});
+check('letting go of the on-screen lever keeps its last position until it has been read', () => {
+  const l = live(), p = l.input.pointerState; l.poll(); p.lever = 0.3; l.poll(); p.lever = 0; p.leverUp = true; assert.equal(l.poll().level.throttleAxis, 0); assert.equal(l.poll().level.throttleAxis, null);
+});
 check('devices are listed and changes are announced; a browser that refuses is tolerated', () => {
   const l = live(); let n = 0; l.input.onchange(() => n++); l.poll(); assert.deepEqual(l.input.devices(), []); l.pads.push(pad(), null); l.poll(); assert.equal(n, 1);
   const [d] = l.input.devices(); assert.deepEqual([d.id, d.kind, d.axes.length, d.buttons.length], [FAKE, 'standard', 4, 17]); l.poll(); assert.equal(n, 1); l.pads.length = 0; l.poll(); assert.equal(n, 2);

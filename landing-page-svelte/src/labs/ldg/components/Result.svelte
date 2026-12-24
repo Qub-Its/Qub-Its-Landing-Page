@@ -11,7 +11,7 @@
   const num = (/** @type {number} */ v, digits = 0) => (Math.abs(v) < 0.5 / 10 ** digits ? 0 : v).toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits });
   const title = $derived.by(() => {
     const o = flight.outcome ?? 'landed';
-    if (o === 'crash') return t.outcome[td?.kind === 'crash' ? 'hard' : 'contact'];
+    if (o === 'crash') return t.outcome[td?.hardestKind === 'crash' ? 'hard' : 'contact'];
     if (o === 'offRunway') return t.outcome[td && td.along < 0 ? 'short' : 'side'];
     return t.outcome[o];
   });
@@ -21,6 +21,7 @@
 {#if td}
   <dl class="result" data-kind={td.kind}>
     <div><dt>{t.result.sink}</dt><dd>{num(td.vs)} ft/min</dd><dd class="tag">{t.kind[td.kind]}</dd></div>
+    {#if td.hardestVs > td.vs + 1}<div><dt>{t.result.hardest}</dt><dd>{num(td.hardestVs)} ft/min</dd><dd class="tag" data-kind={td.hardestKind}>{t.kind[td.hardestKind]}</dd></div>{/if}
     <div><dt>{t.result.pitch}</dt><dd>{num(td.pitch, 1)}°</dd></div>
     <div><dt>{t.result.along}</dt><dd>{num(td.along)} m</dd></div>
     <div><dt>{t.result.cross}</dt><dd>{num(Math.abs(td.cross), 1)} m</dd></div>

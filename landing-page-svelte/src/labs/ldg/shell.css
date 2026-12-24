@@ -45,3 +45,6 @@
 .card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
 .top[hidden] { display: none; }
+.result .tag[data-kind='smooth'] { color: var(--green); }
+.result .tag[data-kind='firm'] { color: var(--amber); }
+.result .tag:is([data-kind='hard'], [data-kind='crash']) { color: var(--red); }

@@ -14,4 +14,4 @@
   <summary>{t.more}</summary>
   <div class="help"><section>{@render rows(t.keysMore)}</section><section>{@render rows(t.padMore)}</section></div>
 </details>
-<p class="hint">{control.pad ? t.padFound : t.padHint}</p>
+<p class="hint">{control.pad ? t.padFound : control.otherPad ? t.padOther : t.padHint}</p>

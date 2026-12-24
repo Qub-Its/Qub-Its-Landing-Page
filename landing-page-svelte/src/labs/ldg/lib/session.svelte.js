@@ -46,5 +46,5 @@ export function toBriefing() { session.mode = 'briefing'; freeze(true); setAwake
 export function finish() {
   const t = flight.touchdown;
   session.mode = 'debrief'; setAwake(false);
-  session.attempts.push({ n: session.attempts.length + 1, device: control.pilot ? 'pilot' : control.device, sink: t ? Math.round(t.vs) : null, along: t ? Math.round(t.along) : null, ok: flight.outcome === 'landed' && !!t && t.vs <= 360 });
+  session.attempts.push({ n: session.attempts.length + 1, device: control.pilot ? 'pilot' : control.device, sink: t ? Math.round(t.vs) : null, along: t ? Math.round(t.along) : null, ok: flight.outcome === 'landed' && !!t && t.hardestVs <= 360 });
 }
