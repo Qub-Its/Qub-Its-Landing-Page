@@ -1,7 +1,7 @@
 # Landing Simulator — implementation plan
 
 Date: 2026-12-24
-Status: proposed, nothing implemented. Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
+Status: Phase 0 implemented (Tasks 0.1 and 0.2, and the part of 0.3 that needs no person or real device); G2, G3 and part of G4 are still to be measured, so Phase 1 has not started. See "Corrections made in Phase 0". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
 
 **Goal:** ship `/labs/landing-trainer/` (ES) and `/en/labs/landing-trainer/` (EN): a browser simulator in which the
 visitor hand-flies an A320-type airliner down the last miles of an approach, flares, lands and stops, seen from the
@@ -743,6 +743,56 @@ thrust by autothrust or a PI on speed. Below 30 ft: target sink `−(1.5 + 0.25�
 clamp(0.12 + 0.0016·(target − vs) − 0.06·q, −0.2, 1)`; lever idle below 20 ft; de-crab with rudder below 20 ft and
 opposite roll. On the ground: stick −0.1, rudder to the centre line, reverse until 70 kt, autobrake. These laws
 landed the prototype at 213–286 ft/min.
+
+## Corrections made in Phase 0
+
+These replace the text of the contracts and of the flight model where they differ. No check band was widened.
+
+**Equations and values**
+
+- **Glide path reference = the pilot's eye, not the wheels.** With the wheels on the 3° path the eye is 4.6 m higher
+  and the PAPI shows three whites at 300 ft. The start of `final15`, `gsDev`, `papiState` and the reference pilot's
+  `hPath` all use the eye. The wheels start at 529 ft (not 545) and, without a flare, would touch about 88 m before
+  the aiming point. Scenario heights in the `scenarios.js` table must be derived the same way (`placeOnPath`).
+- **Pitch law, normal:** the published formula alone lets the path drift (a 1 % lift error is 2.4° in 30 s). The law
+  now holds a reference path that moves with the load-factor demand (`AC.pathHold` = 0.5 /s, reference kept within
+  1.5° of the actual path), and subtracts the vertical component of thrust and the ground-effect gain from the lift it
+  asks for. When the lift is capped, the load-factor lead is reduced in the same proportion.
+- **Pitch law, flare:** the pitch-rate command is also limited by `(alphaMax − aoa)/0.6`, so the angle-of-attack
+  protection stays active below 50 ft.
+- **Integration:** positions use the mean velocity of the step instead of the new one. With semi-implicit Euler the
+  1/60 s landing differed by 5.2 % from the 1/120 s one (limit 5 %); now by 1.8 %, and 1/120 s is within 0.2 % of 1/960 s.
+- **Reference pilot flare:** `target − vs` uses the sink rate expected 0.3 s ahead, `vs + 1930·(nz − 1)·0.3`. Without it
+  the aircraft climbed at 108 ft/min before touching.
+- **Touchdown** is recorded at the first compression of a main leg (not at 5 % of the weight), before the strut slows the
+  descent. A nose-gear-first contact also writes a `Touchdown`, with outcome `crash`. Touching before the threshold is
+  `offRunway`.
+- **Ground spoilers** stay extended through a skip and stow when the lever leaves idle.
+- `classifySink` gets `{ smooth: 180, firm: 360, hard: 840 }` (`SINK_BANDS`), so `crash` means the same as the outcome.
+- **To settle in Task 3.2:** the gear gives 1.57 g at 151 ft/min, so `BANDS.g.A` = 1.4 would turn a smooth touchdown into
+  a B. Either the g band or the leg damping has to change.
+
+**Contracts**
+
+- `flight.svelte.js`: the simulation steps a plain object; `flight` is its `$state` mirror, refreshed once per frame and
+  read-only for views (stepping the proxy would use up the simulation budget). `onTick` receives the plain object. Added:
+  `onFrame(fn)` (one rAF loop for simulation and drawing), `control`, `cost`, `debugState`. `frameSample()` returns
+  a reused object instead of taking `out`.
+- `sim.js` also exports `RUNWAY` and `placeOnPath`; `laws.js` exports `mem` and `resetMem`; `pilot.js` exports
+  `flyReference(s, options)` and `belowPath(s)`.
+- `gear.js`: `ctx` also carries `strokeM` and `bottomK`. The leg is already three-dimensional; only `sim.js` is limited to
+  the vertical plane.
+- `runway.js` already contains `glidepathDev`, `ilsDeviation`, `fromRunway` and `onRunway` (the state needs `gsDev`).
+  `runwayLayout().lights` is left to Task 1.3.
+- The ground of the scene is a procedural field pattern in `world3d.js`, not `buildGroundGrid`: the grid looked artificial and
+  gave no texture near the ground, which the flare needs. Its cost on a phone is part of G3.
+- `lib/perf.js` (new): frame histogram for the whole run, shown by `?debug`.
+- Phase 0 is Spanish only and ignores roll, as this task's contract says (vertical plane). It also has a start card, a pause
+  and a list of attempts for G2.
+
+**Risk for G2:** in simulated tests with human reaction times the controller lands within 360 ft/min when the pull starts at
+35–45 ft; keyboard taps do so in about a third of the attempts at best. Softer keyboard ramps or curves were worse, so the
+planned values stay until a person has tried them.
 
 ## Tasks
 

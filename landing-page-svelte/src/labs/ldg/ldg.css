@@ -1,0 +1,44 @@
+:root { color-scheme: dark; --fg: #eef3f6; --muted: #a9b6bf; --line: #ffffff2b; --plate: #0b0f12e0; --cyan: #5fd3ea; --green: #58dd8d; --amber: #f3b04a; --red: #ff7d6e; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0b0f12; color: var(--fg); font: 16px/1.5 'IBM Plex Sans', system-ui, sans-serif; overscroll-behavior: none; }
+.stage { position: fixed; inset: 0; height: 100dvh; overflow: hidden; touch-action: none; display: grid; place-items: center; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage canvas[hidden] { display: none; }
+
+.readout { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: clamp(10px, 2.4vw, 30px); max-width: calc(100vw - 16px); padding: 8px clamp(10px, 2vw, 22px); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; font-family: 'B612 Mono', ui-monospace, monospace; }
+.readout div { display: grid; grid-template-columns: auto auto; column-gap: 5px; align-items: baseline; justify-content: center; }
+.readout span { grid-column: 1 / -1; text-align: center; font: 500 12px/1.3 'IBM Plex Sans', system-ui, sans-serif; color: var(--muted); }
+.readout b { font-size: clamp(16px, 2.3vw, 27px); font-weight: 700; min-width: 4ch; text-align: right; line-height: 1.25; }
+.readout .ra b { color: var(--green); font-size: clamp(20px, 3.1vw, 38px); min-width: 3ch; }
+.readout .thrust { min-width: 8.4em; }
+.readout .thrust b { font-size: clamp(14px, 1.9vw, 22px); text-align: center; }
+.readout i { font-style: normal; font-size: 12px; color: var(--muted); }
+.stick { width: clamp(36px, 5vw, 58px); flex: none; }
+.stick rect, .stick path { fill: none; stroke: #ffffff59; stroke-width: .6; }
+.stick circle { fill: var(--cyan); }
+
+.card { position: relative; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; touch-action: pan-y; padding: clamp(16px, 3vw, 28px); background: #0e1418f2; border: 1px solid var(--line); border-radius: 14px; }
+.card h1 { margin: 0 0 8px; font-size: clamp(21px, 3vw, 28px); line-height: 1.2; }
+.card p { margin: 0 0 10px; }
+.card ol { margin: 0 0 14px; padding-left: 22px; }
+.keys { border-top: 1px solid var(--line); padding-top: 12px; font-size: 15px; }
+.keys p { margin: 0 0 6px; }
+.hint { color: var(--muted); font-size: 14px; }
+.legal { margin: 14px 0 0 !important; color: var(--muted); font-size: 12px; }
+kbd { font: 600 13px 'B612 Mono', ui-monospace, monospace; padding: 1px 6px; border: 1px solid #ffffff4d; border-bottom-width: 2px; border-radius: 4px; }
+.go { display: block; width: 100%; margin: 12px 0; padding: 12px; font: 600 17px 'IBM Plex Sans', system-ui, sans-serif; color: #06222a; background: var(--cyan); border: 0; border-radius: 8px; cursor: pointer; }
+.go:hover { background: #86e0f2; }
+.go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.result { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.result dt { font-size: 13px; color: var(--muted); line-height: 1.3; }
+.result dd { margin: 2px 0 0; font-weight: 600; font-size: 19px; }
+.result .tag { font-size: 14px; color: var(--green); }
+.result[data-kind='firm'] .tag { color: var(--amber); }
+.result[data-kind='hard'] .tag, .result[data-kind='crash'] .tag { color: var(--red); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; }
+caption { text-align: left; font-weight: 600; padding: 4px 0; }
+th, td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid #ffffff1a; }
+th { color: var(--muted); font-weight: 500; }
+.perf { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; margin: 0; padding: 6px 10px; background: var(--plate); border-radius: 6px; font: 12px/1.5 'B612 Mono', ui-monospace, monospace; pointer-events: none; }
+@media (max-height: 460px) { .readout { bottom: max(4px, env(safe-area-inset-bottom)); padding: 3px 14px; } .readout span { font-size: 11px; } }
+@media (max-width: 560px) { .readout { flex-wrap: wrap; justify-content: center; gap: 6px 14px; width: calc(100vw - 16px); } }
