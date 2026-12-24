@@ -18,7 +18,7 @@
   import { maybeIntro } from '../shared/intro/intro.js';
   import { PARTS } from './content/parts.js';
   import { EXERCISES, tasksOf, loadProgress, saveProgress, newCtx, createRunner } from './content/exercises.js';
-  import { flight, start, stop, loadScenario, onTick } from './lib/flight.svelte.js';
+  import { flight, start, stop, loadScenario, onTick, displayed } from './lib/flight.svelte.js';
 
   const lang = detectLang();
   const t = UI[lang];
@@ -274,7 +274,7 @@
       onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)}
       onopen={() => openPanel('ex')} onnext={next} onskip={skip} onanswer={answer} />
 
-    <Pfd s={flight} {explain} {highlight} {onpart} label={t.pfdLabel} />
+    <Pfd s={displayed} {explain} {highlight} {onpart} label={t.pfdLabel} />
     <div class="sim-side">
       {#if view3dMounted}<Exterior3d {lang} open={view3d.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
       <Fcu {lang} />

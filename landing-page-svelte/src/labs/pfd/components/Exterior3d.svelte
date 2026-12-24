@@ -3,7 +3,7 @@
   // with the tab visible. Labels are HTML (no 3D text). ?debug3d exposes a frame counter; ?debug3d=nowebgl forces
   // the no-WebGL path.
   import { onMount, untrack } from 'svelte';
-  import { flight } from '../lib/flight.svelte.js';
+  import { displayed as flight } from '../lib/flight.svelte.js';
   import { poseFrom } from '../view3d/pose.js';
   import { UI } from '../i18n.js';
 

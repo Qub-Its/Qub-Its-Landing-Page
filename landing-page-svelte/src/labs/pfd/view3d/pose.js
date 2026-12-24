@@ -66,3 +66,12 @@ export function groundDrop(s) {
   const ft = ra == null || !Number.isFinite(ra) ? RA_MAX : Math.min(RA_MAX, Math.max(0, ra));
   return GEAR_M + ft * FT;
 }
+
+/** Camera presets as offsets from the aircraft in its heading frame: [right, up, forward] in metres. */
+export const CAMERAS = { side: [62, 3, -6], rear: [0, 9, -58], q34: [-40, 18, -46] };
+
+/** World position of a heading-frame offset [right, up, forward] for a heading in degrees (−z = north, +x = east). */
+export function cameraOffset([r, u, f], hdgDeg) {
+  const h = rad(num(hdgDeg));
+  return [r * Math.cos(h) + f * Math.sin(h), u, r * Math.sin(h) - f * Math.cos(h)];
+}

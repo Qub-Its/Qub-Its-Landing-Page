@@ -54,6 +54,19 @@ export function buildA320(THREE) {
     return geo;
   };
 
+  // A control surface hinged on a swept trailing edge: a pivot on the hinge line (from [x, z] to [x, z], x measured
+  // outboard) whose child plate extends `chord` aft. The plate's rotation.x is the deflection, + = trailing edge down.
+  const surfaces = {};
+  const hinge = (name, parent, side, [x0, z0], [x1, z1], chord, y) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * (x0 + x1) / 2, y, (z0 + z1) / 2);
+    pivot.rotation.y = -side * Math.atan2(z1 - z0, x1 - x0);
+    const geo = new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), 0.14, chord);
+    geo.translate(0, 0, chord / 2 - 0.05);
+    surfaces[name] = add(name, geo, belly, [0, 0, 0], pivot);
+    parent.add(pivot);
+  };
+
   // ---- fuselage
   add('fuselage', lathe([[-14.4, R], [9, R]]), white);
   add('noseCone', lathe(NOSE), white);
@@ -94,9 +107,13 @@ export function buildA320(THREE) {
       const f = new THREE.CylinderGeometry(0.22, 0.05, 3.2, 8); f.rotateX(-Math.PI / 2);
       add('', f, grey, [side * x, -0.2, 4.6 + x * 0.33], wing);
     }
+    // Moving surfaces aft of the trailing edge: inboard flap and outboard aileron (see setControls).
+    hinge(`flap${s}`, wing, side, [2.4, 5.3], [8.6, 6.05], 1.5, 0.3);
+    hinge(`aileron${s}`, wing, side, [11.4, 6.58], [15.6, 7.42], 0.95, 0.3);
     // Horizontal stabiliser: span ≈ 12.4 m, 6° dihedral.
     const stab = add(`stab${s}`, plate([[0, -13.4], [0, -17], [side * 4.6, -18.7], [side * 4.6, -17.5]], 0.24), grey, [side * 1.2, 1.15, 0]);
     stab.rotation.z = side * 0.1;
+    hinge(`elevator${s}`, stab, side, [0.5, 17.2], [4.4, 18.62], 0.8, 0.2);
 
     // Engine: nacelle with intake lip, fan, core exhaust and pylon.
     const e = new THREE.Group(); e.name = `engine${s}`; e.position.set(side * 5.75, -2.55, -4.6); g.add(e);
@@ -136,5 +153,29 @@ export function buildA320(THREE) {
   };
   leg(0, -12.4, -1.6, 0.26); leg(-3.8, 1.2, -1.3, 0.42); leg(3.8, 1.2, -1.3, 0.42);
   g.add(gear);
+  g.userData.surfaces = surfaces;
   return g;
 }
+
+const RAD = Math.PI / 180;
+/** Flap deflection by lever position (deg, illustrative). */
+export const FLAP_DEG = { 0: 0, 1: 8, '1+F': 12, 2: 18, 3: 24, FULL: 35 };
+
+/**
+ * Poses the moving parts of a buildA320 model.
+ * @param {any} model
+ * @param {{aileron?: number, elevator?: number, flaps?: number, gear?: boolean}} c
+ *   aileron −1…1 (+ = roll right: right aileron up, left down), elevator −1…1 (+ = nose up: trailing edge up),
+ *   flaps in degrees, gear shown or hidden
+ */
+export function setControls(model, { aileron = 0, elevator = 0, flaps = 0, gear } = {}) {
+  const s = model.userData.surfaces;
+  if (!s) return;
+  const clamp = (v) => Math.min(1, Math.max(-1, Number.isFinite(v) ? v : 0));
+  s.aileronR.rotation.x = -clamp(aileron) * 20 * RAD;
+  s.aileronL.rotation.x = clamp(aileron) * 20 * RAD;
+  s.elevatorL.rotation.x = s.elevatorR.rotation.x = -clamp(elevator) * 22 * RAD;
+  s.flapL.rotation.x = s.flapR.rotation.x = Math.max(0, flaps) * RAD;
+  if (gear != null) { const g = model.getObjectByName('gear'); if (g) g.visible = !!gear; }
+}
+

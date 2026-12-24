@@ -5,9 +5,10 @@
 import {
   ArrowHelper, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog, Group, HemisphereLight, LatheGeometry, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Shape, Vector2, Vector3, WebGLRenderer,
 } from 'three';
-import { buildA320 } from '../../shared/three/aircraft.js';
+import { buildA320, setControls, FLAP_DEG } from '../../shared/three/aircraft.js';
+import { angleDelta, damp, easeInOut, lerp3 } from '../../shared/three/motion.js';
 import { buildGroundGrid } from '../../shared/three/ground-grid.js';
-import { poseFrom, aoaArc, groundDrop } from './pose.js';
+import { poseFrom, aoaArc, groundDrop, CAMERAS, cameraOffset } from './pose.js';
 
 const THREE = { ArrowHelper, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Fog, Group, HemisphereLight, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Shape, Vector2, Vector3, WebGLRenderer, LatheGeometry };
 
@@ -54,7 +55,6 @@ export async function createExteriorView(canvas, getState, { camera = 'side', de
 
   const body = new THREE.Group(); body.rotation.order = 'YXZ'; scene.add(body);
   const model = buildA320(THREE); body.add(model);
-  const gear = model.getObjectByName('gear');
   // Body axis (white) and AoA arc (amber), both in the body frame.
   const axis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -19), new THREE.Vector3(0, 0, -48)]),
     new THREE.LineBasicMaterial({ color: 0xffffff }));
@@ -67,17 +67,19 @@ export async function createExteriorView(canvas, getState, { camera = 'side', de
   scene.add(fpvArrow);
 
   const cam = new THREE.PerspectiveCamera(38, 1, 1, 5000);
-  const placeCamera = (hdgRad) => {
-    const f = new THREE.Vector3(Math.sin(hdgRad), 0, -Math.cos(hdgRad)), r = new THREE.Vector3(Math.cos(hdgRad), 0, Math.sin(hdgRad));
-    const up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3();
-    // side: right of the aircraft looking left, so the nose points right on screen.
-    if (camera === 'side') p.addScaledVector(r, 62).addScaledVector(f, -6).addScaledVector(up, 3);
-    else if (camera === 'rear') p.addScaledVector(f, -58).addScaledVector(up, 9);
-    else p.addScaledVector(f, -46).addScaledVector(r, -40).addScaledVector(up, 18);
-    cam.position.copy(p); cam.lookAt(0, 0, 0);
+  const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Camera: an offset in the heading frame (right, up, forward) that eases between presets, on a heading that
+  // trails the aircraft's, so a turn shows as the aircraft yawing in the picture before the camera comes round.
+  let camFrom = CAMERAS[camera] ?? CAMERAS.side, camTo = camFrom, camT = 1, camHdg = /** @type {number|null} */ (null);
+  const placeCamera = (hdgDeg, dt) => {
+    camT = reduced ? 1 : Math.min(1, camT + dt / 0.6);
+    camHdg = camHdg == null || reduced ? hdgDeg : camHdg + angleDelta(camHdg, hdgDeg) * damp(dt, 0.9);
+    const [x, y, z] = cameraOffset(lerp3(camFrom, camTo, easeInOut(camT)), camHdg);
+    cam.position.set(x, y, z); cam.lookAt(0, 0, 0);
   };
 
   let raf = 0, last = 0, frames = 0, dx = 0, dz = 0, roll = 0;
+  let lastPitch = 0, lastBank = 0, ail = 0, elev = 0, flap = 0;
   const v = new THREE.Vector3();
   function frame(now) {
     raf = requestAnimationFrame(frame);
@@ -98,7 +100,15 @@ export async function createExteriorView(canvas, getState, { camera = 'side', de
     const u = ground.material.uniforms, h = -y;
     u.uFogNear.value = 600 + 3 * h; u.uFogFar.value = 2200 + 8 * h;
     u.uFadeNear.value = 500 + 2 * h; u.uFadeFar.value = 1800 + 6 * h;
-    if (gear) gear.visible = !!s.gearDown;
+    // Surfaces follow the motion (roll and pitch rate), so they move under the autopilot as well as by hand.
+    if (dt > 0) {
+      const k = damp(dt, 0.12);
+      ail += (Math.max(-1, Math.min(1, (s.bank - lastBank) / dt / 12)) - ail) * k;
+      elev += (Math.max(-1, Math.min(1, (s.pitch - lastPitch) / dt / 3)) - elev) * k;
+      flap += ((FLAP_DEG[s.flaps] ?? 0) - flap) * damp(dt, 0.8);
+    }
+    lastBank = s.bank; lastPitch = s.pitch;
+    setControls(model, { aileron: ail, elevator: elev, flaps: flap, gear: s.gearDown });
     const onGround = s.radioAlt === 0;
     runway.visible = onGround;
     if (onGround) {
@@ -108,13 +118,16 @@ export async function createExteriorView(canvas, getState, { camera = 'side', de
     shadow.visible = -y < 400;
     shadow.position.y = y + 0.12; shadow.rotation.z = p.yaw;
     shadow.material.opacity = 0.32 * Math.max(0, 1 - -y / 400);
-    placeCamera(-p.yaw);
+    placeCamera(Number.isFinite(s.hdg) ? s.hdg : 0, dt);
     renderer.render(scene, cam);
     frames++;
   }
 
   return {
-    setCamera(id) { camera = id; },
+    setCamera(id) {
+      if (id === camera || !CAMERAS[id]) return;
+      camFrom = lerp3(camFrom, camTo, easeInOut(camT)); camTo = CAMERAS[id]; camT = 0; camera = id;
+    },
     resize(w, h) {
       if (w < 1 || h < 1) return;
       renderer.setSize(w, h, false);
