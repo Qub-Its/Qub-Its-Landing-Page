@@ -351,13 +351,15 @@ constant wind, failures, other traffic, ATC, night, terrain, weight and balance,
 - **Two manoeuvre engines for a while:** the PFD trainer's manoeuvres mode is new and A320-specific; this design
   re-creates its generic part in a shared module instead of refactoring it, and leaves the migration as a follow-up.
 
+## Owner decisions (2026-12-24)
+
+- Aircraft: 172S with the analogue panel. Confirmed.
+- Rudder: auto-rudder on by default, rudder lessons in MVP2. Confirmed.
+- Sound: opt-in, in MVP2. Confirmed.
+
 ## Open questions for the owner
 
-1. Confirm the aircraft: 172S analogue panel (recommended), or the older 172N/P look?
-2. Name and URL: "C172 Simulator" at `/labs/c172-trainer/` (recommended for consistency) or `/labs/c172-simulator/`?
-3. Rudder in MVP: keep auto-rudder by default with rudder lessons in MVP2 (recommended), or require pedals from
-   the start?
-4. Altimeter setting units: inHg by default with an hPa option (recommended; Latin America trains mostly in inHg,
+1. Name and URL: "C172 Simulator" at `/labs/c172-trainer/` (recommended for consistency) or `/labs/c172-simulator/`?
+2. Altimeter setting units: inHg by default with an hPa option (recommended; Latin America trains mostly in inHg,
    Spain in hPa)?
-5. Is sound wanted at all (MVP2, opt-in)?
-6. Should the other trainers promote it with a tab (as the MCDU does for the PFD), or are the links enough?
+3. Should the other trainers promote it with a tab (as the MCDU does for the PFD), or are the links enough?
