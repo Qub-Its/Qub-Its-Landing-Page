@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { restart, resume, session, setFullscreen, toBriefing } from '../lib/session.svelte.js';
   import ControlsHelp from './ControlsHelp.svelte';
-  let { t, cockpit } = $props();
+  let { t, cockpit, onhelp } = $props();
   let first = $state(/** @type {HTMLButtonElement|undefined} */ (undefined));
   onMount(() => first?.focus());
 </script>
@@ -16,4 +16,4 @@
 </div>
 <label class="switch"><input type="checkbox" checked={session.fullscreen} onchange={(e) => setFullscreen(e.currentTarget.checked)} /><span>{t.fullscreen}</span></label>
 <label class="switch"><input type="checkbox" checked={cockpit.ui.sound} onchange={() => cockpit.toggleSound()} /><span>{t.sound}</span></label>
-<ControlsHelp {t} />
+<ControlsHelp {t} {onhelp} />

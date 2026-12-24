@@ -3,7 +3,7 @@
   import { SCENARIO_LIST } from '../lib/scenarios.js';
   import { chooseScenario, fly, session, setRudderAssist } from '../lib/session.svelte.js';
   import ControlsHelp from './ControlsHelp.svelte';
-  let { t, lang } = $props();
+  let { t, lang, onhelp } = $props();
   const list = SCENARIO_LIST.filter((s) => s.mvp);
 </script>
 
@@ -18,4 +18,4 @@
 <ol>{#each t.steps as step}<li>{@html step}</li>{/each}</ol>
 <label class="switch"><input type="checkbox" checked={session.rudderAssist} onchange={(e) => setRudderAssist(e.currentTarget.checked)} /><span><b>{t.rudder}</b> {t.rudderText}</span></label>
 <button type="button" class="go" onclick={fly}>{t.fly}</button>
-<ControlsHelp {t} />
+<ControlsHelp {t} {onhelp} />

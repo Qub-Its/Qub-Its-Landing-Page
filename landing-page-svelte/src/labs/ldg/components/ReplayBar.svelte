@@ -4,8 +4,8 @@
   import { REPLAY_CAMERAS } from '../lib/camera.js';
   import { closeReplay } from '../lib/session.svelte.js';
   import { TEXT } from '../content/debrief.js';
-  /** @type {{ lang: 'es'|'en', values: { height: number, vs: number, ias: number, pitch: number, bank: number, stickPitch: number, stickRoll: number, lever: number, rudder: number, auto: boolean, reverse: boolean } }} */
-  let { lang, values: v } = $props();
+  /** @type {{ lang: 'es'|'en', values: { height: number, vs: number, ias: number, pitch: number, bank: number, stickPitch: number, stickRoll: number, lever: number, rudder: number, auto: boolean, reverse: boolean }, help: string, onhelp: () => void }} */
+  let { lang, values: v, help, onhelp } = $props();
   const d = $derived(TEXT[lang]), b = $derived(d.bar);
   const span = $derived(Math.max(0.1, replay.t1 - replay.t0)), touch = $derived(replay.marks.find((m) => m.id === 'touchdown')?.t ?? replay.t1);
   const mark = $derived((void replay.t, lastMark()));
@@ -46,6 +46,7 @@
     <label><span>{b.speed}</span><select value={String(replay.speed)} onchange={pick((x) => setSpeed(Number(x)))}>{#each SPEEDS as x}<option value={String(x)}>{num(x, x < 1 ? (x === 0.25 ? 2 : 1) : 0)}×</option>{/each}</select></label>
     <label><span>{b.camera}</span><select value={replay.director ? 'director' : replay.camera} onchange={pick(setCamera)}>{#each ['director', ...REPLAY_CAMERAS] as id}<option value={id}>{d.cameras[id]}</option>{/each}</select></label>
     <label class="check"><input type="checkbox" bind:checked={replay.path} /><span>{b.path}</span></label>
+    <button type="button" class="exit" onclick={onhelp}>{help}</button>
     <button type="button" class="exit" onclick={closeReplay}>{b.exit}</button>
   </div>
 </section>
@@ -71,6 +72,7 @@
   select { height: 40px; padding: 0 8px; color: var(--fg); background: #1a2126; border: 1px solid #ffffff40; border-radius: 8px; font: inherit; }
   .check { cursor: pointer; } .check input { width: 18px; height: 18px; accent-color: var(--cyan); }
   .exit { margin-left: auto; height: 40px; padding: 0 14px; color: var(--fg); background: #ffffff14; border: 1px solid #ffffff40; border-radius: 8px; font: inherit; cursor: pointer; }
+  .exit + .exit { margin-left: 0; }
   :is(button, select, input):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   @media (max-width: 760px) { .extra { display: none; } .row label:not(.check) span { display: none; } .bar { padding: 8px 12px 10px; } dl { gap: 6px 12px; } dd { font-size: 15px; min-width: 3em; } }
   @media (max-width: 480px) { .small { display: none; } .values { gap: 10px; padding: 6px 10px; } .row { gap: 6px; } select { max-width: 116px; } }

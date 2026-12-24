@@ -6,7 +6,7 @@
   import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
   import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
-  import { chooseScenario, closeReplay, dismissRotate, finish, fly, forcePilot, openReplay, pause, restart, session, toBriefing, togglePause } from './lib/session.svelte.js';
+  import { chooseScenario, closeReplay, dismissRotate, finish, fly, forcePilot, openReplay, pause, restart, resume, session, toBriefing, togglePause } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
   import { eyePose, REPLAY_CAMERAS } from './lib/camera.js';
   import { createCockpit } from './lib/cockpit.svelte.js';
@@ -15,6 +15,7 @@
   import { RUNWAY } from './lib/sim.js';
   import Briefing from './components/Briefing.svelte';
   import PauseMenu from './components/PauseMenu.svelte';
+  import HelpDialog from './components/HelpDialog.svelte';
   import * as film from './lib/replay.svelte.js';
   import TouchControls from './components/TouchControls.svelte';
 
@@ -59,7 +60,7 @@
   function playback() {
     const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000); before = now;
     if (filmed !== control.runs) { filmed = control.runs; view?.loadReplay(film.open(recorder, { wind: { ...flight.wind }, outcome: flight.outcome })); }
-    const f = inputFrame(), r = film.advance(dt, f?.axes.replayScrub ?? 0), moving = film.replay.playing;
+    const f = inputFrame(), r = film.advance(dt, help ? 0 : f?.axes.replayScrub ?? 0), moving = film.replay.playing;
     values.height = r.radioAlt; values.vs = r.vs; values.ias = r.ias; values.pitch = r.pitch; values.bank = r.bank;
     values.stickPitch = r.stick.pitch; values.stickRoll = r.stick.roll; values.lever = r.lever; values.rudder = r.rudder; values.auto = r.athr.on; values.reverse = r.rev > 0.05;
     if (moving) cockpit.feed(r);
@@ -83,7 +84,7 @@
   const hand = (/** @type {'down'|'move'|'up'} */ what) => (/** @type {any} */ e) => (session.mode === 'replay' && film.replay.camera !== 'cockpit' ? film.pointer : cockpit.pointer)[what](e);
 
   // The page scrolls and moves the focus with the arrows and the space bar, except while flying.
-  $effect(() => { input.exclusive = mode === 'flying' || mode === 'replay'; });
+  $effect(() => { input.exclusive = !help && (mode === 'flying' || mode === 'replay'); });
   // A flight started with a key or a controller; a click wakes the sound in its own handler (see onclick below).
   $effect(() => { if (mode === 'flying') untrack(cockpit.wakeSound); });
   $effect(() => { void control.runs; untrack(() => cockpit.begin(flight.lever)); });
@@ -95,13 +96,28 @@
     view?.resize(w, h, pixelRatio);
   }
 
-  let dialog = false; // the feedback dialog was open in the previous frame
+  /** Mode in which the help was opened, or null while it is closed. The flight or the replay waits meanwhile. */
+  let help = $state(/** @type {string|null} */ (null));
+  function openHelp() {
+    if (help || status !== 'ready') return;
+    help = session.mode;
+    if (help === 'flying') pause(); else if (help === 'replay') film.replay.playing = false;
+  }
+  function closeHelp() { const from = help; help = null; if (from === 'flying') resume(); }
+  /** The help has no fixed key position: "?" moves with the keyboard layout. @param {KeyboardEvent} e */
+  function onhelpkey(e) {
+    if (e.key !== '?' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('#fbDialog[open]')) return;
+    e.preventDefault(); if (help) closeHelp(); else openHelp();
+  }
+
+  let dialog = false; // a dialog was open in the previous frame
   /** Actions for the page: pause, restart, start. */
   function command() {
     const f = inputFrame();
     if (!f || status !== 'ready') return;
-    // Escape closes the feedback dialog and nothing else.
-    const talking = !!document.querySelector('#fbDialog[open]');
+    // Escape closes the dialog and nothing else; the pause button of a controller closes the help too.
+    const talking = !!help || !!document.querySelector('#fbDialog[open]');
+    if (help && dialog && f.pressed.includes('pause')) closeHelp();
     if (talking || dialog) { dialog = talking || f.pressed.length > 0; return; }
     if (session.mode === 'replay') { filmCommand(f.pressed); return; }
     for (const id of f.pressed) {
@@ -169,7 +185,7 @@
 </script>
 
 <!-- Safari starts the sound only inside the click itself; the buttons have already acted when it gets here. -->
-<svelte:window onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
+<svelte:window onkeydown={onhelpkey} onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
 <main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
   <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
@@ -178,6 +194,7 @@
   <header class="top" hidden={mode === 'flying' || mode === 'replay'}>
     <a href={t.backHref}>{t.back}</a><strong>{t.title}</strong>
     <nav aria-label={t.nav}><a href={t.pfdHref}>PFD →</a><a href={t.mcduHref}>MCDU →</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
+    <button type="button" class="help-open" onclick={openHelp}><b aria-hidden="true">?</b> {t.help.open}</button>
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
   </header>
 
@@ -188,7 +205,7 @@
       <div><span>{t.readout.vs}</span><b>{int(Math.round(s.vs / 10) * 10)}</b><i>ft/min</i></div>
       <div class="thrust"><span>{t.readout.thrust}</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? t.readout.idle : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
     </section>
-    <CockpitHud {cockpit} {t} />
+    <CockpitHud {cockpit} {t} onhelp={openHelp} />
   {/if}
 
   {#if status !== 'ready'}
@@ -198,12 +215,12 @@
       {:else}<h1>{t.lost}</h1><p>{t.lostText}</p><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{/if}
     </section>
   {:else if mode === 'replay'}
-    {#if late}<late.ReplayBar {lang} {values} />{/if}
+    {#if late}<late.ReplayBar {lang} {values} help={t.help.open} onhelp={openHelp} />{/if}
   {:else if mode === 'flying'}
     {#if coarse}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
     <section class="card" class:wide={mode === 'debrief'}>
-      {#if mode === 'briefing'}<Briefing {t} {lang} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
+      {#if mode === 'briefing'}<Briefing {t} {lang} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} onhelp={openHelp} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}
@@ -211,6 +228,8 @@
   {#if coarse && portrait && !session.portraitOk && status === 'ready' && mode !== 'replay'}
     <p class="rotate" role="status"><span>{t.rotate}</span><button type="button" onclick={dismissRotate}>{t.dismiss}</button></p>
   {/if}
+
+  {#if help}<HelpDialog {t} {lang} {coarse} from={help} onclose={closeHelp} />{/if}
 
   {#if debug && perfView}
     <pre class="perf">{perfView.fps.toFixed(1)} fps de media · {perfView.seconds.toFixed(0)} s

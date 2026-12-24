@@ -868,6 +868,13 @@ scheme are in `lib/scoring.js`.
 
 Not measured: a real phone, a controller, a laptop, speakers. The frame rate has only been seen with software rendering.
 
+## Help button (owner request, 2026-12-24)
+
+- `components/HelpDialog.svelte`, opened by the "Ayuda / Help" button (in flight, in the header and in the replay bar), by "Todos los controles" and by the `?` key.
+  It freezes the flight or the replay; closing it carries on with the flight.
+- `content/controls.js` is the only list of controls: rows by task with key codes and button numbers. `scripts/check-ldg-content.mjs`
+  compares it with `shared/input/bindings.js`, so **a new binding needs a row here**, or its id in the script's `UNUSED` list.
+
 ## Tasks
 
 Each task lists the files it **owns** (nobody else edits them in that phase), its **contract** (above unless stated),

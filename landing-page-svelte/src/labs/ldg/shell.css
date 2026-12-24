@@ -3,6 +3,8 @@
 .top strong { font-weight: 600; font-size: 15px; margin-right: auto; }
 .top a, .top button { color: var(--fg); text-decoration: none; padding: 5px 2px; background: none; border: 0; font: inherit; cursor: pointer; }
 .top a:hover, .top button:hover { color: var(--cyan); }
+.top .help-open { padding: 5px 12px; border: 1px solid #ffffff4d; border-radius: 8px; }
+.top .help-open b { color: var(--cyan); }
 .top nav { display: flex; gap: 16px; align-items: center; }
 .stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
 .stage :is(a, button, input, summary):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -40,7 +42,7 @@
 .touch .lever i { position: absolute; left: 5px; right: 5px; height: 18%; border-radius: 6px; background: var(--fg); }
 .touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
 .touch .hold svg { display: block; fill: currentColor; }
-@media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage .tools { right: 76px; } main.stage .tools button { padding-inline: 9px; white-space: nowrap; } }
+@media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage .tools { right: 76px; } main.stage .tools button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
 @media (max-width: 560px) { .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
 .by-touch { display: none; }
 @media (pointer: coarse) { .by-touch { display: block; } }
