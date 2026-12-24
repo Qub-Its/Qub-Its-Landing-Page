@@ -265,6 +265,8 @@ function records(s, m) {
     if (!s.onGround && s.radioAlt > 1 && !m.airborneAfterTd) { m.airborneAfterTd = true; s.bounces++; }
     if (s.onGround) m.airborneAfterTd = false;
   }
+  // Without the wheels locked down the engines reach the runway first.
+  if (!s.outcome && s.gear <= 0.99 && s.h + rise(AC.pod, s.pitch, Math.abs(s.bank)) <= 0) { impact(s, m); s.outcome = 'gearUp'; return; }
   const tail = s.h + rise(AC.tail, s.pitch, s.bank);
   if (tail <= 0) s.outcome ??= 'tailStrike';
   // Within 2° of touching the tail with the legs compressed, close to the ground.

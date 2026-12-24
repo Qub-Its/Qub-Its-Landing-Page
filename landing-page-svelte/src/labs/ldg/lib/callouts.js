@@ -10,7 +10,8 @@ export function createCallouts(emit) {
   let t = Infinity, ra = 0, called = 0, retards = 0, retardAt = 0, main = false, nose = false, vs = 0, spoilers = false, reverse = false, over = false;
   /** @param {any} s */
   return function feed(s) {
-    if (s.t < t) { ra = s.radioAlt; called = 0; retards = 0; main = s.onGround; nose = s.wow.n; vs = s.vs; spoilers = reverse = over = false; }
+    // A new run, or a jump in the replay: what is already out or already on the ground is not news.
+    if (s.t < t || s.t > t + 0.5) { ra = s.radioAlt; called = 0; retards = 0; main = s.onGround; nose = s.wow.n; vs = s.vs; spoilers = s.spoilers > 0.02; reverse = s.rev > 0.02; over = false; }
     t = s.t;
     if (!s.touchdown) {
       // Each height once per run, so a balloon does not repeat them; only the lowest one when a step crosses two.
@@ -29,7 +30,7 @@ export function createCallouts(emit) {
     if (s.wow.n && !nose) emit('nose', 0.35);
     if (s.spoilers > 0.02 && !spoilers) emit('spoilers', 1);
     if (s.rev > 0.02 && !reverse) emit('reverse', 1);
-    if (!over && (s.outcome === 'crash' || s.outcome === 'tailStrike')) emit('crash', 1);
+    if (!over && (s.outcome === 'crash' || s.outcome === 'tailStrike' || s.outcome === 'gearUp')) emit('crash', 1);
     // A skip shorter than a moment is the same contact.
     if (on) main = true; else if (s.radioAlt > 0.5) main = false;
     if (s.wow.n) nose = true; else if (s.radioAlt > 0.5) nose = false;

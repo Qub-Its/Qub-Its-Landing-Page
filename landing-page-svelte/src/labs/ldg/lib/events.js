@@ -2,7 +2,7 @@
 import { AC, MS_TO_FPM } from './aircraft-a320.js';
 
 export const EVENT_IDS = ['gate1000', 'gate500', 'ra100', 'ra50', 'ra30', 'ra20', 'ra10', 'retard', 'threshold', 'flareStart', 'thrustIdle', 'touchdown', 'bounce', 'spoilers',
-  'noseDown', 'reversers', 'brakes', 'kt60', 'stopped', 'goAround', 'tailStrike', 'offRunway', 'overrun', 'crash'];
+  'noseDown', 'reversers', 'brakes', 'kt60', 'stopped', 'goAround', 'tailStrike', 'offRunway', 'overrun', 'gearUp', 'crash'];
 const HEIGHTS = /** @type {const} */ ([['gate1000', 1000], ['gate500', 500], ['ra100', 100], ['ra50', 50], ['ra30', 30], ['ra20', 20], ['ra10', 10]]);
 
 /** @typedef {{ t: number, id: string, data: any }} LdgEvent */

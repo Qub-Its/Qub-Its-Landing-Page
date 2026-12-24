@@ -47,7 +47,7 @@ import { placeOnPath, trimFor } from './sim.js';
  * @property {null|(Touchdown & { hardestVs: number, hardestKind: Touchdown['kind'] })} touchdown  first main-gear contact of this run,
  *   with the sink rate (positive ft/min) and class of the hardest one, bounces included
  * @property {number} bounces
- * @property {null|'landed'|'goAround'|'crash'|'tailStrike'|'offRunway'|'overrun'} outcome   set → the run is over
+ * @property {null|'landed'|'goAround'|'crash'|'tailStrike'|'offRunway'|'overrun'|'gearUp'} outcome   set → the run is over
  */
 
 /** @returns {LdgState} the `final15` start: 1.5 NM before the threshold on the 3° path, 139 kt, flaps FULL, gear down, trimmed */

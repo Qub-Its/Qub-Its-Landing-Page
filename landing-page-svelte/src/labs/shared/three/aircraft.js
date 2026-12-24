@@ -110,6 +110,9 @@ export function buildA320(THREE) {
     // Moving surfaces aft of the trailing edge: inboard flap and outboard aileron (see setControls).
     hinge(`flap${s}`, wing, side, [2.4, 5.3], [8.6, 6.05], 1.5, 0.3);
     hinge(`aileron${s}`, wing, side, [11.4, 6.58], [15.6, 7.42], 0.95, 0.3);
+    // Ground spoilers: panels lying on the wing, shown only when they come up.
+    hinge(`spoiler${s}`, wing, side, [3.2, 3.75], [8.8, 4.55], 1.1, 0.52);
+    surfaces[`spoiler${s}`].visible = false;
     // Horizontal stabiliser: span ≈ 12.4 m, 6° dihedral.
     const stab = add(`stab${s}`, plate([[0, -13.4], [0, -17], [side * 4.6, -18.7], [side * 4.6, -17.5]], 0.24), grey, [side * 1.2, 1.15, 0]);
     stab.rotation.z = side * 0.1;
@@ -129,14 +132,28 @@ export function buildA320(THREE) {
     const core = new THREE.CylinderGeometry(0.62, 0.3, 1.5, 16); core.rotateX(Math.PI / 2);
     add('', core, metal, [0, 0, 2.6], e);
     add('', new THREE.BoxGeometry(0.3, 1.5, 4.2), grey, [0, 1.25, 0.6], e);
+    // Reverser: four doors around the rear of the nacelle, hinged at their rear edge; hidden while closed.
+    const rev = new THREE.Group(); rev.name = `reverser${s}`; rev.visible = false; e.add(rev);
+    const doorPanel = new THREE.BoxGeometry(1.15, 0.08, 1.35); doorPanel.translate(0, 0, -0.67);
+    for (let k = 0; k < 4; k++) {
+      const turn = new THREE.Group(); turn.rotation.z = Math.PI / 4 + (k * Math.PI) / 2; rev.add(turn);
+      add('', doorPanel, belly, [0, 1.02, 1.35], turn);
+    }
+    surfaces[`reverser${s}`] = rev;
   }
 
   // ---- fin: planform drawn in (forward, up), extruded sideways, with an accent tip-to-root livery
-  const finShape = new THREE.Shape([[-11.6, 1.7], [-13.2, 2.0], [-18.4, 2.3], [-19.3, 8.6], [-17.5, 8.6]].map(([u, v]) => new THREE.Vector2(u, v)));
+  const finShape = new THREE.Shape([[-11.6, 1.7], [-13.2, 2.0], [-17.1, 2.25], [-18.4, 8.6], [-17.5, 8.6]].map(([u, v]) => new THREE.Vector2(u, v)));
   const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.3, bevelEnabled: false });
   finGeo.rotateY(Math.PI / 2); // shape (u, v, w) → world (w, v, −u): u = −z, so aft points land at +z; extrusion → +x
   finGeo.translate(-0.15, 0, 0);
   add('fin', finGeo, accent);
+  // Rudder: the rear of the fin, turning about its swept hinge line.
+  const lean = Math.atan2(1.3, 6.35), post = new THREE.Group(); post.position.set(0, 2.25, 17.1); post.rotation.x = lean; g.add(post);
+  const rudderShape = new THREE.Shape([[0, 0], [1.3, 0.05], [2.2, 6.35], [1.3, 6.35]].map(([z, y]) => new THREE.Vector2(z * Math.cos(lean) - y * Math.sin(lean), z * Math.sin(lean) + y * Math.cos(lean))));
+  const rudderGeo = new THREE.ExtrudeGeometry(rudderShape, { depth: 0.28, bevelEnabled: false });
+  rudderGeo.translate(0, 0, -0.14); rudderGeo.rotateY(-Math.PI / 2); // shape (u, v) → (0, v, u): u = aft
+  surfaces.rudder = add('rudder', rudderGeo, accent, [0, 0, 0], post);
   // APU exhaust at the tip of the tail.
   const apu = new THREE.CylinderGeometry(0.2, 0.2, 0.3, 10); apu.rotateX(Math.PI / 2);
   add('apu', apu, dark, [0, camber(18.8), 18.72]);
@@ -145,13 +162,13 @@ export function buildA320(THREE) {
   const gear = new THREE.Group();
   gear.name = 'gear';
   gear.visible = false;
-  const leg = (x, z, top, twin) => {
-    const h = top + 3.75;
-    add('', new THREE.CylinderGeometry(0.13, 0.13, h, 8), metal, [x, top - h / 2, z], gear);
+  const leg = (name, x, z, top, twin) => {
+    const h = top + 3.75, strut = new THREE.Group(); strut.name = name; gear.add(strut); surfaces[name] = strut;
+    add('', new THREE.CylinderGeometry(0.13, 0.13, h, 8), metal, [x, top - h / 2, z], strut);
     const wheel = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 16); wheel.rotateZ(Math.PI / 2);
-    for (const dx of [-twin, twin]) add('', wheel, dark, [x + dx, -3.75, z], gear);
+    for (const dx of [-twin, twin]) add('', wheel, dark, [x + dx, -3.75, z], strut);
   };
-  leg(0, -12.4, -1.6, 0.26); leg(-3.8, 1.2, -1.3, 0.42); leg(3.8, 1.2, -1.3, 0.42);
+  leg('legN', 0, -12.4, -1.6, 0.26); leg('legL', -3.8, 1.2, -1.3, 0.42); leg('legR', 3.8, 1.2, -1.3, 0.42);
   g.add(gear);
   g.userData.surfaces = surfaces;
   return g;
@@ -164,11 +181,12 @@ export const FLAP_DEG = { 0: 0, 1: 8, '1+F': 12, 2: 18, 3: 24, FULL: 35 };
 /**
  * Poses the moving parts of a buildA320 model.
  * @param {any} model
- * @param {{aileron?: number, elevator?: number, flaps?: number, gear?: boolean}} c
+ * @param {{aileron?: number, elevator?: number, flaps?: number, gear?: boolean, spoilers?: number, reverse?: number, rudder?: number, compression?: {n: number, l: number, r: number}}} c
  *   aileron −1…1 (+ = roll right: right aileron up, left down), elevator −1…1 (+ = nose up: trailing edge up),
- *   flaps in degrees, gear shown or hidden
+ *   flaps in degrees, gear shown or hidden, spoilers and reverse 0…1, rudder −1…1 (+ = right pedal: trailing edge right),
+ *   compression of each gear leg in metres
  */
-export function setControls(model, { aileron = 0, elevator = 0, flaps = 0, gear } = {}) {
+export function setControls(model, { aileron = 0, elevator = 0, flaps = 0, gear, spoilers = 0, reverse = 0, rudder = 0, compression } = {}) {
   const s = model.userData.surfaces;
   if (!s) return;
   const clamp = (v) => Math.min(1, Math.max(-1, Number.isFinite(v) ? v : 0));
@@ -176,6 +194,14 @@ export function setControls(model, { aileron = 0, elevator = 0, flaps = 0, gear 
   s.aileronL.rotation.x = clamp(aileron) * 20 * RAD;
   s.elevatorL.rotation.x = s.elevatorR.rotation.x = -clamp(elevator) * 22 * RAD;
   s.flapL.rotation.x = s.flapR.rotation.x = Math.max(0, flaps) * RAD;
+  s.rudder.rotation.y = clamp(rudder) * 25 * RAD;
+  const up = Math.max(0, clamp(spoilers)), open = Math.max(0, clamp(reverse));
+  for (const k of ['L', 'R']) {
+    s[`spoiler${k}`].rotation.x = -up * 50 * RAD; s[`spoiler${k}`].visible = up > 0.01;
+    s[`reverser${k}`].visible = open > 0.01;
+    for (const turn of s[`reverser${k}`].children) turn.children[0].rotation.x = open * 50 * RAD;
+  }
+  if (compression) { s.legN.position.y = compression.n; s.legL.position.y = compression.l; s.legR.position.y = compression.r; }
   if (gear != null) { const g = model.getObjectByName('gear'); if (g) g.visible = !!gear; }
 }
 

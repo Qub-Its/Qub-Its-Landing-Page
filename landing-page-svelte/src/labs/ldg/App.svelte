@@ -5,17 +5,17 @@
   import { createInput } from '../shared/input/input.js';
   import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
-  import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, setInput, setPilot, setRate, start, stop } from './lib/flight.svelte.js';
-  import { chooseScenario, dismissRotate, finish, fly, pause, restart, session, toBriefing, togglePause } from './lib/session.svelte.js';
+  import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
+  import { chooseScenario, closeReplay, dismissRotate, finish, fly, forcePilot, openReplay, pause, restart, session, toBriefing, togglePause } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
-  import { eyePose } from './lib/camera.js';
+  import { eyePose, REPLAY_CAMERAS } from './lib/camera.js';
   import { createCockpit } from './lib/cockpit.svelte.js';
   import CockpitHud from './components/CockpitHud.svelte';
   import { createPerf } from './lib/perf.js';
   import { RUNWAY } from './lib/sim.js';
   import Briefing from './components/Briefing.svelte';
   import PauseMenu from './components/PauseMenu.svelte';
-  import Result from './components/Result.svelte';
+  import * as film from './lib/replay.svelte.js';
   import TouchControls from './components/TouchControls.svelte';
 
   const lang = detectLang(), t = UI[lang], meta = seo.ldg[lang];
@@ -48,8 +48,42 @@
   const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
   let pixelRatio = 1, frames = 0, lastT = 0, aspect = 1;
 
+  // The result and the replay are loaded once the cockpit is ready, so they do not delay the first flight.
+  let late = $state.raw(/** @type {{ Debrief: any, ReplayBar: any }|null} */ (null));
+  const loadLate = () => Promise.all([import('./components/Debrief.svelte'), import('./components/ReplayBar.svelte')]).then(([a, b]) => { late = { Debrief: a.default, ReplayBar: b.default }; }).catch(() => { lateFailed = true; });
+  let lateFailed = $state(false); // the connection failed: the flight goes on, only the result needs a reload
+  const values = $state({ height: 0, vs: 0, ias: 0, pitch: 0, bank: 0, stickPitch: 0, stickRoll: 0, lever: 0, rudder: 0, auto: false, reverse: false });
+  let filmed = -1, before = 0;
+
+  /** One frame of the replay. */
+  function playback() {
+    const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000); before = now;
+    if (filmed !== control.runs) { filmed = control.runs; view?.loadReplay(film.open(recorder, { wind: { ...flight.wind }, outcome: flight.outcome })); }
+    const f = inputFrame(), r = film.advance(dt, f?.axes.replayScrub ?? 0), moving = film.replay.playing;
+    values.height = r.radioAlt; values.vs = r.vs; values.ias = r.ias; values.pitch = r.pitch; values.bank = r.bank;
+    values.stickPitch = r.stick.pitch; values.stickRoll = r.stick.roll; values.lever = r.lever; values.rudder = r.rudder; values.auto = r.athr.on; values.reverse = r.rev > 0.05;
+    if (moving) cockpit.feed(r);
+    const fov = cockpit.update(r, moving, aspect);
+    if (film.replay.camera === 'cockpit') { eyePose(r, cockpit.look, opts, eye); shot.fov = fov; shot.state = r; view?.render(r, shot); shot.state = s; }
+    else view?.renderExterior(r, film.camera(aspect), film.replay.path && film.replay.camera !== 'chase' && film.replay.camera !== 'wheel');
+  }
+  /** Actions of the replay. @param {string[]} pressed */
+  function filmCommand(pressed) {
+    if (pressed.includes('replayExit')) { closeReplay(); return; }
+    for (const id of pressed) {
+      if (id === 'replayPlay' || id === 'pause') { film.togglePlay(); return; }
+      if (id === 'replayPrevEvent') film.jump(-1); else if (id === 'replayNextEvent') film.jump(1);
+      else if (id === 'replaySlower') film.changeSpeed(-1); else if (id === 'replayFaster') film.changeSpeed(1);
+      else if (id === 'viewCycle') film.nextCamera(); else if (id === 'mute') cockpit.toggleSound();
+      else if (id === 'reset') { restart(); return; }
+      else if (id.startsWith('camera')) film.setCamera(REPLAY_CAMERAS[Number(id.slice(6)) - 1]);
+    }
+  }
+  // Dragging turns the head in the cockpit, and goes around the aircraft in the replay.
+  const hand = (/** @type {'down'|'move'|'up'} */ what) => (/** @type {any} */ e) => (session.mode === 'replay' && film.replay.camera !== 'cockpit' ? film.pointer : cockpit.pointer)[what](e);
+
   // The page scrolls and moves the focus with the arrows and the space bar, except while flying.
-  $effect(() => { input.exclusive = mode === 'flying'; });
+  $effect(() => { input.exclusive = mode === 'flying' || mode === 'replay'; });
   // A flight started with a key or a controller; a click wakes the sound in its own handler (see onclick below).
   $effect(() => { if (mode === 'flying') untrack(cockpit.wakeSound); });
   $effect(() => { void control.runs; untrack(() => cockpit.begin(flight.lever)); });
@@ -61,16 +95,21 @@
     view?.resize(w, h, pixelRatio);
   }
 
+  let dialog = false; // the feedback dialog was open in the previous frame
   /** Actions for the page: pause, restart, start. */
   function command() {
     const f = inputFrame();
     if (!f || status !== 'ready') return;
+    // Escape closes the feedback dialog and nothing else.
+    const talking = !!document.querySelector('#fbDialog[open]');
+    if (talking || dialog) { dialog = talking || f.pressed.length > 0; return; }
+    if (session.mode === 'replay') { filmCommand(f.pressed); return; }
     for (const id of f.pressed) {
-      if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && session.mode === 'briefing') fly(); else togglePause(); return; }
+      if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && (session.mode === 'briefing' || session.mode === 'debrief')) fly(); else togglePause(); return; }
       if (id === 'viewCycle') cockpit.nextView();
       if (id === 'mute') cockpit.toggleSound();
       if (id === 'reset') { restart(); return; }
-      if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else fly(); return; }
+      if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else if (session.mode === 'debrief') openReplay(); else fly(); return; }
     }
   }
 
@@ -78,6 +117,8 @@
     command();
     // The store pauses by itself when the page is hidden.
     if (session.mode === 'flying' && flight.paused) pause();
+    if (session.mode === 'replay') { playback(); perf.add(cost.frame, performance.now() - cost.start, cost.sim); overlay(); return; }
+    before = performance.now();
     shot.fov = cockpit.update(s, session.mode === 'flying', aspect);
     if (view) {
       const sample = frameSample();
@@ -90,17 +131,18 @@
       perf.add(cost.frame, performance.now() - cost.start, cost.sim);
       if (flight.outcome) finish();
     }
-    if (debug && ++frames % 15 === 0) perfView = { ...perf.read(), ...view?.info(), pixelRatio };
+    overlay();
   }
+  function overlay() { if (debug && ++frames % 15 === 0) perfView = { ...perf.read(), ...view?.info(), pixelRatio }; }
 
   onMount(() => {
     let gone = false;
-    setInput(input); setPilot(autopilot); setRate(params.get('rate') ?? 1);
+    setInput(input); forcePilot(autopilot); setRate(params.get('rate') ?? 1);
     session.seed = Math.max(1, Math.round(Number(params.get('seed'))) || 1);
     chooseScenario(params.get('scenario') ?? session.scenario); toBriefing();
     import('./view3d/world3d.js')
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
-      .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); })
+      .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); return loadLate(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
     const off = onFrame(onframe), offTick = onTick(cockpit.feed), ro = new ResizeObserver(resize);
     if (stage) ro.observe(stage);
@@ -113,7 +155,8 @@
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
     if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
       mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
-      input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), cockpit: cockpit.debug(),
+      input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), result: $state.snapshot(session.result),
+      replay: { ...$state.snapshot(film.replay), frames: recorder.n, events: recorder.events.map(({ t, id }) => ({ t, id })) }, cockpit: cockpit.debug(),
     }), { audio: cockpit.audio });
     return () => {
       gone = true; off(); offTick(); offPads(); cockpit.dispose(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost);
@@ -129,10 +172,10 @@
 <svelte:window onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
 <main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
-  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={cockpit.pointer.down} onpointermove={cockpit.pointer.move} onpointerup={cockpit.pointer.up} onpointercancel={cockpit.pointer.up}></canvas>
+  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
 
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
-  <header class="top" hidden={mode === 'flying'}>
+  <header class="top" hidden={mode === 'flying' || mode === 'replay'}>
     <a href={t.backHref}>{t.back}</a><strong>{t.title}</strong>
     <nav aria-label={t.nav}><a href={t.pfdHref}>PFD →</a><a href={t.mcduHref}>MCDU →</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
@@ -154,16 +197,18 @@
       {:else if status === 'nowebgl'}<h1>{t.noWebgl}</h1><p>{t.noWebglText}</p>
       {:else}<h1>{t.lost}</h1><p>{t.lostText}</p><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{/if}
     </section>
+  {:else if mode === 'replay'}
+    {#if late}<late.ReplayBar {lang} {values} />{/if}
   {:else if mode === 'flying'}
     {#if coarse}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
-    <section class="card">
-      {#if mode === 'briefing'}<Briefing {t} {lang} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} />{:else}<Result {t} {lang} />{/if}
+    <section class="card" class:wide={mode === 'debrief'}>
+      {#if mode === 'briefing'}<Briefing {t} {lang} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}
 
-  {#if coarse && portrait && !session.portraitOk && status === 'ready'}
+  {#if coarse && portrait && !session.portraitOk && status === 'ready' && mode !== 'replay'}
     <p class="rotate" role="status"><span>{t.rotate}</span><button type="button" onclick={dismissRotate}>{t.dismiss}</button></p>
   {/if}
 

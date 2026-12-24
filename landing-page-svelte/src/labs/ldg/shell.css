@@ -46,8 +46,7 @@
 @media (pointer: coarse) { .by-touch { display: block; } }
 /* The main button stays in sight when the card is taller than the screen. */
 .card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
+/* Result screen: more to read than the others. */
+.stage .card.wide { width: min(820px, calc(100vw - 24px)); }
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
 .top[hidden] { display: none; }
-.result .tag[data-kind='smooth'] { color: var(--green); }
-.result .tag[data-kind='firm'] { color: var(--amber); }
-.result .tag:is([data-kind='hard'], [data-kind='crash']) { color: var(--red); }

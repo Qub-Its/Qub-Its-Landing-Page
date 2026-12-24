@@ -1,7 +1,7 @@
 # Landing Simulator — implementation plan
 
 Date: 2026-12-24
-Status: Phases 0 and 1 implemented on a branch, together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0" and "Corrections made in Phase 1". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
+Status: Phases 0, 1 and 3 implemented on a branch (not merged), together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0", "Corrections made in Phase 1" and "Corrections made in Phase 3". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
 
 **Goal:** ship `/labs/landing-trainer/` (ES) and `/en/labs/landing-trainer/` (EN): a browser simulator in which the
 visitor hand-flies an A320-type airliner down the last miles of an approach, flares, lands and stops, seen from the
@@ -844,8 +844,29 @@ These replace the text of the contracts where they differ.
   belong to Task 2.3. Controllers without the standard layout are named as not supported until Task 4.3 lets people bind them.
 - The page keeps `noindex` and nothing links to it until Task 4.6.
 
-Known and left for later: a landing with the gear up is reported as a tail strike; Escape in the feedback dialog can also resume a
-paused flight; the "360 or less" column says No when the run ends in an overrun.
+Known at the end of Phase 1 and fixed in Phase 3: a landing with the gear up was reported as a tail strike; Escape in the feedback
+dialog could also resume a paused flight; the "360 or less" column said No when the run ended in an overrun.
+
+## Corrections made in Phase 3
+
+Phase 3 was built before the rest of Phase 2. These replace the text of the contracts where they differ. The numbers of the marking
+scheme are in `lib/scoring.js`.
+
+- **Load factor bands** are A 1.75, B 2.4, C 3.2. With the planned ones a clean 151 ft/min contact (1.57 g in this gear model) was
+  not an A. The sink category uses the hardest contact, not the first.
+- **Caps:** a D in sink makes the grade D; a D in any other category allows C at most; a run that does not end stopped on the runway
+  is a D with 25 points at most. The score is capped with the grade. A go-around that was not needed has no grade.
+- **More faults:** `gearUp` (also a new outcome) and `crash`.
+- **Recording:** two more fields (`athr`, `armed`); the store grows by doubling instead of reserving the largest size.
+- **Replay:** "director" slows to 0.3x around the touchdown (not with reduced motion). The path is hidden in `chase` and `wheel`. The
+  `wheel` camera moves with the aircraft. The marks on the timeline are for the pointer; the keyboard uses previous / next moment.
+- **Draw calls:** the still parts of the aircraft are merged for the replay; 27 to 45 calls measured.
+- **Brought forward:** "Show me" (4.2, without captions; it does not count as an attempt of the visitor) and the best result per
+  situation in `qubits.ldg.progress.v1` (4.1).
+- `Result.svelte` is gone. The debrief, its texts and the replay bar load after the cockpit, so they do not delay the first flight.
+- `maneuvers/run.js` follows the contract of the C172 plan; `tick` does not return a view.
+
+Not measured: a real phone, a controller, a laptop, speakers. The frame rate has only been seen with software rendering.
 
 ## Tasks
 

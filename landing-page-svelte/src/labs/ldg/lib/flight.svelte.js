@@ -7,6 +7,8 @@ import { flyReference } from './pilot.js';
 import { applyInput, createApplied } from './apply-input.js';
 import { createEvents } from './events.js';
 import { applyScenario } from './scenarios.js';
+import { createTape, LDG_FIELDS } from './tape.js';
+import { createRecorder } from '../../shared/replay/recorder.js';
 import { blend, FIELDS, snapshot } from './interp.js';
 
 const MAX_STEPS_PER_FRAME = 8;
@@ -30,7 +32,10 @@ const tickers = new Set();
 const framers = new Set();
 /** @type {Set<(e: import('./events.js').LdgEvent) => void>} */
 const listeners = new Set();
-const events = createEvents((e) => { for (const fn of listeners) fn(e); });
+/** The latest run, for the grade and the replay. It starts again with every run. */
+export const recorder = createRecorder({ fields: LDG_FIELDS });
+const tape = createTape(recorder);
+const events = createEvents((e) => { recorder.mark(e.id, e.t, e.data); for (const fn of listeners) fn(e); });
 /** @type {ReturnType<typeof import('../../shared/input/input.js').createInput>|null} */
 let input = null;
 let applied = createApplied();
@@ -72,7 +77,7 @@ function frame(now) {
       step(live, DT);
       snapshot(live, cur);
       for (const fn of tickers) fn(live, DT);
-      if (!over) events.update(live);
+      if (!over) { tape.feed(live); events.update(live); }
       acc -= DT; n++;
     }
     if (n >= max) acc = 0;
@@ -100,7 +105,7 @@ export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(liv
 export function loadScenario(id = 'final15', seed = 1) {
   applyScenario(live, id, seed);
   Object.assign(flight.wind, live.wind);
-  releaseKeys(); applied = createApplied(); events.reset(); control.runs++;
+  releaseKeys(); applied = createApplied(); events.reset(); tape.begin(live); control.runs++;
   resync();
 }
 /** Pilot aids that change the flight. @param {{ rudder?: boolean }} assist */

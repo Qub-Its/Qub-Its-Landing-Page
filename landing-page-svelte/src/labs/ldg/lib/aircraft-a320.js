@@ -31,6 +31,7 @@ export const AC = {
   },
   strokeM: 0.45, bottomK: 10, // beyond the stroke the spring is 10× stiffer
   tail: [-15.2, 0, -0.76], // touches at 13.5° (gear extended) and 11.7° (0.45 m compressed)
+  pod: [2.5, 5.75, 2.0], // lowest part with the gear up: rear of an engine, one on each side
   wingDownM: 1.2, // wing reference below the centre of gravity (ground effect)
   eye: [14.55, -0.53, -1.25], // left seat
   nwsMaxDeg: 6, nwsFullBelowKt: 40, nwsZeroAboveKt: 130,

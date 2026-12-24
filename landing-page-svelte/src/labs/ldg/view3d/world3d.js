@@ -4,19 +4,23 @@
 // jitters kilometres away from the threshold. Two passes: the flight deck, then the world over a clean depth
 // buffer and only where the stencil says that no part of the cockpit was drawn (half of the screen costs nothing).
 import {
-  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { buildRunway } from '../../shared/three/runway.js';
 import { buildFlightDeck } from '../../shared/three/flight-deck.js';
 import { buildScenery } from '../../shared/three/scenery.js';
 import { papiState } from '../../shared/world/runway.js';
+import { createReplayScene } from './replay-scene.js';
 import { SIZE, STANDBY_CROP, drawEngines, drawFcu, drawNd, drawPfd, drawWheels } from './displays.js';
 
-const THREE = { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4 };
+const THREE = { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, Vector2, Vector3, Vector4 };
 const RAD = Math.PI / 180;
 /** Milliseconds between two pictures of the PFD, and between two of the other displays (one of them at a time). */
 const PFD_MS = 30, SLOW_MS = 90;
 const DAY = { zenith: 0x2f6fae, sky: 0x86b4d8, haze: 0xc3d3dc, fogNear: 1200, fogFar: 17000 };
+
+const SUN = new Vector3(-0.35, 0.5, 0.5).normalize();
 
 const SKY_VERT = 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
 const SKY_FRAG = `
@@ -110,7 +114,7 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
   scene.add(world);
   const sky = new Mesh(new SphereGeometry(100, 32, 24), new ShaderMaterial({
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: BackSide, depthTest: false, depthWrite: false,
-    uniforms: { uZenith: { value: new Color(DAY.zenith) }, uSky: { value: new Color(DAY.sky) }, uHaze: { value: new Color(DAY.haze) }, uSun: { value: new Vector3(-0.35, 0.5, 0.5).normalize() } },
+    uniforms: { uZenith: { value: new Color(DAY.zenith) }, uSky: { value: new Color(DAY.sky) }, uHaze: { value: new Color(DAY.haze) }, uSun: { value: SUN } },
   }));
   sky.renderOrder = -2; sky.frustumCulled = false; scene.add(sky);
 
@@ -176,8 +180,39 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
   const cam = new PerspectiveCamera(50, 1, 2, 60000), deckCam = new PerspectiveCamera(50, 1, 0.05, 20);
   cam.rotation.order = deckCam.rotation.order = 'YXZ';
   let height = 1;
+  /** The world seen from a point: x east, y north, h up. */
+  const look = (x, y, h, fov) => {
+    if (cam.fov !== fov) { cam.fov = deckCam.fov = fov; cam.updateProjectionMatrix(); deckCam.updateProjectionMatrix(); }
+    world.position.set(-x, -h, y);
+    ground.position.y = -h;
+    const along = x * sinH + y * cosH;
+    ground.material.uniforms.uEye.value.set(along, x * cosH - y * sinH);
+    setPapi(papiState(runway, along, h));
+    lightMat.uniforms.uPxPerRad.value = height / (2 * Math.tan((fov * RAD) / 2));
+  };
+  /** Built the first time a replay is opened. */
+  let replay = /** @type {ReturnType<typeof createReplayScene>|null} */ (null);
 
   return {
+    /** Prepares the replay of a recording (lib/replay.svelte.js). @param {Parameters<ReturnType<typeof createReplayScene>['load']>[0]} data */
+    loadReplay(data) {
+      if (!replay) { replay = createReplayScene(THREE, runway, /** @type {any} */ (SUN.toArray())); world.add(replay.group); mask(replay.group, { stencilFunc: EqualStencilFunc, stencilRef: 0 }); }
+      replay.load(data);
+    },
+    /**
+     * The aircraft from outside. @param {import('../lib/schema.js').LdgState} s @param {{ pos: number[], target: number[], fov: number }} rig @param {boolean} path
+     */
+    renderExterior(s, rig, path) {
+      if (!replay) return;
+      const [x, y, h] = rig.pos, dx = rig.target[0] - x, dy = rig.target[1] - y, dz = rig.target[2] - h;
+      cam.rotation.set(Math.atan2(dz, Math.hypot(dx, dy)), -Math.atan2(dx, dy), 0);
+      look(x, y, h, rig.fov);
+      replay.group.visible = true; replay.update(s, path);
+      renderer.info.reset();
+      renderer.clear();
+      renderer.render(scene, cam);
+      replay.group.visible = false;
+    },
     /**
      * @param {{ pitch: number, bank: number, hdg: number }} sample
      * `state`: what the displays show; `pose`: where the controls stand (lib/deck-pose.js).
@@ -185,15 +220,9 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
      */
     render(sample, view) {
       const e = view.eye, [x, y, h] = e.pos;
-      if (cam.fov !== view.fov) { cam.fov = deckCam.fov = view.fov; cam.updateProjectionMatrix(); deckCam.updateProjectionMatrix(); }
       cam.rotation.set(e.pitch * RAD, -e.yaw * RAD, -e.roll * RAD); deckCam.rotation.copy(cam.rotation);
-      world.position.set(-x, -h, y);
-      ground.position.y = -h;
-      const along = x * sinH + y * cosH;
-      ground.material.uniforms.uEye.value.set(along, x * cosH - y * sinH);
+      look(x, y, h, view.fov);
       frame.rotation.set(sample.pitch * RAD, -sample.hdg * RAD, -sample.bank * RAD);
-      setPapi(papiState(runway, along, h));
-      lightMat.uniforms.uPxPerRad.value = height / (2 * Math.tan((view.fov * RAD) / 2));
       cockpit.setPose(view.pose); paint(performance.now(), view.state);
       renderer.info.reset();
       renderer.clear();
