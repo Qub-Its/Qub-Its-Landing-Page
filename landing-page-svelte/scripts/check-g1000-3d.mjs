@@ -39,6 +39,22 @@ check('flowPoint: starts and ends on the path LRUs', () => {
     flowPoint(f.path, 1).forEach((v, i) => near(v, last[i]));
   }
 });
+check('flowPoint: constant speed along the whole path (equal distance for equal time)', () => {
+  const pos = (id) => LRUS.find((l) => l.id === id).pos;
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const f of FLOWS) {
+    const total = f.path.slice(1).reduce((sum, id, i) => sum + dist(pos(f.path[i]), pos(id)), 0);
+    const N = 1000, step = total / N;
+    let prev = flowPoint(f.path, 0), corners = 0;
+    for (let i = 1; i <= N; i++) {
+      const at = flowPoint(f.path, i / N), d = dist(prev, at);
+      assert.ok(d <= step + 1e-9, `${f.id}: step ${i} too long (${d} > ${step})`);
+      if (d < step - 1e-9) corners++; // only a chord across a bend is shorter
+      prev = at;
+    }
+    assert.ok(corners <= f.path.length - 2, `${f.id}: ${corners} uneven steps`);
+  }
+});
 check('LRU data: unique ids, flows reference LRUs, explode nodes', () => {
   assert.equal(new Set(LRUS.map((l) => l.id)).size, LRUS.length);
   for (const f of FLOWS) for (const id of f.path) assert.ok(LRUS.some((l) => l.id === id), `${f.id}: ${id}`);

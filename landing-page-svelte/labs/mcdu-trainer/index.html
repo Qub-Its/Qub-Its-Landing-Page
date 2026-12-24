@@ -147,7 +147,7 @@
     </div>
     <div class="tabbody" id="mapBody" role="tabpanel" aria-labelledby="tabMap" hidden>
       <div class="map3d" id="map3d" data-status="idle">
-        <div class="map3d-stage" id="map3dStage">
+        <div class="map3d-stage" id="map3dStage" tabindex="0" role="group" aria-label="Mapa 3D: flechas para girar, + y − para acercar o alejar" data-i18n-attr="aria-label:mapStage">
           <canvas id="map3dCanvas"></canvas>
           <div class="map3d-labels" id="map3dLabels" aria-hidden="true"></div>
           <p class="map3d-msg" id="map3dLoading" hidden data-i18n="mapLoading">Cargando mapa 3D…</p>
@@ -158,6 +158,9 @@
         <div class="map3d-bar">
           <button class="btn primary" type="button" id="map3dFly" data-i18n="mapFly">Volar ruta ▶</button>
           <button class="btn" type="button" id="map3dPause" data-i18n="mapPause">Pausa</button>
+          <button class="btn" type="button" id="map3dFollow" aria-pressed="false" data-i18n="mapFollow">Seguir avión</button>
+          <button class="btn" type="button" id="map3dResetView" data-i18n="mapReset">Restablecer vista</button>
+          <label class="map3d-progress"><span data-i18n="mapProgress">Progreso del vuelo</span><input type="range" id="map3dProgress" min="0" max="100" step="0.1" value="0"></label>
           <span class="map3d-legend"><i class="sw act"></i><span data-i18n="mapActive">Plan activo</span><i class="sw tmp"></i><span data-i18n="mapTmpy">Plan temporal (TMPY)</span></span>
         </div>
         <p class="map3d-note" data-i18n="mapScale">Escala vertical exagerada ×20. Perfil simplificado: subida 2,5 NM por 1000 ft, descenso 3 NM por 1000 ft.</p>

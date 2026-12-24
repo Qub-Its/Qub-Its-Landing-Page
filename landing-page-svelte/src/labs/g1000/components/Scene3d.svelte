@@ -1,6 +1,6 @@
 <script>
   // 3D stage: lazy-loads the director (three.js chunk) on first mount, renders only while `active`, on screen and
-  // with the tab visible. Explode scene: tapping picks an LRU (onpick). Falls back to an SVG diagram without WebGL
+  // with the tab visible (and then only draws when the picture changes). Explode scene: hover highlights and tapping picks an LRU (onpick). Falls back to an SVG diagram without WebGL
   // (?debug3d=nowebgl forces it); ?debug3d exposes window.__g1000_3d().
   import { onMount, untrack } from 'svelte';
   import Fallback3d from './Fallback3d.svelte';
@@ -39,6 +39,7 @@
         if (r) v.resize(r.width, r.height);
         v.setScene(untrack(() => scene));
         v.cue(untrack(() => cue));
+        v.setPickable(untrack(() => pickable));
         status = 'ready';
         sync();
       })
@@ -59,6 +60,7 @@
   });
   $effect(() => { const sc = scene; if (view && view.scene !== sc) { view.setScene(sc); view.cue(untrack(() => cue)); } });
   $effect(() => { const c = cue; view?.cue(c); });
+  $effect(() => { const p = pickable; view?.setPickable(p); });
 
   /** Called by Stage before crossfading to the 2D G1000. */
   export function pushIn(screen = 'pfd') { return view ? view.pushIn(screen) : Promise.resolve(); }
@@ -68,6 +70,12 @@
     if (!pickable || !view) return;
     const part = view.pick(e.clientX, e.clientY);
     if (part) onpick(part);
+  }
+
+  /** Hover highlight: mouse and pen only, a finger has no hover. @param {PointerEvent} e */
+  function move(e) {
+    if (e.pointerType === 'touch') view?.hover(null);
+    else view?.hover(e.clientX, e.clientY);
   }
 
   onMount(() => {
@@ -91,7 +99,7 @@
 </script>
 
 <div class="scene3d" bind:this={stage} data-status={status}>
-  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} onpointerup={tap} style:cursor={pickable ? 'pointer' : 'default'}></canvas>
+  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} onpointerup={tap} onpointermove={move} onpointerleave={() => view?.hover(null)}></canvas>
   <div class="s3d-lrus" bind:this={labelsEl} aria-hidden="true"></div>
   {#if status === 'nowebgl' || status === 'error'}
     <Fallback3d {lang} {scene} {cue} {pickable} {onpick} />

@@ -15,12 +15,30 @@ export function lruAt(lru, p) {
 
 const POS = new Map(LRUS.map((l) => [l.id, l.pos]));
 
-/** Point along a polyline of LRU ids at t ∈ [0, 1] (exploded positions, equal time per segment). */
+/** Distance from the start of a path to each of its nodes. */
+const LENGTHS = new Map();
+function lengths(path) {
+  const id = path.join('>');
+  let cum = LENGTHS.get(id);
+  if (!cum) {
+    cum = [0];
+    for (let k = 1; k < path.length; k++) {
+      const a = /** @type {number[]} */ (POS.get(path[k - 1])), b = /** @type {number[]} */ (POS.get(path[k]));
+      cum.push(cum[k - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
+    }
+    LENGTHS.set(id, cum);
+  }
+  return cum;
+}
+
+/** Point along a polyline of LRU ids at t ∈ [0, 1] (exploded positions, constant speed: t is the share of its length). */
 export function flowPoint(path, t) {
-  const segs = path.length - 1;
-  const x = Math.max(0, Math.min(1, t)) * segs;
-  const k = Math.min(segs - 1, Math.floor(x));
-  return lerp3(/** @type {any} */ (POS.get(path[k])), /** @type {any} */ (POS.get(path[k + 1])), x - k);
+  const cum = lengths(path);
+  const d = Math.max(0, Math.min(1, t)) * cum[cum.length - 1];
+  let k = 0;
+  while (k < path.length - 2 && d > cum[k + 1]) k++;
+  const len = cum[k + 1] - cum[k];
+  return lerp3(/** @type {any} */ (POS.get(path[k])), /** @type {any} */ (POS.get(path[k + 1])), len ? (d - cum[k]) / len : 0);
 }
 
 /**
