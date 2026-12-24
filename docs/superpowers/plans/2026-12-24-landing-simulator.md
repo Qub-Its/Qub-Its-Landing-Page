@@ -50,6 +50,7 @@ npm run dev        # http://localhost:5173/labs/landing-trainer/   (Spanish only
 npm run build      # vite build + scripts/localize-heads.mjs (writes dist/en/...); must end without errors
 npm run preview    # http://localhost:4173/labs/landing-trainer/ and /en/labs/landing-trainer/
 node scripts/check-ldg.mjs           # flight model, laws, gear, reference pilot, scenarios
+node scripts/check-ldg-cockpit.mjs   # controls, callouts, displays, 3D flight deck, scenery
 node scripts/check-ldg-input.mjs     # curves, bindings, resolution of fake device snapshots
 node scripts/check-ldg-world.mjs     # runway frame, markings layout, PAPI, ILS deviation, camera and HUD projection
 node scripts/check-ldg-replay.mjs    # recorder, sampling, events, scoring
@@ -643,7 +644,7 @@ Shared builders (each takes `THREE` first; none imports `three`):
 | `src/labs/shared/three/runway.js` | `buildRunway(THREE, layout, { fog })` → `Mesh` | one quad; all markings and rubber in the fragment shader in runway metres, anti-aliased with `fwidth`; designation digits from a 5 × 7 bitmap in a uniform; `polygonOffset` against the ground |
 | `src/labs/shared/three/lights.js` | `buildLights(THREE, layout)` → `Points` with `userData.update(eyeAlong, eyeHeight, env)` | one draw call; per-point colour, directionality, minimum screen size; PAPI colours from `papiState` logic in the vertex shader or from `update` |
 | `src/labs/shared/three/sky.js` | `buildSky(THREE)` → `Mesh` with `userData.setEnv(env)`; `fogFor(env, eyeHeightM)` → `{ color, density }` | gradient dome, sun disc; cloud base as height-dependent fog density |
-| `src/labs/shared/three/deck-frame.js` | `buildDeckFrame(THREE)` → `Group` | glareshield, two side posts, centre post, overhead edge; < 2,000 triangles; body frame, origin at the eye |
+| `src/labs/shared/three/flight-deck.js` | `buildFlightDeck(THREE, o)` → `{ group, setPose }` | whole flight deck with moving controls (see "Cockpit and sound added after Phase 0"); body frame, origin at the eye |
 | `src/labs/shared/three/fx.js` | `buildSmoke(THREE, max = 64)` → `InstancedMesh` with `userData.update(fx, t)` | tyre smoke for the replay |
 | `src/labs/shared/three/aircraft.js` | additive: nodes `spoilerL`, `spoilerR`, `reverserL`, `reverserR`; `setControls` accepts `spoilers` (0…1), `reverse` (0…1), `rudder` (−1…1) | existing callers unaffected (new keys default to 0) |
 
@@ -793,6 +794,33 @@ These replace the text of the contracts and of the flight model where they diffe
 **Risk for G2:** in simulated tests with human reaction times the controller lands within 360 ft/min when the pull starts at
 35–45 ft; keyboard taps do so in about a third of the attempts at best. Softer keyboard ramps or curves were worse, so the
 planned values stay until a person has tried them.
+
+## Cockpit and sound added after Phase 0 (owner feedback, 2026-12-24)
+
+After flying the test the owner asked for more of the aircraft's interior and its controls, a better view, and sound.
+This replaces "light window frame with the SVG PFD docked over it". Built ahead of Phase 2:
+
+- `src/labs/shared/three/flight-deck.js` replaces `deck-frame.js`: `buildFlightDeck(THREE, { textures, standbyCrop,
+  textTexture })` → `{ group, setPose(pose) }`. Procedural glareshield, FCU, six displays, standby instrument, gear panel,
+  pedestal, side console, overhead panel. One mesh with baked light for what is fixed, one per moving control (sidestick,
+  thrust and reverse levers, flaps, speed brake, gear). About 5,500 triangles, 12 meshes, no assets. The levers show the state; they
+  are not clickable.
+- `view3d/displays.js`: PFD, ND, engine page, wheel page and FCU drawn with canvas 2D and used as textures. The PFD is redrawn
+  every 30 ms, the others in turn every 90 ms. It replaces the plan to dock `Pfd.svelte` (and `pfd-adapter.js`): the SVG
+  cannot sit behind the levers or follow a head movement. The HTML read-out stays, for small screens and accessibility.
+- `lib/deck-pose.js`: views `cabin` (default, 60° field of view), `runway` (the Phase 0 view) and `controls`; position of the levers.
+  With autothrust on, the start value of the lever is shown in the climb detent.
+- `lib/cockpit.svelte.js` + `components/CockpitHud.svelte`: view selector (`KeyC`), drag to look around, sound switch (`KeyM`), captions.
+- `audio/audio.js` (Task 2.4): takes the `AudioContext` created in the gesture. Engines, air, rollout, spoilers, reverse and
+  touchdown are synthesised. **Callouts are ten short clips** (23 kB in total, in the lazy chunk) instead of browser speech, whose
+  delay varies: in the flare the calls come less than a second apart. They were generated with SVOX Pico (Apache-2.0); not manufacturer
+  audio. `lib/callouts.js` derives them from the state; Task 1.4's events can replace it.
+- `src/labs/shared/three/scenery.js`: hazy hills, trees and airport buildings (about 7,900 triangles, 2 meshes).
+- `world3d.js` draws the cockpit first and the world only where the stencil is free, so the ground shader is not paid for
+  behind the panel.
+- `scripts/check-ldg-cockpit.mjs` covers all of this in Node.
+
+Still open: frame rate on the owner's phone and laptop (G3), and how the sound feels on real speakers.
 
 ## Tasks
 
@@ -1184,8 +1212,8 @@ implements this plan:
 ## Owner decisions (2026-12-24)
 
 - Aircraft: A320 for the first version; the light trainer later as a shared profile. Confirmed.
-- Cockpit: the light 3D window frame with the SVG PFD and the status strip docked over it. A fully modelled cockpit
-  with clickable levers is not part of the MVP. Confirmed.
+- Cockpit: first approved as a light 3D window frame; after flying Phase 0 the owner asked to see more of the interior and the
+  controls. Now a complete procedural flight deck; clickable levers are still not part of the MVP.
 - Build order: Phases 0 and 1 of this plan first, then the C172 simulator and Phases 2–4 in parallel. Confirmed.
 - Sound: on by default after "Fly", with a visible mute. Confirmed.
 

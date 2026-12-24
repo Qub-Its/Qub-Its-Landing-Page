@@ -1,16 +1,21 @@
 // WebGL world of the landing simulator: the only module of this lab that imports three.js, loaded with a dynamic
 // import(). It never reads the store: the caller passes a sample and a view for every frame.
 // Camera-relative: the world is placed at minus the eye position and the camera stays at the origin, so nothing
-// jitters kilometres away from the threshold. Two passes: world, then the flight-deck frame over a clean depth buffer.
+// jitters kilometres away from the threshold. Two passes: the flight deck, then the world over a clean depth
+// buffer and only where the stencil says that no part of the cockpit was drawn (half of the screen costs nothing).
 import {
-  BackSide, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { buildRunway } from '../../shared/three/runway.js';
-import { buildDeckFrame } from '../../shared/three/deck-frame.js';
+import { buildFlightDeck } from '../../shared/three/flight-deck.js';
+import { buildScenery } from '../../shared/three/scenery.js';
 import { papiState } from '../../shared/world/runway.js';
+import { SIZE, STANDBY_CROP, drawEngines, drawFcu, drawNd, drawPfd, drawWheels } from './displays.js';
 
 const THREE = { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2, Vector3, Vector4 };
 const RAD = Math.PI / 180;
+/** Milliseconds between two pictures of the PFD, and between two of the other displays (one of them at a time). */
+const PFD_MS = 30, SLOW_MS = 90;
 const DAY = { zenith: 0x2f6fae, sky: 0x86b4d8, haze: 0xc3d3dc, fogNear: 1200, fogFar: 17000 };
 
 const SKY_VERT = 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }';
@@ -94,7 +99,7 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
   let renderer;
   try {
     if (debugFail) throw new Error('forced');
-    renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
   } catch {
     throw new Error('webgl-unavailable');
   }
@@ -119,6 +124,8 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
 
   const field = new Group(); field.rotation.y = -runway.hdg * RAD; world.add(field);
   field.add(buildRunway(THREE, layout, { fog: DAY.haze, fogNear: DAY.fogNear, fogFar: DAY.fogFar }));
+  scene.fog = new Fog(DAY.haze, DAY.fogNear, DAY.fogFar);
+  field.add(buildScenery(THREE, layout, { haze: DAY.haze }));
 
   // PAPI: four lights, white or red from the eye's angle.
   const papiPos = new Float32Array(12), papiTint = new Float32Array(12);
@@ -136,8 +143,35 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
     papiGeo.attributes.tint.needsUpdate = true;
   };
 
-  const deck = new Scene(), frame = buildDeckFrame(THREE);
+  // Displays: canvases used as textures. The canvas font is a web font, so wait for it (a little) before the first picture.
+  const sheet = (w, h) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return { g: /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')), map };
+  };
+  await Promise.race([Promise.all(['400', '600', '700'].map((w) => document.fonts.load(`${w} 24px "B612 Mono"`))).catch(() => {}), new Promise((done) => setTimeout(done, 1500))]);
+  const pfd = sheet(SIZE, SIZE), nd = sheet(SIZE, SIZE), ewd = sheet(SIZE, SIZE), sd = sheet(SIZE, SIZE), fcu = sheet(512, 64), extra = /** @type {any[]} */ ([]);
+  const slow = [{ s: ewd, draw: drawEngines }, { s: nd, draw: drawNd }, { s: sd, draw: drawWheels }, { s: fcu, draw: drawFcu }];
+  let pfdAt = -1e9, slowAt = -1e9, next = 0;
+  const paint = (at, state) => {
+    if (at - pfdAt >= PFD_MS) { drawPfd(pfd.g, state); pfd.map.needsUpdate = true; pfdAt = at; }
+    // The first time all of them, then one at a time.
+    const all = slowAt < 0;
+    if (all || at - slowAt >= SLOW_MS) {
+      for (let i = 0; i < (all ? slow.length : 1); i++) { const d = slow[next]; d.draw(d.s.g, state, runway); d.s.map.needsUpdate = true; next = (next + 1) % slow.length; }
+      slowAt = at;
+    }
+  };
+
+  const deck = new Scene(), cockpit = buildFlightDeck(THREE, {
+    textures: { pfd: pfd.map, nd: nd.map, ewd: ewd.map, sd: sd.map, fcu: fcu.map }, standbyCrop: STANDBY_CROP,
+    textTexture: (draw, size) => { const t = sheet(size, size); draw(t.g); extra.push(t); return t.map; },
+  }), frame = cockpit.group;
   frame.rotation.order = 'YXZ'; deck.add(frame);
+
+  const mask = (root, props) => root.traverse((/** @type {any} */ o) => { if (o.material) Object.assign(o.material, { stencilWrite: true, ...props }); });
+  mask(deck, { stencilFunc: AlwaysStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp });
+  mask(scene, { stencilFunc: EqualStencilFunc, stencilRef: 0 });
 
   const cam = new PerspectiveCamera(50, 1, 2, 60000), deckCam = new PerspectiveCamera(50, 1, 0.05, 20);
   cam.rotation.order = deckCam.rotation.order = 'YXZ';
@@ -146,7 +180,8 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
   return {
     /**
      * @param {{ pitch: number, bank: number, hdg: number }} sample
-     * @param {{ mode: 'cockpit', eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number }} view
+     * `state`: what the displays show; `pose`: where the controls stand (lib/deck-pose.js).
+     * @param {{ mode: 'cockpit', state: any, pose: ReturnType<typeof import('../lib/deck-pose.js').createDeckPose>, eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number }} view
      */
     render(sample, view) {
       const e = view.eye, [x, y, h] = e.pos;
@@ -159,11 +194,12 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
       frame.rotation.set(sample.pitch * RAD, -sample.hdg * RAD, -sample.bank * RAD);
       setPapi(papiState(runway, along, h));
       lightMat.uniforms.uPxPerRad.value = height / (2 * Math.tan((view.fov * RAD) / 2));
+      cockpit.setPose(view.pose); paint(performance.now(), view.state);
       renderer.info.reset();
       renderer.clear();
-      renderer.render(scene, cam);
-      renderer.clearDepth();
       renderer.render(deck, deckCam);
+      renderer.clearDepth();
+      renderer.render(scene, cam);
     },
     resize(w, h, pixelRatio) {
       if (w < 1 || h < 1) return;
@@ -174,6 +210,7 @@ export async function createWorldView(canvas, { runway, layout, debugFail = fals
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, whites }),
     dispose() {
       for (const s of [scene, deck]) s.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); o.material?.dispose(); });
+      for (const t of [pfd, nd, ewd, sd, fcu, ...extra]) t.map.dispose();
       renderer.forceContextLoss(); renderer.dispose();
     },
   };

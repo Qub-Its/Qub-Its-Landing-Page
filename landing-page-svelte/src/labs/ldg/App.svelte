@@ -2,8 +2,10 @@
   // Landing simulator, Phase 0: a full-window cockpit view to prove that a person can flare and land this model.
   // Spanish only and not linked from the site; the page shell, the languages and the instruments come in later phases.
   import { onMount, untrack } from 'svelte';
-  import { control, cost, debugState, displayed as s, flight, frameSample, keyDown, keyUp, loadScenario, onFrame, padStart, pause, releaseKeys, setPilot, setRate, start, stop } from './lib/flight.svelte.js';
-  import { eyePose, fovFor } from './lib/camera.js';
+  import { control, cost, debugState, displayed as s, flight, frameSample, keyDown, keyUp, loadScenario, onFrame, onTick, padStart, pause, releaseKeys, setPilot, setRate, start, stop } from './lib/flight.svelte.js';
+  import { eyePose } from './lib/camera.js';
+  import { createCockpit } from './lib/cockpit.svelte.js';
+  import CockpitHud from './components/CockpitHud.svelte';
   import { createPerf } from './lib/perf.js';
   import { RUNWAY } from './lib/sim.js';
   import { runwayLayout } from '../shared/world/runway.js';
@@ -28,13 +30,15 @@
   /** @type {Awaited<ReturnType<typeof import('./view3d/world3d.js').createWorldView>> | null} */
   let view = null;
   const perf = createPerf();
-  const look = { yaw: 0, pitch: 0 }, opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
-  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 50 };
-  let pixelRatio = 1, frames = 0;
+  const cockpit = createCockpit({ view: params.get('view') });
+  const opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
+  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
+  let pixelRatio = 1, frames = 0, aspect = 1;
 
   function fly() {
     if (status !== 'ready') return;
-    if (mode === 'briefing' || mode === 'result') { loadScenario(); perf.reset(); }
+    cockpit.wakeSound();
+    if (mode === 'briefing' || mode === 'result') { loadScenario(); cockpit.begin(flight.lever); perf.reset(); }
     mode = 'flying'; pause(false);
     /** @type {HTMLElement|null} */ (document.activeElement)?.blur();
   }
@@ -44,7 +48,7 @@
   function resize() {
     if (!stage) return;
     const w = stage.clientWidth, h = stage.clientHeight;
-    pixelRatio = Math.min(devicePixelRatio || 1, quality); shot.fov = fovFor(w / h);
+    pixelRatio = Math.min(devicePixelRatio || 1, quality); aspect = w / h;
     view?.resize(w, h, pixelRatio);
   }
 
@@ -52,9 +56,10 @@
     if (padStart() && mode !== 'flying') fly();
     // The store pauses by itself when the page is hidden.
     if (mode === 'flying' && flight.paused) mode = 'paused';
+    shot.fov = cockpit.update(s, mode === 'flying', aspect);
     if (view) {
       const sample = frameSample();
-      eyePose(/** @type {any} */ (sample), look, opts, eye);
+      eyePose(/** @type {any} */ (sample), cockpit.look, opts, eye);
       view.render(/** @type {any} */ (sample), shot);
     }
     if (mode === 'flying') {
@@ -86,17 +91,17 @@
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
       .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
-    const off = onFrame(onframe), ro = new ResizeObserver(resize);
+    const off = onFrame(onframe), offTick = onTick(cockpit.feed), ro = new ResizeObserver(resize);
     if (stage) ro.observe(stage);
     const lost = () => { hold(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
     window.addEventListener('gamepaddisconnected', hold);
     start();
-    if (debug) /** @type {any} */ (window).__ldg = () => ({
+    if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
       mode: untrack(() => mode), scenario: 'final15', state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
-      input: { device: control.device, pad: control.pad }, attempts: $state.snapshot(attempts),
-    });
-    return () => { gone = true; off(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost); window.removeEventListener('gamepaddisconnected', hold); stop(); view?.dispose(); view = null; };
+      input: { device: control.device, pad: control.pad }, attempts: $state.snapshot(attempts), cockpit: cockpit.debug(),
+    }), { audio: cockpit.audio });
+    return () => { gone = true; off(); offTick(); cockpit.dispose(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost); window.removeEventListener('gamepaddisconnected', hold); stop(); view?.dispose(); view = null; };
   });
 
   const int = (/** @type {number} */ v) => String(Math.round(v) || 0);
@@ -106,20 +111,16 @@
 <svelte:window {onkeydown} onkeyup={(e) => keyUp(e.code)} onblur={() => { releaseKeys(); if (!autopilot) hold(); }} />
 
 <main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
-  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label="Vista desde la cabina"></canvas>
+  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label="Vista desde la cabina" onpointerdown={cockpit.pointer.down} onpointermove={cockpit.pointer.move} onpointerup={cockpit.pointer.up} onpointercancel={cockpit.pointer.up}></canvas>
 
   {#if status === 'ready' && (mode === 'flying' || mode === 'paused')}
     <section class="readout" aria-label="Instrumentos">
       <div><span>Velocidad</span><b>{int(s.ias)}</b><i>kt</i></div>
       <div class="ra"><span>Altura</span><b>{int(s.radioAlt)}</b><i>ft</i></div>
       <div><span>Vertical</span><b>{int(Math.round(s.vs / 10) * 10)}</b><i>ft/min</i></div>
-      <div><span>Cabeceo</span><b>{s.pitch.toFixed(1)}</b><i>°</i></div>
       <div class="thrust"><span>Empuje</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? 'RALENTÍ' : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
-      <svg class="stick" viewBox="-12 -12 24 24" role="img" aria-label="Posición de la palanca">
-        <rect x="-11" y="-11" width="22" height="22" rx="2" /><path d="M-11 0H11M0-11V11" />
-        <circle cx={flight.stick.roll * 9} cy={flight.stick.pitch * 9} r="2.4" />
-      </svg>
     </section>
+    <CockpitHud {cockpit} />
   {/if}
 
   {#if status !== 'ready'}
@@ -154,6 +155,7 @@
       <div class="keys">
         <p><b>Teclado</b> <kbd>↓</kbd> tirar · <kbd>↑</kbd> empujar · <kbd>Z</kbd> menos empuje · <kbd>A</kbd> más empuje · <kbd>P</kbd> pausa · <kbd>Mayús</kbd>+<kbd>R</kbd> repetir</p>
         <p><b>Mando</b> palanca izquierda atrás: tirar · LB / L1 menos empuje (dos toques: ralentí) · RB / R1 más empuje · A / ✕: empezar o repetir</p>
+        <p><b>Cabina</b> <kbd>C</kbd> cambiar de vista · arrastra para mirar alrededor · <kbd>M</kbd> sonido</p>
         {#if !control.pad}<p class="hint">Si tienes un mando, pulsa cualquier botón para que el navegador lo detecte.</p>{:else}<p class="hint">Mando detectado.</p>{/if}
       </div>
       <button type="button" class="go" onclick={fly}>{mode === 'briefing' ? 'Volar' : mode === 'paused' ? 'Reanudar' : 'Repetir'}</button>
@@ -169,7 +171,7 @@
         </table>
         {#each ['keyboard', 'gamepad'] as d}{#if best(d).length}<p class="hint">Últimos {best(d).length} con {DEVICE[d]}: {best(d).filter((a) => a.ok).length} a 360 ft/min o menos.</p>{/if}{/each}
       {/if}
-      <p class="legal">Datos ficticios. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa.</p>
+      <p class="legal">Datos ficticios. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura usan una voz sintética.</p>
     </section>
   {/if}
 

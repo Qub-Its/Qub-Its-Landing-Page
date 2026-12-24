@@ -653,7 +653,8 @@ account, no server, no cookies.
 ## Owner decisions (2026-12-24)
 
 - A320 for the first version; light trainer later as a shared profile. Confirmed.
-- Light window frame with docked instruments instead of a fully modelled cockpit. Confirmed.
+- Light window frame with docked instruments instead of a fully modelled cockpit. Confirmed, then **changed after flying
+  Phase 0**: the owner wants to see the interior and the controls. See "Cockpit and sound added after Phase 0" in the plan.
 - Order: this simulator's Phases 0 and 1, then both simulators in parallel. Confirmed.
 - Sound on by default after "Fly", with a visible mute. Confirmed.
 
