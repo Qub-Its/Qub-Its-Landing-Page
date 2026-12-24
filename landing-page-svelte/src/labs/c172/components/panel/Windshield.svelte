@@ -4,7 +4,7 @@
   import { sceneFor } from '../../lib/outside.js';
   let { s } = $props();
   const v = $derived(sceneFor(s));
-  const n = (/** @type {number} */ x) => Math.max(-9999, Math.min(9999, x)).toFixed(1);
+  const n = (/** @type {number} */ x) => x.toFixed(1);
   const poly = (/** @type {[number, number][]|null} */ p) => (p ? `M${p.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z` : '');
   const lines = $derived(v.grid.map(([a, b, c, d]) => `M${n(a)} ${n(b)}L${n(c)} ${n(d)}`).join(''));
   // Haze: a strip that follows the horizon.

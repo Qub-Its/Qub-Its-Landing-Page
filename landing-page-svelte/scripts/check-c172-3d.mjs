@@ -49,6 +49,12 @@ check('the ground is below the horizon at any attitude', () => {
     for (const n of [...v.horizon, ...v.ground.flat(), ...v.hills.flat(), ...v.grid.flat(), ...(v.runway ?? []).flat()]) assert.ok(Number.isFinite(n), `pitch ${pitch} bank ${bank}`);
   }
 });
+check('no ground line rises above the horizon', () => {
+  for (const pitch of [-20, 0, 20]) for (const bank of [-80, 0, 35, 80]) {
+    const v = sceneFor(at({ pitch, bank, hdg: 247 })), [a, b, c] = v.ground, side = (x, y) => ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / 3000, s = Math.sign(side(...c));
+    for (const [x0, y0, x1, y1] of v.grid) assert.ok(side(x0, y0) * s > -0.5 && side(x1, y1) * s > -0.5, `pitch ${pitch} bank ${bank}`);
+  }
+});
 check('final: the runway is ahead, centred, narrower at the far end', () => {
   const s = applyScenario(createInitialState(), 'final'), r = sceneFor(s).runway; assert.equal(r?.length, 4);
   const [nl, fl, fr, nr] = r; near((nl[0] + nr[0]) / 2, W.w / 2, 0.5); near((fl[0] + fr[0]) / 2, W.w / 2, 0.5);

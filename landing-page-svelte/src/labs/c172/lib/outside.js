@@ -4,7 +4,7 @@ import { EYE_HEIGHT_M, FT, GEAR_M } from './aircraft.js';
 import { WINDSHIELD } from './layout.js';
 import { papi, RUNWAY } from './world.js';
 
-const RAD = Math.PI / 180, NEAR = 1;
+const RAD = Math.PI / 180, NEAR = 1, NEAR_LINE = 10;
 /** @typedef {{ x: number, y: number, z: number, pitch: number, bank: number, hdg: number }} Eye */
 /** @typedef {[number, number]} P2 */
 /** @typedef {[number, number, number]} P3 */
@@ -27,7 +27,7 @@ function camera(/** @type {Eye} */ e, box) {
   const see = ([x, y, z]) => { const a = x - e.x, b = y - e.y, c = z - e.z; return [a * r[0] + b * r[1] + c * r[2], a * u[0] + b * u[1] + c * u[2], a * f[0] + b * f[1] + c * f[2]]; };
   /** @param {P3} p @returns {P2} */
   const flat = ([x, y, z]) => [cx + (k * x) / z, cy - (k * y) / z];
-  const cut = (/** @type {P3} */ a, /** @type {P3} */ b) => { const t = (NEAR - a[2]) / (b[2] - a[2]); return /** @type {P3} */ ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); };
+  const cut = (/** @type {P3} */ a, /** @type {P3} */ b, near = NEAR) => { const t = (near - a[2]) / (b[2] - a[2]); return /** @type {P3} */ ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, near]); };
   return {
     r, u, f, k, cx, cy, see, flat,
     /** Polygon on the ground, cut where it passes behind the eye. @param {P3[]} pts @returns {P2[]|null} */
@@ -37,7 +37,7 @@ function camera(/** @type {Eye} */ e, box) {
       return out.length > 2 ? out : null;
     },
     /** @returns {[number, number, number, number]|null} */
-    line(p, q) { let a = see(p), b = see(q); if (a[2] < NEAR && b[2] < NEAR) return null; if (a[2] < NEAR) a = cut(b, a); else if (b[2] < NEAR) b = cut(a, b); return [...flat(a), ...flat(b)]; },
+    line(p, q) { let a = see(p), b = see(q); const m = NEAR_LINE; if (a[2] < m && b[2] < m) return null; if (a[2] < m) a = cut(b, a, m); else if (b[2] < m) b = cut(a, b, m); return [...flat(a), ...flat(b)]; },
   };
 }
 
