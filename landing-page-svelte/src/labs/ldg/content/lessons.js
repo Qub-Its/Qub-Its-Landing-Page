@@ -122,14 +122,15 @@ export const LESSONS = [
   {
     id: 'flare', level: 1, scenario: 'final15', start: { nm: 1 }, autoIdle: true, uses: ['pitch'], pilot: 'land',
     name: { es: 'La recogida', en: 'The flare' },
-    task: { es: 'Toca la pista a 360 ft/min o menos y sin botar. Del empuje nos encargamos nosotros.', en: 'Touch down at 360 ft/min or less without bouncing. We take care of the thrust.' },
+    task: { es: 'Toca la pista a 480 ft/min o menos y sin botar. Del empuje nos encargamos nosotros.', en: 'Touch down at 480 ft/min or less without bouncing. We take care of the thrust.' },
     why: { es: 'En la aproximación bajas a unos 740 ft/min. La recogida consiste en levantar el morro un par de grados en los últimos metros para llegar al suelo mucho más despacio.', en: 'On the approach you descend at about 740 ft/min. The flare means raising the nose a couple of degrees over the last few metres so that you reach the ground much more slowly.' },
-    judge: (s) => (since(s) < 1.5 ? null : s.bounces ? 'bounce' : (s.touchdown?.hardestVs ?? 0) > 360 ? 'hard' : 'ok'),
+    judge: (s) => (since(s) < 1.5 ? null : s.bounces ? 'bounce' : (s.touchdown?.hardestVs ?? 0) > 480 ? 'hard' : 'ok'),
     fails: { hard: HARD, bounce: { es: 'El avión botó. Después de tocar no tires más: mantén el morro donde está.', en: 'The aircraft bounced. Do not pull any more after touching: hold the nose where it is.' } },
     result: sinkText,
     cues: [
       { when: (s) => !!s.touchdown, say: { es: 'Toma. Mantén el morro donde está.', en: 'Touchdown. Hold the nose where it is.' } },
       { when: (s) => s.radioAlt < 40 && s.vs > 60, say: { es: 'Estás subiendo. Afloja un poco.', en: 'You are climbing. Relax the pull a little.' } },
+      { when: (s) => s.radioAlt < 25 && s.vs < -500, use: 'pull', say: { es: 'Todavía bajas deprisa. Tira más.', en: 'You are still sinking fast. Pull more.' } },
       { when: (s) => s.radioAlt < 40, use: 'pull', say: { es: 'Tira con suavidad y sigue tirando.', en: 'Pull gently and keep pulling.' } },
       { when: (s) => s.radioAlt < 100, say: { es: 'Prepárate: a 40 ft empiezas a tirar.', en: 'Get ready: at 40 ft you start pulling.' } },
       { when: always, say: { es: 'No toques nada todavía. Mira la altura, en verde.', en: 'Do not touch anything yet. Watch the height, in green.' } },
@@ -223,7 +224,7 @@ export const LESSONS = [
   },
 ];
 
-/** Reasons that end any lesson: the outcome of the flight. @type {Record<string, L10n>} */
+/** Reasons that end any lesson: the outcome of the flight, or leaving the runway behind. @type {Record<string, L10n>} */
 export const OUTCOMES = {
   crash: { es: 'El contacto fue demasiado fuerte y terminó el vuelo.', en: 'The contact was too hard and ended the flight.' },
   tailStrike: { es: 'La cola tocó la pista. No subas tanto el morro cerca del suelo.', en: 'The tail hit the runway. Do not raise the nose so much near the ground.' },
@@ -231,6 +232,8 @@ export const OUTCOMES = {
   overrun: { es: 'Te quedaste sin pista antes de parar.', en: 'You ran out of runway before stopping.' },
   gearUp: { es: 'Tocaste con el tren arriba.', en: 'You touched down with the gear up.' },
   goAround: { es: 'Te fuiste al aire. En esta lección hay que llegar a la pista.', en: 'You went around. In this lesson you need to reach the runway.' },
+  balloon: { es: 'Tiraste demasiado y el avión volvió a subir. Tira menos: el morro solo sube un par de grados.', en: 'You pulled too much and the aircraft climbed again. Pull less: the nose only rises a couple of degrees.' },
+  past: { es: 'Pasaste la pista de largo, demasiado alto para aterrizar.', en: 'You flew past the start of the runway, too high to land.' },
   landed: { es: 'El vuelo terminó sin completar el ejercicio.', en: 'The flight ended without completing the exercise.' },
 };
 

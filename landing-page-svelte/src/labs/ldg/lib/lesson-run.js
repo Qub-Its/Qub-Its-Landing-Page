@@ -22,7 +22,7 @@ export const papiWhites = (dots) => { let n = 0; for (const limit of PAPI) if (-
 export function createLessonRun(lesson) {
   /** @type {LessonCtx} */
   const c = { idleFt: null, toga: false, climbed: false, reversed: false };
-  let held = 0, cue = -1, cueAt = -Infinity, verdict = /** @type {string|null} */ (null);
+  let low = false, held = 0, cue = -1, cueAt = -Infinity, verdict = /** @type {string|null} */ (null);
   return {
     lesson, ctx: c,
     /** Index of the current prompt in lesson.cues. */
@@ -40,6 +40,12 @@ export function createLessonRun(lesson) {
       if (s.reverseSel) c.reversed = true;
       if (s.t - cueAt >= DWELL) { const i = lesson.cues.findIndex((x) => x.when(s, c)); if (i !== cue) { cue = i; cueAt = s.t; } }
       if (lesson.exam) return; // graded from the recording, when the flight ends
+      // Without these two a lesson flown away from the runway would never end.
+      if (!lesson.goAroundFt && lesson.judge && !s.touchdown) {
+        if (s.radioAlt < 50) low = true;
+        if (low && s.radioAlt > 100) { verdict = 'balloon'; return; }
+        if (s.along > 0 && s.radioAlt > 150) { verdict = 'past'; return; }
+      }
       if (lesson.hold) { held = lesson.hold.ok(s, c) ? held + dt : 0; if (held >= lesson.hold.s) { verdict = 'ok'; return; } }
       verdict = lesson.judge?.(s, c) ?? s.outcome;
     },

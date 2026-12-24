@@ -97,7 +97,7 @@ for (const l of LESSONS) {
   check(`${l.id}: hands off, it fails with a reason`, () => { const v = take(l, () => {}).verdict; assert.ok(v && v !== 'ok', `${v}`); both(l.fails?.[v] ?? OUTCOMES[v], v); return v; });
 }
 check('each typical mistake gets its own reason', () => {
-  const land = PILOTS.land, away = PILOTS.goAround;
+  const land = PILOTS.land, away = PILOTS.goAround; let low = false;
   const cases = [
     ['idle', (s) => { land(s); if (s.radioAlt < 60) setLever(s, 0); }, 'early'],
     ['idle', (s) => { const v = s.lever; land(s); if (!s.touchdown) setLever(s, v); }, 'late'],
@@ -107,6 +107,8 @@ check('each typical mistake gets its own reason', () => {
     ['goAround', (s) => { away(s); if (s.lever === 1) setFlaps(s, 1); }, 'flaps'],
     ['goAround', (s) => { away(s); if (s.radioAlt < 700) setGear(s, false); }, 'gear'],
     ['crosswind', (s) => { land(s); s.rudder = 0; }, 'crab'],
+    ['flare', (s) => { land(s); if (s.radioAlt < 45) low = true; if (low) setStick(s, 0.6, 0); }, 'balloon'],
+    ['path', (s) => setStick(s, s.vs < 0 ? 0.3 : 0, 0), 'past'],
     ['exam', (s) => { land(s); if (s.radioAlt < 30) setStick(s, 0.1, 0); }, 'grade'],
   ];
   for (const [id, pilot, want] of cases) assert.equal(take(lesson(id), pilot).verdict, want, `${id}: ${want}`);
