@@ -6,7 +6,7 @@
   import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
   import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
-  import { carryOn, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
+  import { activeAirport, carryOn, chooseAirport, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
   import { eyePose, REPLAY_CAMERAS } from './lib/camera.js';
   import { createCockpit } from './lib/cockpit.svelte.js';
@@ -159,6 +159,7 @@
     session.seed = Math.max(1, Math.round(Number(params.get('seed'))) || 1);
     chooseScenario(params.get('scenario') ?? session.scenario);
     if (params.has('lesson')) chooseLesson(params.get('lesson') ?? ''); else if (wantsLessons() && !params.has('scenario')) showLessons(true);
+    chooseAirport(params.get('airport'), false);
     toBriefing();
     import('./view3d/world3d.js')
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
@@ -174,7 +175,7 @@
     start();
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
     if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
-      mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), lesson: untrack(() => session.lesson), lessonEnd: $state.snapshot(session.lessonEnd), coach: $state.snapshot(session.coach)?.cue?.say.es ?? null, state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
+      mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), airport: untrack(() => activeAirport().id), lesson: untrack(() => session.lesson), lessonEnd: $state.snapshot(session.lessonEnd), coach: $state.snapshot(session.coach)?.cue?.say.es ?? null, state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
       input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), result: $state.snapshot(session.result),
       replay: { ...$state.snapshot(film.replay), frames: recorder.n, events: recorder.events.map(({ t, id }) => ({ t, id })) }, cockpit: cockpit.debug(),
     }), { audio: cockpit.audio });

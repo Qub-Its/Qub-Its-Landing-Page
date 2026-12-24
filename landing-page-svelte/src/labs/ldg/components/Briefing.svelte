@@ -1,7 +1,8 @@
 <script>
   // Start screen: the lessons, or the free flight with its choice of situation, what to do and the controls.
   import { SCENARIO_LIST } from '../lib/scenarios.js';
-  import { chooseScenario, fly, session, setRudderAssist, showLessons } from '../lib/session.svelte.js';
+  import { AIRPORTS } from '../../shared/world/airports.js';
+  import { activeAirport, chooseAirport, chooseScenario, fly, session, setRudderAssist, showLessons } from '../lib/session.svelte.js';
   import ControlsHelp from './ControlsHelp.svelte';
   import Lessons from './Lessons.svelte';
   let { t, lang, coarse, onhelp } = $props();
@@ -14,6 +15,13 @@
   <button type="button" aria-pressed={session.lesson !== null} onclick={() => showLessons(true)}>{t.lessons.tab}</button>
 </div>
 {#if session.lesson !== null}<Lessons {t} {lang} {coarse} {onhelp} />{:else}
+<fieldset class="scenarios">
+  <legend>{t.runway}</legend>
+  {#each AIRPORTS as a (a.id)}
+    <label><input type="radio" name="airport" value={a.id} checked={session.airport === a.id} onchange={() => chooseAirport(a.id)} /><span>{a.name[lang]}{#if a.icao}<small>{t.runwayId(a.runway.id)}</small>{/if}</span></label>
+  {/each}
+</fieldset>
+<p>{activeAirport().text[lang]}{#if activeAirport().icao}{' '}{t.runwayFacts(activeAirport().runway.lengthM)}{/if}</p>
 <fieldset class="scenarios">
   <legend>{t.scenarios}</legend>
   {#each list as s (s.id)}

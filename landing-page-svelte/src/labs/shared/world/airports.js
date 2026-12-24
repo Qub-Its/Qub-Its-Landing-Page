@@ -29,7 +29,7 @@ export function realRunway(icao, id) {
 
 /**
  * What the views draw around a real runway. Heights in metres above the airport.
- * @typedef {{ ref: Point, terminal: Point & { turn: number }, towers: (Point & { n: number, top: number, spread: number })[], hill: number }} Site
+ * @typedef {{ ref: Point, terminal: Point, towers: (Point & { n: number, top: number, spread: number })[], hill: number }} Site
  */
 /** @typedef {{ id: string, icao: string|null, runway: Runway, name: { es: string, en: string }, text: { es: string, en: string }, others: (Runway & Point)[], site: Site|null }} Airport */
 
@@ -38,17 +38,17 @@ const PLACES = /** @type {Record<string, { name: { es: string, en: string }, tex
   KSFO: {
     name: { es: 'San Francisco', en: 'San Francisco' },
     text: { es: 'Llegas sobre la bahía y la pista empieza junto al agua, con otra pista paralela a la izquierda.', en: 'You arrive over the bay and the runway starts next to the water, with a parallel runway on the left.' },
-    terminal: { lat: 37.6160, lon: -122.3880, turn: 0 }, towers: [{ lat: 37.7915, lon: -122.3990, n: 46, top: 250, spread: 700 }], hill: 0x8f8450,
+    terminal: { lat: 37.6160, lon: -122.3880 }, towers: [{ lat: 37.7915, lon: -122.3990, n: 46, top: 250, spread: 700 }], hill: 0x8f8450,
   },
   KJFK: {
     name: { es: 'Nueva York JFK', en: 'New York JFK' },
     text: { es: 'Es la pista más larga de las tres. Llegas desde el Atlántico y pasas sobre la costa antes de tocar.', en: 'The longest runway of the three. You arrive from the Atlantic and cross the shore before touching down.' },
-    terminal: { lat: 40.6440, lon: -73.7825, turn: 0 }, towers: [{ lat: 40.7560, lon: -73.9790, n: 60, top: 330, spread: 1300 }, { lat: 40.7090, lon: -74.0110, n: 34, top: 380, spread: 500 }], hill: 0x5d7440,
+    terminal: { lat: 40.6440, lon: -73.7825 }, towers: [{ lat: 40.7560, lon: -73.9790, n: 60, top: 330, spread: 1300 }, { lat: 40.7090, lon: -74.0110, n: 34, top: 380, spread: 500 }], hill: 0x5d7440,
   },
   KSAN: {
     name: { es: 'San Diego', en: 'San Diego' },
     text: { es: 'La más difícil: la senda es más empinada, de 3,5°, bajas entre la ciudad y las colinas, y la pista es la más corta.', en: 'The hardest one: the path is steeper, at 3.5°, you descend between the city and the hills, and the runway is the shortest.' },
-    terminal: { lat: 32.7318, lon: -117.1975, turn: 0 }, towers: [{ lat: 32.7165, lon: -117.1620, n: 44, top: 145, spread: 620 }], hill: 0x8c8052,
+    terminal: { lat: 32.7318, lon: -117.1975 }, towers: [{ lat: 32.7165, lon: -117.1620, n: 44, top: 145, spread: 620 }], hill: 0x8c8052,
   },
 });
 

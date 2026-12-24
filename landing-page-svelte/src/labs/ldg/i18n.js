@@ -15,7 +15,8 @@ export const UI = {
     view: 'Vista desde la cabina', loading: 'Cargando la cabina…', reload: 'Recargar', failed: 'No se ha podido cargar el resultado',
     noWebgl: 'No se puede mostrar la vista 3D', noWebglText: 'Este navegador no tiene WebGL disponible. Activa la aceleración por hardware o prueba con otro navegador.',
     lost: 'La vista 3D se ha detenido', lostText: 'Recarga la página para volver a intentarlo.',
-    heading: 'Aterriza el A320', scenarios: 'Situación',
+    heading: 'Aterriza el A320', runway: 'Pista', runwayId: (/** @type {string} */ id) => `pista ${id}`,
+    runwayFacts: (/** @type {number} */ m) => `Tienes ${(Math.round(m / 10) * 10).toLocaleString('es', { useGrouping: 'always' })} m para aterrizar.`, scenarios: 'Situación',
     brief: {
       final15: 'Estás a 1,5 millas náuticas de la pista, en la senda, con la velocidad controlada y sin viento.',
       final3: 'Estás a 3 millas náuticas de la pista, en la senda, con 6 nudos de viento de cara.',
@@ -43,7 +44,7 @@ export const UI = {
     rotate: 'Con el teléfono en horizontal verás mejor la pista.', dismiss: 'Entendido',
     touchStick: 'Palanca de mando táctil', touchLever: 'Palanca de empuje', pauseLabel: 'Pausar',
     readout: { label: 'Instrumentos', ias: 'Velocidad', ra: 'Altura', vs: 'Vertical', thrust: 'Empuje', idle: 'RALENTÍ' },
-    legal: 'Datos ficticios. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura usan una voz sintética.',
+    legal: 'Los datos del avión y la pista de práctica son ficticios. Las pistas reales usan datos públicos de la FAA vigentes desde el 24 de diciembre de 2026 y relieve del U.S. Geological Survey, simplificados y sin garantía: no sirven para navegar. Los edificios son aproximados. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura usan una voz sintética.',
   },
   en: {
     title: 'A320 Landing Simulator', back: '← Qub-its', backHref: '/en/#labs', nav: 'More labs', pfdHref: '/en/labs/pfd-trainer/', mcduHref: '/en/labs/mcdu-trainer/',
@@ -53,7 +54,8 @@ export const UI = {
     view: 'View from the cockpit', loading: 'Loading the cockpit…', reload: 'Reload', failed: 'The result could not be loaded',
     noWebgl: 'The 3D view cannot be shown', noWebglText: 'WebGL is not available in this browser. Turn on hardware acceleration or try another browser.',
     lost: 'The 3D view has stopped', lostText: 'Reload the page to try again.',
-    heading: 'Land the A320', scenarios: 'Situation',
+    heading: 'Land the A320', runway: 'Runway', runwayId: (/** @type {string} */ id) => `runway ${id}`,
+    runwayFacts: (/** @type {number} */ m) => `You have ${(Math.round(m / 10) * 10).toLocaleString('en')} m to land.`, scenarios: 'Situation',
     brief: {
       final15: 'You are 1.5 nautical miles from the runway, on the glide path, with the speed under control and no wind.',
       final3: 'You are 3 nautical miles from the runway, on the glide path, with a 6-knot headwind.',
@@ -81,6 +83,6 @@ export const UI = {
     rotate: 'Turn your phone sideways to see the runway better.', dismiss: 'Got it',
     touchStick: 'Touch control stick', touchLever: 'Thrust lever', pauseLabel: 'Pause',
     readout: { label: 'Instruments', ias: 'Speed', ra: 'Height', vs: 'Vertical', thrust: 'Thrust', idle: 'IDLE' },
-    legal: 'Fictional data. This simulator is not for real flight training and is not affiliated with Airbus or any manufacturer. “A320” is used only as a nominative reference. The height callouts use a synthetic voice.',
+    legal: 'The aircraft data and the practice runway are fictional. The real runways use public FAA data in effect from 24 December 2026 and terrain from the U.S. Geological Survey, simplified and with no warranty: not for navigation. Buildings are approximate. This simulator is not for real flight training and is not affiliated with Airbus or any manufacturer. “A320” is used only as a nominative reference. The height callouts use a synthetic voice.',
   },
 };
