@@ -4,6 +4,7 @@ import { createInitialState } from './schema.js';
 import { step, applyStick, applyThrust, applyLever, applyFlaps, toggleGear } from './sim.js';
 import { applyScenario, SCENARIO_LIST } from './scenarios.js';
 import { fcuOps } from './autoflight.js';
+import { snapshot, blend, FIELDS } from './interp.js';
 
 const DT = 1 / 30;
 const MAX_STEPS_PER_FRAME = 8;
@@ -13,6 +14,16 @@ export const flight = $state({ ...createInitialState(), lever: 0.8 });
 applyScenario(flight, 'cruise');
 
 export const SCENARIOS = SCENARIO_LIST;
+
+// What the instruments draw: the continuous quantities blended between the two latest sim steps (interp.js), so
+// motion is smooth at the display's refresh rate; everything else reads straight from `flight`. Exercise checks
+// and controls use `flight`, never this.
+let prev = snapshot(flight);
+const shown = $state(snapshot(flight));
+const SHOWN = new Set(FIELDS);
+/** @type {typeof flight} */
+export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type {string} */ (k)) ? shown[/** @type {string} */ (k)] : t[k]) });
+const snap = () => { prev = snapshot(flight); blend(shown, prev, prev, 1); };
 
 /** @type {Set<(s: typeof flight, dt: number) => void>} */
 const listeners = new Set();
@@ -35,12 +46,14 @@ function frame(now) {
   acc += elapsed;
   let n = 0;
   while (acc >= DT && n < MAX_STEPS_PER_FRAME) {
+    prev = snapshot(flight);
     step(flight, DT);
     for (const fn of listeners) fn(flight, DT);
     acc -= DT;
     n++;
   }
   if (n === MAX_STEPS_PER_FRAME) acc = 0;
+  blend(shown, prev, flight, acc / DT);
 }
 
 function onVisibility() {
@@ -64,6 +77,12 @@ export function stop() {
   document.removeEventListener('visibilitychange', onVisibility);
 }
 
+/** After writing the state from outside the loop (a manoeuvre set-up): restart the step timing and the blend. */
+export function resync() {
+  acc = 0;
+  snap();
+}
+
 export function togglePause() {
   flight.paused = !flight.paused;
 }
@@ -72,6 +91,7 @@ export function togglePause() {
 export function loadScenario(id) {
   applyScenario(flight, id);
   acc = 0;
+  snap();
 }
 
 /** Sidestick −1…1 (+ pitch = pull, + roll = right). The AP disconnects beyond 0.5. */

@@ -17,7 +17,7 @@ export const LRUS = [
   { id: 'pitot', part: 'lru.pitot', model: 'Pitot / static / OAT', name: { es: 'Pitot, estática y OAT', en: 'Pitot, static and OAT' }, pos: [1.6, -0.4, -1.2], size: [0.1, 0.1, 0.35] },
   { id: 'gea', part: 'lru.gea', model: 'GEA 71', name: { es: 'Unidad de motor (EIS)', en: 'Engine unit (EIS)' }, pos: [1.4, 0.3, -0.9], size: [0.3, 0.12, 0.25] },
   { id: 'gtx', part: 'lru.gtx', model: 'GTX 33', name: { es: 'Transponder', en: 'Transponder' }, pos: [-1.4, 0.3, -0.9], size: [0.3, 0.12, 0.25] },
-  { id: 'ant', part: 'lru.ant', model: 'GA 56 / COM / NAV', name: { es: 'Antenas GPS, COM y NAV', en: 'GPS, COM and NAV antennas' }, pos: [0, 0.9, -1.5], size: [0.3, 0.05, 0.2] },
+  { id: 'ant', part: 'lru.ant', model: 'GA 56 / COM / NAV', name: { es: 'Antenas GPS, COM y NAV', en: 'GPS, COM and NAV antennas' }, pos: [0, 1.85, -0.4], size: [0.3, 0.05, 0.2] },
 ];
 
 /** Data flows (lesson 1 cues and the "what feeds what" story). */

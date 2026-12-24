@@ -1139,7 +1139,8 @@ document.getElementById('resetBtn').onclick=()=>{ const ex=S.explain; S=fresh();
 const STATIC_EN={
  map3d:'3D map',mapLoading:'Loading 3D map…',mapNoWebgl:'Your browser does not support WebGL: the 3D map is unavailable.',
  mapError:'The 3D map could not be loaded.',mapReload:'Reload page',mapEmpty:'Enter origin and destination in INIT A (e.g. MROC/KMIA → R1) to see the route.',
- mapFly:'Fly route ▶',mapPause:'Pause',mapActive:'Active plan',mapTmpy:'Temporary plan (TMPY)',
+ mapFly:'Fly route ▶',mapPause:'Pause',mapFollow:'Follow aircraft',mapReset:'Reset view',mapProgress:'Flight progress',
+ mapStage:'3D map: arrow keys to rotate, + and − to zoom in or out',mapActive:'Active plan',mapTmpy:'Temporary plan (TMPY)',
  mapScale:'Vertical scale exaggerated ×20. Simplified profile: climb 2.5 NM per 1000 ft, descent 3 NM per 1000 ft.',
  mapNoCrz:'No cruise FL: enter it in INIT A (e.g. 350 → L6) to see the vertical profile.',
  title:'A320 MCDU Trainer',

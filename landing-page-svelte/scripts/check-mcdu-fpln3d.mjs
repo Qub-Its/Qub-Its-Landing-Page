@@ -1,7 +1,8 @@
-// Checks for the MCDU trainer's 3D flight plan map geometry (fpln3d/route.js).
+// Checks for the MCDU trainer's 3D flight plan map geometry (fpln3d/route.js) and camera math (fpln3d/camera.js).
 // Run from landing-page-svelte/:  node scripts/check-mcdu-fpln3d.mjs
 import assert from 'node:assert/strict';
-import { haversineNm, project, runwayHeading, buildRoute, profileAt, pointAt } from '../src/labs/mcdu/fpln3d/route.js';
+import { haversineNm, project, runwayHeading, buildRoute, profileAt, pointAt, headingAt, bankFor, revealed, BANK_MAX } from '../src/labs/mcdu/fpln3d/route.js';
+import { angleDiff, lerpAngle, easeInOut, eyeOf, lerpView, orbit, zoom, refit, chaseView, EL_MIN, EL_MAX, ZOOM_MIN, ZOOM_MAX } from '../src/labs/mcdu/fpln3d/camera.js';
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -86,6 +87,86 @@ check('real trainer route: finite numbers everywhere', () => {
   const r = buildRoute(full({ crz: 370, depRwy: '07', arrRwy: '08R' }));
   const nums = [r.totalNm, ...r.points.flatMap((p) => [p.x, p.z, p.distNm, p.altFt]), ...r.segments.flatMap((s) => s.pts.flatMap((p) => [p.x, p.z, p.altFt]))];
   assert.ok(nums.every(Number.isFinite));
+});
+
+const D = Math.PI / 180;
+// A synthetic route: straight legs through the given [x, z] points (NM).
+const legsRoute = (xz) => {
+  let cum = 0;
+  const points = xz.map(([x, z], i) => { if (i) cum += Math.hypot(x - xz[i - 1][0], z - xz[i - 1][1]); return { x, z, distNm: cum }; });
+  return { points, totalNm: cum };
+};
+
+check('angles wrap: 359→0 goes forward, not back round', () => {
+  near(angleDiff(359, 1, 360), 2, 1e-9); near(angleDiff(1, 359, 360), -2, 1e-9);
+  near(lerpAngle(359, 1, 0.5, 360), 360, 1e-9);
+  near(angleDiff(170 * D, -170 * D), 20 * D, 1e-9);
+});
+check('easeInOut: 0, ½, 1, monotonic, clamped', () => {
+  assert.equal(easeInOut(0), 0); assert.equal(easeInOut(1), 1); near(easeInOut(0.5), 0.5, 1e-9);
+  assert.equal(easeInOut(-1), 0); assert.equal(easeInOut(2), 1);
+  for (let i = 1; i <= 100; i++) assert.ok(easeInOut(i / 100) >= easeInOut((i - 1) / 100));
+});
+const V = { tx: 1, ty: 2, tz: 3, az: 0, el: 30 * D, dist: 100 };
+check('eyeOf: az 0 looks from +z, az 90° from +x, distance preserved', () => {
+  const [x, y, z] = eyeOf(V); near(x, 1, 1e-9); near(y, 2 + 50, 1e-9); near(z, 3 + 100 * Math.cos(30 * D), 1e-9);
+  const [x2, , z2] = eyeOf({ ...V, az: 90 * D }); near(x2, 1 + 100 * Math.cos(30 * D), 1e-9); near(z2, 3, 1e-9);
+});
+check('orbit: full width = one turn, elevation clamped 8°–80°', () => {
+  near(orbit(V, 400, 0, 400, 300).az, -2 * Math.PI, 1e-9);
+  near(orbit(V, 0, 1e4, 400, 300).el, EL_MAX, 1e-9); near(orbit(V, 0, -1e4, 400, 300).el, EL_MIN, 1e-9);
+  near(EL_MIN, 8 * D, 1e-9); near(EL_MAX, 80 * D, 1e-9);
+});
+check('zoom: clamped relative to the fitted distance', () => {
+  near(zoom(V, 0.5, 100).dist, 50, 1e-9);
+  near(zoom(V, 1e-6, 100).dist, 100 * ZOOM_MIN, 1e-9); near(zoom(V, 1e6, 100).dist, 100 * ZOOM_MAX, 1e-9);
+});
+check('lerpView ends and refit keeps orbit offset and zoom ratio', () => {
+  const b = { tx: 5, ty: 6, tz: 7, az: 1, el: 0.5, dist: 300 };
+  assert.deepEqual(lerpView(V, b, 0), V);
+  const e = lerpView(V, b, 1); for (const k in b) near(e[k], b[k], 1e-9, k);
+  const user = { ...V, az: 0.4, el: 1, dist: 50 };
+  const r = refit(user, V, b);
+  near(r.az, 1.4, 1e-9); assert.equal(r.el, 1); near(r.dist, 150, 1e-9); assert.equal(r.tx, 5);
+  for (const k in b) near(refit(V, V, b)[k], k === 'el' ? V.el : b[k], 1e-9, k);
+});
+check('chaseView sits behind the plane', () => {
+  for (const [hdg, sx, sz] of [[0, 0, 1], [90, -1, 0], [180, 0, -1], [270, 1, 0]]) {
+    const [x, y, z] = eyeOf(chaseView([0, 0, 0], hdg, 10));
+    assert.ok(y > 0); near(Math.sign(Math.round(x)), sx, 0, `x at ${hdg}`); near(Math.sign(Math.round(z)), sz, 0, `z at ${hdg}`);
+  }
+});
+check('headingAt: smooth right turn through a corner, bank only near it', () => {
+  const r = legsRoute([[0, 0], [0, -100], [100, -100]]); // north, then east
+  near(headingAt(r, 0).headingDeg, 0, 1e-9); near(headingAt(r, 200).headingDeg, 90, 1e-9);
+  near(headingAt(r, 100).headingDeg, 45, 1e-9);
+  assert.ok(headingAt(r, 100).degPerNm > 0); assert.equal(headingAt(r, 50).degPerNm, 0);
+  let prev = headingAt(r, 0).headingDeg;
+  for (let d = 0.5; d <= 200; d += 0.5) {
+    const h = headingAt(r, d).headingDeg;
+    assert.ok(Math.abs(angleDiff(prev, h, 360)) < 6, `snap at ${d}: ${prev}→${h}`); prev = h;
+  }
+});
+check('headingAt: wraps across north the short way', () => {
+  const r = legsRoute([[0, 0], [-2, -100], [0, -200]]); // 359° → 001°
+  for (let d = 0; d <= r.totalNm; d += 1) {
+    const h = headingAt(r, d).headingDeg;
+    assert.ok(h >= 358 || h <= 2, `went the long way at ${d}: ${h}`);
+  }
+  assert.ok(headingAt(r, r.totalNm / 2).degPerNm > 0, 'a right turn');
+});
+check('headingAt: degenerate routes', () => {
+  assert.equal(headingAt(legsRoute([]), 0).headingDeg, 0);
+  assert.equal(headingAt(legsRoute([[0, 0], [0, 0]]), 0).headingDeg, 0);
+});
+check('bankFor: proportional and capped at 25°', () => {
+  assert.equal(bankFor(0), 0); assert.ok(bankFor(10) > 0 && bankFor(10) < BANK_MAX); near(bankFor(-10), -bankFor(10), 1e-9);
+  assert.equal(bankFor(1000), 25); assert.equal(bankFor(-1000), -25);
+});
+check('revealed: draw-in runs from origin to destination', () => {
+  assert.equal(revealed(0, 100, 0, 50), 0); near(revealed(0.25, 100, 0, 50), 0.5, 1e-9);
+  assert.equal(revealed(0.25, 100, 50, 100), 0); assert.equal(revealed(1, 100, 50, 100), 1);
+  assert.equal(revealed(0, 0, 0, 0), 0); assert.equal(revealed(1, 0, 0, 0), 1);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

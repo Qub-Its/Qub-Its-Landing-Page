@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { shouldPlay } from '../src/labs/shared/intro/decide.js';
-import { keyframes, cameraAt, veilAt, fovFor, T_CUT, DURATION, FADE } from '../src/labs/shared/intro/path.js';
+import { keyframes, cameraAt, veilAt, fovFor, handoff, settleAt, T_CUT, DURATION, FADE } from '../src/labs/shared/intro/path.js';
 import { buildCockpit, SCREENS } from '../src/labs/shared/three/cockpit.js';
 import { buildA320 } from '../src/labs/shared/three/aircraft.js';
 
@@ -149,6 +149,31 @@ for (const target of ['pfd', 'mcdu']) {
     for (const v of [...n.pos, ...n.look]) assert.ok(Number.isFinite(v));
   });
 }
+
+await check('handoff: screen as wide as the real one, lens shift to its centre', () => {
+  const vw = 1280, vh = 800, fovDeg = 50, screenW = 0.2;
+  const h = handoff({ rect: { left: 16, top: 190, width: 560, height: 520 }, vw, vh, fovDeg, screenW });
+  // projected width of the screen at h.dist, in px
+  const px = (screenW / (2 * h.dist * Math.tan((fovDeg * Math.PI) / 360))) * vh;
+  assert.ok(Math.abs(px - 560) < 1e-6, `width ${px}`);
+  assert.deepEqual(h.shift, [640 - 296, 400 - 450]);
+});
+await check('handoff: nothing to match → null; distance clamped', () => {
+  const o = { vw: 1280, vh: 800, fovDeg: 50, screenW: 0.2 };
+  assert.equal(handoff({ ...o, rect: null }), null);
+  assert.equal(handoff({ ...o, rect: { left: 0, top: 2000, width: 500, height: 400 } }), null);
+  assert.equal(handoff({ ...o, rect: { left: 0, top: 0, width: 10, height: 10 } }), null);
+  assert.equal(handoff({ ...o, rect: { left: 0, top: 0, width: 1280, height: 800 }, screenW: 5 }).dist, 1.5);
+});
+await check('keyframes: explicit final distance is used', () => {
+  const f = keyframes('pfd', [0, 0, 0], [0, 0, 1], 0.3);
+  assert.deepEqual(f.at(-1).pos, [0, 0, 0.3]);
+});
+await check('settleAt: 0 up to the cut, 1 at the end, monotonic', () => {
+  assert.equal(settleAt(0), 0); assert.equal(settleAt(0.5), 0); assert.equal(settleAt(1), 1);
+  let prev = 0;
+  for (let t = 0; t <= 1.0001; t += 0.02) { const v = settleAt(t); assert.ok(v >= prev - 1e-12); prev = v; }
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

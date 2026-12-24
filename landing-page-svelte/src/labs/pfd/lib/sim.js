@@ -287,6 +287,8 @@ function airStep(s, m, dt, cmd, ap) {
     const p = dz(s.stick.pitch, 0.03);
     const kv = clamp(250 / Math.max(s.ias, 120), 0.7, 1.6);
     fpaCmd = p > 0 ? p * 4.5 * kv : p * 3.5 * kv;
+    // Normal law compensates the turn only up to 33° of bank: beyond it the nose drops unless the pilot pulls.
+    if (Math.abs(s.bank) > 33) fpaCmd -= (Math.abs(s.bank) - 33) * 0.05;
   }
   if (s.ias < sp.vaMax) fpaCmd = Math.min(fpaCmd, 0) - (sp.vaMax - s.ias) * 0.3; // alpha-max protection
   if (s.ias > sp.vmax) fpaCmd = Math.max(fpaCmd, (s.ias - sp.vmax) * 0.15); // overspeed nose-up

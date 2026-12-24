@@ -17,14 +17,15 @@ const DIST = { pfd: 0.45, mcdu: 0.35 };
  * @param {'pfd'|'mcdu'} target
  * @param {number[]} screenPos world centre of the target screen
  * @param {number[]} screenNormal unit normal of its face (towards the pilots)
+ * @param {number} [dist] final distance to the screen (from handoff); a per-target default otherwise
  * @returns {{t: number, pos: number[], look: number[], cut?: boolean}[]}
  */
-export function keyframes(target, screenPos, screenNormal) {
-  const d = DIST[target] ?? DIST.pfd;
+export function keyframes(target, screenPos, screenNormal, dist) {
+  const d = dist ?? DIST[target] ?? DIST.pfd;
   return [
     { t: 0, pos: [-30, 10, -32], look: [0, 0, -4] },
-    { t: 0.32, pos: [0, 2.4, -30], look: [0, 1.1, -15.6] },
-    { t: T_CUT, pos: [0, 1.2, -17], look: [0, 1.1, -15.6] },
+    { t: 0.32, pos: [0, 2.6, -30], look: [0, 1.3, -16.9] },
+    { t: T_CUT, pos: [0, 1.75, -18.1], look: [0, 1.3, -16.9] },
     { t: T_CUT, cut: true, pos: [-0.55, 1.05, -13.4], look: [-0.35, 0.6, -15.2] },
     { t: 1, pos: screenPos.map((v, i) => v + screenNormal[i] * d), look: [...screenPos] },
   ];
@@ -75,4 +76,25 @@ export function fovFor(aspect) {
   if (!(aspect < 1)) return 50;
   const v = 2 * Math.atan(Math.tan((25 * Math.PI) / 180) / Math.max(aspect, 0.01)) * (180 / Math.PI);
   return Math.min(80, v);
+}
+
+/**
+ * Final framing that lands the 3D screen on the real one in the page, so the fade to the page is a match cut:
+ * the distance at which the screen is as wide on screen as `rect`, and the lens shift (px, for
+ * camera.setViewOffset) that moves it from the centre of the view to the centre of `rect`.
+ * Null when there is nothing sensible to match (no element, tiny, or its centre off screen).
+ * @param {{rect?: {left: number, top: number, width: number, height: number}|null, vw: number, vh: number, fovDeg: number, screenW: number}} o
+ * @returns {{dist: number, shift: [number, number]}|null}
+ */
+export function handoff({ rect, vw, vh, fovDeg, screenW }) {
+  if (!rect || !(rect.width >= 40) || !(vw > 0) || !(vh > 0)) return null;
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  if (cx < 0 || cx > vw || cy < 0 || cy > vh) return null;
+  const dist = (screenW * vh) / (2 * Math.tan((fovDeg * Math.PI) / 360) * rect.width);
+  return { dist: Math.min(1.5, Math.max(0.12, dist)), shift: [vw / 2 - cx, vh / 2 - cy] };
+}
+
+/** 0 until the cut, then eased to 1 at the end: how much of the hand-off lens shift applies at t. */
+export function settleAt(t) {
+  return smooth(Math.min(1, Math.max(0, (ease(t) - T_CUT) / (1 - T_CUT))));
 }

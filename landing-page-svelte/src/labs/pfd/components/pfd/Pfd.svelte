@@ -9,9 +9,14 @@
   import SpeedTape from './SpeedTape.svelte';
   import AltitudeTape from './AltitudeTape.svelte';
   import Vsi from './Vsi.svelte';
+  import Bands from './Bands.svelte';
 
-  /** @type {{ s: import('../../lib/schema.js').FlightState, explain?: boolean, highlight?: string|null, onpart?: (id: string) => void, label?: string }} */
-  let { s, explain = false, highlight = null, onpart = () => {}, label = 'PFD' } = $props();
+  /**
+   * @type {{ s: import('../../lib/schema.js').FlightState, explain?: boolean, highlight?: string|null, onpart?: (id: string) => void, label?: string,
+   *   bands?: Record<string, {target: number, tol: number}>|null, blank?: string|null }}
+   *   bands: manoeuvre tolerances drawn on the tapes; blank: text shown over a blanked display (unusual attitudes)
+   */
+  let { s, explain = false, highlight = null, onpart = () => {}, label = 'PFD', bands = null, blank = null } = $props();
 
   /** @type {SVGSVGElement} */
   let svg;
@@ -40,6 +45,11 @@
     <Vsi {s} />
     <HeadingTape {s} />
     <Fma {s} />
+    {#if bands}<Bands {s} {bands} />{/if}
+    {#if blank}
+      <rect width={VIEW.w} height={VIEW.h} fill={C.bg} />
+      <text x={VIEW.w / 2} y={VIEW.h / 2} fill={C.amber} font-size="20" text-anchor="middle">{blank}</text>
+    {/if}
   </svg>
 </div>
 

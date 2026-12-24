@@ -101,3 +101,48 @@ export function pointAt(route, t) {
   const { x, z, headingDeg } = posAt(route, d);
   return { x, z, altFt: profileAt(route, d), headingDeg, distNm: d };
 }
+
+// Heading smoothing: each leg's (unwrapped) heading is averaged with a triangular kernel of half width `half` NM, so
+// the turn at a waypoint is spread over 2·half and the turn rate is continuous. A pure function of the distance, so
+// scrubbing and flying give the same attitude.
+export const SMOOTH_FRAC = 0.04, BANK_MAX = 25;
+const BANK_PER_DEG_S = 0.7;
+const cdf = (u) => (u <= -1 ? 0 : u >= 1 ? 1 : u < 0 ? (1 + u) ** 2 / 2 : 1 - (1 - u) ** 2 / 2);
+
+function headingSteps(route) {
+  const steps = [];
+  let prev = null;
+  for (let i = 1; i < route.points.length; i++) {
+    const a = route.points[i - 1], b = route.points[i];
+    if (b.distNm - a.distNm <= 0) continue;
+    const raw = (Math.atan2(b.x - a.x, -(b.z - a.z)) / rad + 360) % 360;
+    const h = prev == null ? raw : prev + ((((raw - prev) % 360) + 540) % 360) - 180;
+    steps.push({ d: a.distNm, h, turn: prev == null ? 0 : h - prev });
+    prev = h;
+  }
+  return steps;
+}
+
+/** Smoothed heading (deg, 0–360) and its rate of change (deg per NM) at distance d. */
+export function headingAt(route, d, half = route.totalNm * SMOOTH_FRAC) {
+  const steps = headingSteps(route);
+  if (!steps.length) return { headingDeg: 0, degPerNm: 0 };
+  const w = Math.max(1e-6, half);
+  let h = steps[0].h, degPerNm = 0;
+  for (const s of steps.slice(1)) {
+    const u = (d - s.d) / w;
+    h += s.turn * cdf(u);
+    degPerNm += (s.turn * Math.max(0, 1 - Math.abs(u))) / w;
+  }
+  return { headingDeg: ((h % 360) + 360) % 360, degPerNm };
+}
+
+/** Bank (deg, positive = right wing down) for a turn rate in deg/s, capped at ±BANK_MAX. */
+export const bankFor = (degPerS) => Math.min(BANK_MAX, Math.max(-BANK_MAX, degPerS * BANK_PER_DEG_S));
+
+/** Fraction of the leg from d0 to d1 already drawn when `progress` ∈ [0, 1] of the whole route is revealed. */
+export function revealed(progress, totalNm, d0, d1) {
+  if (progress >= 1) return 1;
+  const d = progress * totalNm;
+  return d1 > d0 ? Math.min(1, Math.max(0, (d - d0) / (d1 - d0))) : d >= d1 && progress > 0 ? 1 : 0;
+}

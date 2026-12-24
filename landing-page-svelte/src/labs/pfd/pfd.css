@@ -208,3 +208,53 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
 .gl-empty{color:var(--muted);margin:16px 0}
 
 @media (prefers-reduced-motion: reduce){ *{transition:none!important;scroll-behavior:auto!important} }
+
+/* ---------- Manoeuvres: list in the panel, live bar and debrief above the PFD ---------- */
+.man-method{margin:8px 0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.man-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.man-list li{border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.man-list li.open{border-color:var(--muted)}
+.man-list li.cur{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
+.man-head{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;background:none;border:0;color:var(--fg);padding:10px 12px;cursor:pointer;font-size:14px}
+.man-head .st{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.man-name{font-weight:500}
+.man-body{padding:0 12px 12px 42px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.man-body p{margin:0}
+.man-body .why{color:var(--muted);font-size:13px;border-left:2px solid var(--cyan);padding-left:8px}
+.man-body .actions,.debrief .actions{display:flex;gap:8px;flex-wrap:wrap}
+.grade{font-family:var(--f-mono);font-size:12px;font-weight:700;min-width:22px;height:22px;border-radius:4px;display:inline-grid;place-items:center;border:1px solid currentColor}
+.grade.gA{color:var(--green)}.grade.gB{color:var(--cyan)}.grade.gC{color:var(--amber)}.grade.gD{color:var(--danger)}
+.grade.big{font-size:24px;min-width:46px;height:46px;border-width:2px;border-radius:8px}
+.manbar .tb-links{display:flex;gap:12px;flex-wrap:wrap}
+.man-phase{font-weight:500}
+.man-phase .step{font-family:var(--f-mono);font-size:12px;color:var(--amber);margin-right:6px}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 14px}
+.gauge{display:grid;grid-template-columns:62px minmax(0,1fr) 78px;gap:6px;align-items:center;font-size:12px}
+.gauge .gk{font-family:var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-size:11px}
+.gauge .gv{font-family:var(--f-mono);text-align:right;color:var(--green);white-space:nowrap}
+.gauge .track{position:relative;height:8px;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
+.gauge .band{position:absolute;inset:0 25%;background:#45df8033}
+.gauge .dot{position:absolute;top:50%;width:4px;height:14px;margin:-7px 0 0 -2px;border-radius:2px;background:var(--green)}
+.gauge.bad .gv{color:var(--amber)}
+.gauge.bad .dot{background:var(--amber)}
+.gauge.free .gv{color:var(--muted)}
+.gauge.free .dot{background:var(--muted)}
+.gauge.free .band{display:none}
+.manbar .note.scan b{color:var(--amber)}
+.debrief{display:flex;flex-direction:column;gap:10px}
+.debrief .verdict{display:flex;gap:12px;align-items:center}
+.debrief .verdict div{display:flex;flex-direction:column;gap:2px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.charts figure{margin:0;display:flex;flex-direction:column;gap:3px}
+.charts figcaption{display:flex;justify-content:space-between;font-size:12px;font-family:var(--f-ui);letter-spacing:.06em;text-transform:uppercase}
+.charts figcaption .note{text-transform:none;letter-spacing:0}
+.charts figcaption .warn{color:var(--amber)}
+.charts svg{width:100%;height:54px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:4px}
+.charts .scored{fill:#ffffff0d}
+.charts .tol{fill:#45df8026}
+.charts .zero{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.charts .trace{fill:none;stroke:var(--cyan);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.debrief .tip{margin:0;font-size:13px;border-left:2px solid var(--amber);padding-left:8px}
+.debrief .tip.bad{border-color:var(--danger)}
+.debrief .tip.good{border-color:var(--green)}
+@media (prefers-reduced-motion:no-preference){.gauge .dot{transition:left .2s linear}}

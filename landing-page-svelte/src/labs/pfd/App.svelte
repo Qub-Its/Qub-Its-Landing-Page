@@ -14,11 +14,14 @@
   import ExplainCard from './components/ExplainCard.svelte';
   import Exercises from './components/Exercises.svelte';
   import TaskBar from './components/TaskBar.svelte';
+  import Maneuvers from './components/Maneuvers.svelte';
+  import ManeuverBar from './components/ManeuverBar.svelte';
+  import { mv, startManeuver, endManeuver, bands } from './lib/maneuver.svelte.js';
   import Glossary from './components/Glossary.svelte';
   import { maybeIntro } from '../shared/intro/intro.js';
   import { PARTS } from './content/parts.js';
   import { EXERCISES, tasksOf, loadProgress, saveProgress, newCtx, createRunner } from './content/exercises.js';
-  import { flight, start, stop, loadScenario, onTick } from './lib/flight.svelte.js';
+  import { flight, start, stop, loadScenario, onTick, displayed } from './lib/flight.svelte.js';
 
   const lang = detectLang();
   const t = UI[lang];
@@ -41,7 +44,7 @@
   // ---- UI state
   let explain = $state(false);
   let part = $state(/** @type {string|null} */ (null));
-  let tab = $state(/** @type {'guide'|'ex'} */ ('guide'));
+  let tab = $state(/** @type {'guide'|'ex'|'man'} */ ('guide'));
   let sheetOpen = $state(false);
   // Desktop only: Guía / Ejercicios panel folded into a rail so PFD and controls fit side by side.
   const COLLAPSED_KEY = 'qubits.pfd.panelCollapsed';
@@ -59,7 +62,17 @@
   function saveView3d() {
     try { localStorage.setItem(VIEW3D_KEY, JSON.stringify(view3d)); } catch { /* storage unavailable */ }
   }
-  function toggle3d() { view3d.open = !view3d.open; if (view3d.open) view3dMounted = true; saveView3d(); }
+  // Opening must show the view: wide screens dock it beside the PFD (panel collapsed to its rail), the rest
+  // scroll to it.
+  function toggle3d() {
+    view3d.open = !view3d.open;
+    saveView3d();
+    if (!view3d.open) return;
+    view3dMounted = true;
+    if (window.matchMedia('(min-width: 1100px)').matches) setCollapsed(true);
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tick().then(() => document.querySelector('.ext3d')?.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' }));
+  }
   function setCamera3d(id) { view3d.camera = id; saveView3d(); }
   /** × inside the window: close and give focus back to the header toggle (the window becomes hidden). */
   function close3d() { toggle3d(); tick().then(() => /** @type {HTMLElement|null} */ (document.querySelector('[data-3d]'))?.focus()); }
@@ -91,7 +104,7 @@
   /** Rail button: expand on a tab and move focus into the panel. */
   function expandPanel(which) {
     openPanel(which);
-    tick().then(() => document.getElementById(which === 'ex' ? 'tabEx' : 'tabGuide')?.focus());
+    tick().then(() => document.getElementById(which === 'ex' ? 'tabEx' : which === 'man' ? 'tabMan' : 'tabGuide')?.focus());
   }
 
   /** » button: fold the panel and keep focus on the rail. */
@@ -125,6 +138,7 @@
   const runner = createRunner();
 
   function startTask(ex) {
+    if (mv.id) endManeuver();
     taskId = ex.id;
     status = 'active';
     hintOpen = false;
@@ -155,6 +169,17 @@
     done = rest;
     saveProgress(done);
     startLevel(l);
+  }
+
+  // ---- manoeuvres: hand-flown against tolerances, or flown by the instructor (lib/maneuver.svelte.js)
+  /** @param {string} id @param {'demo'|'fly'} mode */
+  function flyManeuver(id, mode) {
+    level = null; taskId = null; status = 'free';
+    if (explain) { explain = false; part = null; }
+    startManeuver(id, mode);
+    sheetOpen = false;
+    if (isDesktop()) setCollapsed(true);
+    tick().then(() => document.querySelector('.manbar')?.scrollIntoView({ block: 'nearest' }));
   }
 
   function resetProgress() {
@@ -210,7 +235,7 @@
     evaluate(0);
   }
 
-  const highlight = $derived(explain && part ? part : hintOpen && status === 'active' && task?.part ? task.part : null);
+  const highlight = $derived(mv.scanPart ? mv.scanPart : explain && part ? part : hintOpen && status === 'active' && task?.part ? task.part : null);
 
   // ---- feedback (shared with the MCDU trainer, same Web3Forms key; lazy chunk, only when a key is set)
   const feedbackKey = import.meta.env.VITE_WEB3FORMS_FEEDBACK_KEY;
@@ -249,6 +274,7 @@
     <button class="btn" type="button" data-intro title={t.introTitle} onclick={() => maybeIntro({ target: 'pfd', lang, force: true })}>{t.intro}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('guide')}>{t.guide}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('ex')}>{t.exercises}</button>
+    <button class="btn mobile-only" type="button" onclick={() => openPanel('man')}>{t.maneuvers}</button>
     <button class="btn" type="button" aria-haspopup="dialog" onclick={() => (glossaryOpen = true)}>{t.glossary}</button>
     {#if feedbackKey}<button class="btn" type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
     <a class="btn" href={t.mcduHref}>{t.mcduLink}</a>
@@ -259,15 +285,19 @@
 
 <main class="layout" class:collapsed>
   <section class="sim" aria-label={t.simLabel}>
+    {#if mv.id}
+      <ManeuverBar {lang} onstart={flyManeuver} onclose={endManeuver} onlist={() => openPanel('man')} />
+    {:else}
     <TaskBar {lang} {status} {level} {index} count={levelTasks.length} {task} {hintOpen} {whyOpen} {held}
       need={task?.hold ?? 0} {picked} {wrong} {explain}
       onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)}
       onopen={() => openPanel('ex')} onnext={next} onskip={skip} onanswer={answer} />
+    {/if}
 
-    <Pfd s={flight} {explain} {highlight} {onpart} label={t.pfdLabel} />
+    <Pfd s={displayed} {explain} {highlight} {onpart} label={t.pfdLabel} bands={mv.id ? bands() : null} blank={mv.blind ? t.manBlindPfd : null} />
     <div class="sim-side">
-      <Fcu {lang} />
       {#if view3dMounted}<Exterior3d {lang} open={view3d.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
+      <Fcu {lang} />
       <Controls {lang} />
     </div>
 
@@ -280,6 +310,9 @@
     oncollapse={collapsePanel}>
     {#snippet exercises()}
       <Exercises {lang} {done} activeLevel={level} {taskId} onstart={startLevel} onrestart={restartLevel} onreset={resetProgress} />
+    {/snippet}
+    {#snippet maneuvers()}
+      <Maneuvers {lang} best={mv.best} activeId={mv.id} onstart={flyManeuver} />
     {/snippet}
   </Panel>
   {#if collapsed}<PanelRail {lang} onexpand={expandPanel} />{/if}
