@@ -6,10 +6,12 @@
   import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
   import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
-  import { chooseScenario, closeReplay, dismissRotate, finish, fly, forcePilot, openReplay, pause, restart, resume, session, toBriefing, togglePause } from './lib/session.svelte.js';
+  import { carryOn, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
   import { eyePose, REPLAY_CAMERAS } from './lib/camera.js';
   import { createCockpit } from './lib/cockpit.svelte.js';
+  import Coach from './components/Coach.svelte';
+  import LessonEnd from './components/LessonEnd.svelte';
   import CockpitHud from './components/CockpitHud.svelte';
   import { createPerf } from './lib/perf.js';
   import { RUNWAY } from './lib/sim.js';
@@ -121,11 +123,11 @@
     if (talking || dialog) { dialog = talking || f.pressed.length > 0; return; }
     if (session.mode === 'replay') { filmCommand(f.pressed); return; }
     for (const id of f.pressed) {
-      if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && (session.mode === 'briefing' || session.mode === 'debrief')) fly(); else togglePause(); return; }
+      if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && (session.mode === 'briefing' || session.mode === 'debrief' || session.mode === 'lessonEnd')) carryOn(); else togglePause(); return; }
       if (id === 'viewCycle') cockpit.nextView();
       if (id === 'mute') cockpit.toggleSound();
       if (id === 'reset') { restart(); return; }
-      if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else if (session.mode === 'debrief') openReplay(); else fly(); return; }
+      if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else if (session.mode === 'debrief') openReplay(); else carryOn(); return; }
     }
   }
 
@@ -145,7 +147,7 @@
       if (flight.t < lastT) perf.reset();
       lastT = flight.t;
       perf.add(cost.frame, performance.now() - cost.start, cost.sim);
-      if (flight.outcome) finish();
+      if (!followLesson() && flight.outcome) finish();
     }
     overlay();
   }
@@ -155,7 +157,9 @@
     let gone = false;
     setInput(input); forcePilot(autopilot); setRate(params.get('rate') ?? 1);
     session.seed = Math.max(1, Math.round(Number(params.get('seed'))) || 1);
-    chooseScenario(params.get('scenario') ?? session.scenario); toBriefing();
+    chooseScenario(params.get('scenario') ?? session.scenario);
+    if (params.has('lesson')) chooseLesson(params.get('lesson') ?? ''); else if (wantsLessons() && !params.has('scenario')) showLessons(true);
+    toBriefing();
     import('./view3d/world3d.js')
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
       .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); return loadLate(); })
@@ -170,7 +174,7 @@
     start();
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
     if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
-      mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
+      mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), lesson: untrack(() => session.lesson), lessonEnd: $state.snapshot(session.lessonEnd), coach: $state.snapshot(session.coach)?.cue?.say.es ?? null, state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
       input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), result: $state.snapshot(session.result),
       replay: { ...$state.snapshot(film.replay), frames: recorder.n, events: recorder.events.map(({ t, id }) => ({ t, id })) }, cockpit: cockpit.debug(),
     }), { audio: cockpit.audio });
@@ -205,6 +209,7 @@
       <div><span>{t.readout.vs}</span><b>{int(Math.round(s.vs / 10) * 10)}</b><i>ft/min</i></div>
       <div class="thrust"><span>{t.readout.thrust}</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? t.readout.idle : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
     </section>
+    <Coach {t} {lang} {coarse} />
     <CockpitHud {cockpit} {t} onhelp={openHelp} />
   {/if}
 
@@ -219,8 +224,8 @@
   {:else if mode === 'flying'}
     {#if coarse}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
-    <section class="card" class:wide={mode === 'debrief'}>
-      {#if mode === 'briefing'}<Briefing {t} {lang} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} onhelp={openHelp} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
+    <section class="card" class:wide={mode === 'debrief' || (mode === 'briefing' && session.lesson !== null)}>
+      {#if mode === 'briefing'}<Briefing {t} {lang} {coarse} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}

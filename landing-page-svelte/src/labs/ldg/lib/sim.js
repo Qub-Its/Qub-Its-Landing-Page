@@ -275,7 +275,7 @@ function records(s, m) {
   if (s.along > RUNWAY.lengthM) { if (s.onGround) s.outcome = 'overrun'; }
   else if (s.onGround && offSide(s)) s.outcome = 'offRunway';
   else if (td && s.onGround && s.gs < 3) s.outcome = 'landed';
-  if (s.lever === 1 && s.vz > 0 && s.radioAlt > 400) s.outcome = 'goAround';
+  if (s.lever === 1 && s.vz > 0 && s.radioAlt > s.goAroundFt) s.outcome = 'goAround';
 }
 
 const LIMITS = /** @type {const} */ ([['x', 1e6], ['y', 1e6], ['h', 2e4], ['vx', 400], ['vy', 400], ['vz', 200], ['pitch', 89], ['bank', 89], ['hdg', 360], ['q', 60], ['p', 60], ['r', 60], ['nz', 20], ['thr', 1]]);

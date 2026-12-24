@@ -6,8 +6,12 @@
 .top .help-open { padding: 5px 12px; border: 1px solid #ffffff4d; border-radius: 8px; }
 .top .help-open b { color: var(--cyan); }
 .top nav { display: flex; gap: 16px; align-items: center; }
-.stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
+.stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card, .stage[data-mode='lessonEnd'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
 .stage :is(a, button, input, summary):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.modes { display: flex; margin: 0 0 14px; }
+.modes button { flex: 1; min-height: 44px; padding: 8px 14px; color: var(--fg); background: #ffffff14; border: 1px solid #ffffff40; font: inherit; cursor: pointer; }
+.modes button:first-child { border-radius: 8px 0 0 8px; } .modes button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.modes button[aria-pressed='true'] { background: var(--cyan); color: #06222a; font-weight: 600; }
 .scenarios { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; }
 .scenarios legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
 .scenarios label { position: relative; cursor: pointer; }

@@ -46,7 +46,7 @@ export function ilsDeviation(rw, along, cross, heightM, out) {
   return out;
 }
 
-const PAPI = [-0.5, -0.17, 0.17, 0.5];
+export const PAPI = [-0.5, -0.17, 0.17, 0.5];
 /** @returns {number} white lights seen from that eye position, 0…4 (2 = on path) */
 export function papiState(rw, along, heightM) {
   const d = rw.aimM - along;
