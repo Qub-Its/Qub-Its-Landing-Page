@@ -57,9 +57,9 @@
   const write = (/** @type {string} */ key, /** @type {string} */ v) => { try { localStorage.setItem(key, v); } catch { /* storage unavailable: it lasts for this visit */ } };
   const media = (/** @type {string} */ q) => window.matchMedia(q).matches;
   const isDesktop = () => !media('(max-width: 980px)');
-  const scrollTo = (/** @type {string} */ q) => tick().then(() => document.querySelector(q)?.scrollIntoView({ block: 'nearest', behavior: media('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth' }));
+  const scrollTo = (/** @type {string} */ q, /** @type {ScrollLogicalPosition} */ block = 'nearest') => tick().then(() => document.querySelector(q)?.scrollIntoView({ block, behavior: media('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth' }));
 
-  let collapsed = $state(read(COLLAPSED_KEY) === '1');
+  let collapsed = $state((read(COLLAPSED_KEY) ?? (media('(min-width: 1100px)') ? '1' : '0')) === '1');
   function setCollapsed(/** @type {boolean} */ v) { collapsed = v; write(COLLAPSED_KEY, v ? '1' : '0'); }
 
   // 3D window: mounted on first open, then only hidden (it keeps the WebGL context).
@@ -130,7 +130,7 @@
     sheetOpen = false;
     // The flying levels need the whole panel and the controls in view; the first one leans on the guide.
     if (l >= 1 && isDesktop()) setCollapsed(true);
-    if (!isDesktop()) scrollTo('.taskbar');
+    scrollTo('.taskbar', 'start');
   }
   function restartLevel(/** @type {number} */ l) {
     const rest = { ...done };
@@ -161,7 +161,7 @@
     if (!task || status !== 'active' || !task.check) return;
     const r = runner.tick(task, s, dt, ctx), h = Math.round(r.held * 10) / 10;
     if (h !== held) held = h;
-    if (task.id === 'power' && ctx.touched && !spoiled) spoiled = true;
+    if (!spoiled && task.lost?.when(s, ctx)) spoiled = true;
     if (r.done) complete();
   }
 
@@ -172,7 +172,7 @@
     startManeuver(id, mode);
     sheetOpen = false;
     if (isDesktop()) setCollapsed(true);
-    scrollTo('.manbar');
+    scrollTo('.manbar', 'start');
   }
 
   // ---- situation picker, reset and "try again"

@@ -42,7 +42,7 @@ a.btn{color:var(--fg);text-decoration:none;display:inline-flex;align-items:cente
 .mobile-explain{display:none}
 
 /* Task strip */
-.taskbar{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.taskbar{scroll-margin-top:8px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .taskbar .tb-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .taskbar .lvl{font-family:var(--f-ui);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber)}
 .taskbar .task{font-weight:500}
@@ -272,7 +272,7 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
 .readouts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0}
 .readouts div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;text-align:center;min-width:0}
 .readouts dt{font-family:var(--f-ui);font-size:10px;letter-spacing:.04em;color:var(--muted);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis}
-.readouts dd{margin:0;font-family:var(--f-mono);font-size:16px;white-space:nowrap}
+.readouts dd{margin:0;font-family:var(--f-ui);font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .readouts small{font-size:10px;color:var(--muted);margin-left:3px}
 
 /* ---------- Controls ---------- */
@@ -332,6 +332,10 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
   .c-aux{grid-column:1 / -1}
   .c-yoke .hint{display:none}
   .top-actions .btn{padding:8px 10px}
+  .readouts dd{font-size:16px;line-height:1.2}
+  .readouts small{display:block;margin:0}
+  .readouts div{padding:4px 2px}
+  .readouts dt{font-size:9.5px;letter-spacing:0}
 }
 @media (max-width: 700px) and (orientation: portrait){ .portrait-only{display:block} }
 
@@ -349,8 +353,16 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
   .c-yoke{grid-column:1;grid-row:2;align-self:end;max-width:none}
   .c-power{grid-column:3;grid-row:2;align-self:end}
   .pad{width:132px}
-  .lever{height:190px;width:56px}
-  .c-aux{grid-column:1 / -1;flex-direction:row}
-  .c-aux .group{flex:1;justify-content:flex-end}
+  .c-yoke .hint,.c-yoke > .lbl{display:none}
+  .lever{height:min(190px,48vh);width:56px}
+  .c-aux{display:contents}
+  .c-aux .group{grid-row:2;align-self:start;min-width:0}
+  .c-aux [data-part="trimWheel"]{grid-column:1}
+  .c-aux [data-part="trimWheel"] .seg{flex-direction:column}
+  .c-aux [data-part="trimWheel"] .segbtn{border-right:0;border-bottom:1px solid var(--line)}
+  .c-aux [data-part="flapLever"]{grid-column:3}
+  .c-aux [data-part="flapLever"] .seg{display:grid;grid-template-columns:1fr 1fr}
+  .c-aux [data-part="brakes"]{grid-column:1;margin-top:120px}
+  .c-aux [data-part="rudderPedals"]{grid-column:1 / -1;grid-row:3}
   .c-admin{padding-top:8px}
 }

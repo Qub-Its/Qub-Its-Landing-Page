@@ -20,6 +20,7 @@ import { glidepathDev } from '../lib/world.js';
  * @property {L10n} why
  * @property {(s: any, ctx: LessonCtx) => boolean} [check]
  * @property {number} [hold]      seconds the check has to stay true
+ * @property {{ when: (s: any, ctx: LessonCtx) => boolean, say: L10n }} [lost]  this attempt can no longer succeed: say so instead of leaving the pilot waiting
  * @property {{ choices: L10n[], answer: number }} [quiz]
  * @property {{ maxTime: number, phases: { target: (c: any) => import('../lib/instructor.js').Target, until?: (s: any, c: any) => boolean }[] }} [demo]
  */
@@ -40,7 +41,7 @@ const find = (part, task, hint, why) => ({ id: `find-${part}`, level: 0, scenari
 /** @type {Lesson[]} */
 export const LESSONS = [
   // ---- level 0
-  find('attitude', { es: 'Toca el horizonte artificial.', en: 'Tap the attitude indicator.' }, { es: 'Arriba en el centro: azul y marrón.', en: 'Top centre: blue and brown.' }, { es: 'Es el único instrumento que enseña cabeceo y alabeo a la vez, y por eso es el centro del barrido.', en: 'It is the only instrument that shows pitch and bank at once, so it is the centre of the scan.' }),
+  { ...find('attitude', { es: 'Toca el horizonte artificial.', en: 'Tap the attitude indicator.' }, { es: 'Arriba en el centro: azul y marrón.', en: 'Top centre: blue and brown.' }, { es: 'Es el único instrumento que enseña cabeceo y alabeo a la vez, y por eso es el centro del barrido.', en: 'It is the only instrument that shows pitch and bank at once, so it is the centre of the scan.' }), check: (_s, c) => !!c.lastPart?.startsWith('att') },
   { ...find('asi', { es: 'Toca el anemómetro, el que marca la velocidad.', en: 'Tap the airspeed indicator.' }, { es: 'Arriba a la izquierda, con arcos de colores.', en: 'Top left, with coloured arcs.' }, { es: 'La velocidad es tu margen sobre la pérdida.', en: 'Airspeed is your margin above the stall.' }), check: (_s, c) => !!c.lastPart?.startsWith('asi') },
   { ...find('altimeter', { es: 'Toca el altímetro.', en: 'Tap the altimeter.' }, { es: 'Arriba a la derecha del horizonte: tres agujas.', en: 'Top row, right of the attitude indicator: three pointers.' }, { es: 'Marca la altitud sobre el nivel del mar, no la altura sobre el suelo.', en: 'It shows altitude above sea level, not height above the ground.' }), check: (_s, c) => !!c.lastPart?.startsWith('alt') },
   { ...find('turnCoordinator', { es: 'Toca el coordinador de viraje, el que tiene una bola.', en: 'Tap the turn coordinator, the one with a ball.' }, { es: 'Abajo a la izquierda.', en: 'Bottom left.' }, { es: 'El avioncito enseña hacia dónde y a qué ritmo viras; la bola, si el viraje es coordinado.', en: 'The little aeroplane shows which way and how fast you turn; the ball, whether the turn is coordinated.' }), check: (_s, c) => ['turnCoordinator', 'tcAircraft', 'tcBall'].includes(c.lastPart ?? '') },
@@ -90,6 +91,7 @@ export const LESSONS = [
     hint: { es: 'Mantén pulsada la tecla A unos segundos, o sube la palanca de gases, y espera.', en: 'Hold the A key for a few seconds, or push the throttle up, and wait.' },
     why: { es: 'Con el mismo compensador el avión busca la misma velocidad: la potencia de más se convierte en ascenso, no en velocidad.', en: 'With the same trim the aeroplane seeks the same speed: extra power turns into climb, not into speed.' },
     check: (s, c) => !c.touched && !!c.start && s.alt > c.start.alt + 200 && near(s.ias, c.start.ias, 7),
+    lost: { when: (_s, c) => c.touched, say: { es: 'Has tocado los cuernos o el compensador. Reinicia la lección para volver a intentarlo.', en: 'You touched the yoke or the trim. Restart the lesson to try again.' } },
     demo: { maxTime: 90, phases: [{ target: () => ({ hands: true, throttle: 1 }) }] },
   },
   {
@@ -139,6 +141,7 @@ export const LESSONS = [
     hint: { es: 'Con el aviso encendido, afloja los cuernos y pon toda la potencia. No esperes a que caiga el morro.', en: 'With the warning on, release the yoke and apply full power. Do not wait for the nose to drop.' },
     why: { es: 'El aviso llega de 5 a 10 kt antes de la pérdida. Reaccionar ahí es lo que evita el problema.', en: 'The warning comes 5 to 10 kt before the stall. Reacting there is what avoids the problem.' },
     check: (s, c) => c.warned && !c.stalled && !s.stallWarn && s.ias > 65,
+    lost: { when: (_s, c) => c.stalled, say: { es: 'El avión ha entrado en pérdida. Reinicia la lección para volver a intentarlo.', en: 'The aeroplane has stalled. Restart the lesson to try again.' } },
     demo: { maxTime: 90, phases: [{ target: () => ({ law: 'stall', alt: 3000, hdg: 90 }), until: (s) => s.stallWarn }, { target: () => ({ law: 'recover', hdg: 90, alt: 3000 }) }] },
   },
   {
@@ -147,6 +150,7 @@ export const LESSONS = [
     hint: { es: 'Ralentí y tira hasta que caiga el morro. Entonces: afloja, toda la potencia y, con más de 60 kt, sube con suavidad.', en: 'Idle, and pull until the nose drops. Then release, apply full power and, above 60 kt, climb gently.' },
     why: { es: 'Lo primero es siempre bajar el ángulo de ataque. Tirar para no perder altura mantiene la pérdida.', en: 'Reducing the angle of attack always comes first. Pulling to save height keeps the stall going.' },
     check: (s, c) => c.stalled && !s.stalled && s.vs > 100 && s.ias > 60 && c.stallAlt - c.minAlt < 300,
+    lost: { when: (_s, c) => c.stalled && c.stallAlt - c.minAlt >= 300, say: { es: 'Has perdido más de 300 ft. Reinicia la lección para volver a intentarlo.', en: 'You have lost more than 300 ft. Restart the lesson to try again.' } },
     demo: { maxTime: 120, phases: [{ target: () => ({ law: 'stall', alt: 3000, hdg: 90 }), until: (s) => s.stalled }, { target: () => ({ law: 'recover', hdg: 90 }) }] },
   },
   // ---- level 3
@@ -156,6 +160,7 @@ export const LESSONS = [
     hint: { es: `Toda la potencia, mantén el eje con ← y →, y a ${V.r} kt tira con suavidad. Después deja que acelere.`, en: `Full power, keep to the centre line with ← and →, and at ${V.r} kt pull gently. Then let it accelerate.` },
     why: { es: 'Despegar demasiado pronto deja al avión volando justo por encima de la pérdida, sin fuerza para subir.', en: 'Lifting off too early leaves the aeroplane flying just above the stall, with nothing left to climb.' },
     check: (s, c) => c.liftoff !== null && c.liftoff >= 50 && c.liftoff <= 65 && s.agl > 500 && near(s.ias, V.y, 7),
+    lost: { when: (_s, c) => c.liftoff !== null && (c.liftoff < 50 || c.liftoff > 65), say: { es: 'Has despegado fuera del margen de 50 a 65 kt. Reinicia la lección para volver a intentarlo.', en: 'You lifted off outside the 50 to 65 kt range. Restart the lesson to try again.' } },
     demo: { maxTime: 150, phases: [{ target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }) }] },
   },
   {

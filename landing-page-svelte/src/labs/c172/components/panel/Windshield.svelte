@@ -27,7 +27,7 @@
   <path d={v.dashes.map(poly).join('') + v.paint.map(poly).join('')} fill="#eef1f2" />
   {#if v.lights}{#each [0, 1, 2, 3] as i}<circle cx={v.lights.x + (i - 3) * v.lights.gap} cy={v.lights.y} r={Math.min(6, Math.max(2.4, v.lights.gap * 0.36))} fill="#fff" class:red={3 - i >= v.lights.white} stroke="#1b2429" stroke-width="0.8" />{/each}{/if}
   <!-- Frame of the windshield, cowling and glareshield -->
-  <path d="M0 0H960V10H0Z" fill="#1a1e22" /><path d="M0 0H44L10 230H0Z M960 0H916L950 230H960Z" fill="#1a1e22" /><path d="M474 0H486L483 230H477Z" fill="#1a1e22" opacity="0.85" />
+  <path d="M0 0H960V10H0Z" fill="#1a1e22" /><path d="M0 0H44L10 230H0Z M960 0H916L950 230H960Z" fill="#1a1e22" />
   <path d="M170 230Q300 196 480 193Q660 196 790 230Z" fill="#e9ecee" /><path d="M170 230Q300 196 480 193Q660 196 790 230L770 230Q640 203 480 201Q320 203 190 230Z" fill="#aeb7bd" />
   <path d="M0 230V220Q240 211 480 210Q720 211 960 220V230Z" fill="#15191c" />
 </g>

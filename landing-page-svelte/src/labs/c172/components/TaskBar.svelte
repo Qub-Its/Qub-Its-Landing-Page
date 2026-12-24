@@ -54,7 +54,7 @@
           <span>{held > 0 ? t.holdFor(held, need) : t.holdFor(0, need)}</span>
         </div>
       {/if}
-      {#if spoiled}<div class="note wrong" role="status">{t.powerSpoiled}</div>{/if}
+      {#if spoiled && task.lost}<div class="note wrong" role="status">{tr(task.lost.say, lang)}</div>{/if}
       {#if task.explain && !explain}<div class="note">{t.clickPart}</div>{/if}
     {/if}
 

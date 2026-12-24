@@ -4,9 +4,9 @@ export const WINDSHIELD = { x: 0, y: 0, w: 960, h: 230, fovDeg: 60 };
 export const DIAL_R = 82, TACH_R = 70;
 /** Centres of the dials. */
 export const DIALS = {
-  asi: [200, 335], attitude: [400, 335], altimeter: [600, 335], turnCoordinator: [200, 530], headingIndicator: [400, 530], vsi: [600, 530], tachometer: [800, 335],
+  asi: [200, 341], attitude: [400, 341], altimeter: [600, 341], turnCoordinator: [200, 533], headingIndicator: [400, 533], vsi: [600, 533], tachometer: [800, 341],
 };
-export const REGIONS = { annunciator: { x: 330, y: 233, w: 140, h: 18 }, flap: { x: 725, y: 440, w: 80, h: 160 }, trim: { x: 825, y: 440, w: 80, h: 160 }, quadrant: { x: 18, y: 440, w: 86, h: 160 } };
+export const REGIONS = { annunciator: { x: 330, y: 233, w: 140, h: 17 }, flap: { x: 712, y: 446, w: 84, h: 172 }, trim: { x: 806, y: 446, w: 112, h: 172 }, quadrant: { x: 18, y: 450, w: 86, h: 160 } };
 export const C = {
   panel: '#23282d', bezel: '#14181b', face: '#0b0d0f', white: '#f2f4f5', grey: '#9aa5ad', green: '#3fbf5f', yellow: '#f2c230', red: '#e0342a', sky: '#2f86c8', ground: '#7a5630',
   orange: '#f08a1c', runway: '#3a3f44', band: '#3ff27c', font: "'B612', 'IBM Plex Sans', sans-serif",

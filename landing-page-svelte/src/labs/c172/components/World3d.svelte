@@ -101,6 +101,8 @@
 
 <style>
   .ext3d { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .ext3d { container-type: inline-size; }
+  @container (max-width: 340px) { .ext3d-title { display: none; } .ext3d-cams { margin-right: auto; } }
   .ext3d[hidden] { display: none; }
   .ext3d-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
   .ext3d-title { font-family: var(--f-ui); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }

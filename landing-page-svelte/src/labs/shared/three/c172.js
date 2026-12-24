@@ -19,7 +19,7 @@ export function buildC172(THREE) {
   const g = new THREE.Group(); g.name = 'C172';
   const add = (name, geo, material, pos = [0, 0, 0], parent = g) => { const m = new THREE.Mesh(geo, material); m.name = name; m.position.set(...pos); parent.add(m); return m; };
 
-  /** Skin over rings with the same number of points. `color(p)` paints each face by its centre. */
+  /** Skin over rings with the same number of points. `color(p, k)` paints each quad by its centre and its place k around the ring. */
   const skin = (rings, { color, caps = false } = /** @type {any} */ ({})) => {
     const n = rings[0].length, idx = [];
     for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < n; k++) { const a = i * n + k, b = i * n + ((k + 1) % n), c = a + n, d = b + n; idx.push(a, b, c, b, d, c); }
@@ -29,9 +29,10 @@ export function buildC172(THREE) {
     if (!color) return geo;
     geo = geo.toNonIndexed();
     const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
-    for (let i = 0; i < p.count; i += 3) {
-      const mid = [0, 1, 2].map((ax) => (p.array[i * 3 + ax] + p.array[i * 3 + 3 + ax] + p.array[i * 3 + 6 + ax]) / 3);
-      c.setHex(color(mid)); for (let j = 0; j < 3; j++) col.set([c.r, c.g, c.b], (i + j) * 3);
+    // Six vertices per quad, in the order of idx; the caps come last and take the colour of their first point.
+    for (let i = 0; i < p.count; i += 6) {
+      const mid = [0, 1, 2].map((ax) => { let sum = 0; for (let j = 0; j < 6; j++) sum += p.array[Math.min(i + j, p.count - 1) * 3 + ax]; return sum / 6; });
+      c.setHex(color(mid, (i / 6) % n)); for (let j = 0; j < 6 && i + j < p.count; j++) col.set([c.r, c.g, c.b], (i + j) * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return geo;
@@ -44,13 +45,13 @@ export function buildC172(THREE) {
       const [, w, lo, hi, q] = section(z), y0 = (lo + hi) / 2, h = (hi - lo) / 2;
       rings.push(Array.from({ length: N }, (_, k) => { const a = (k / N) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), e = 2 / q; return [w * Math.sign(c) * Math.abs(c) ** e, y0 + h * Math.sign(s) * Math.abs(s) ** e, z]; }));
     }
-    const GLASS = 0x16262f, paint = ([x, y, z]) => {
+    const GLASS = 0x16262f, paint = ([x, y, z], k) => {
       const side = Math.abs(x) > 0.3;
       if (z > -0.82 && z < -0.32 && y > 0.36) return GLASS; // windshield
       if (z > 1.2 && z < 1.85 && y > 0.36) return GLASS; // rear window
       if (side && y > 0.14 && y < 0.62 && z > -0.3 && z < 1.2 && Math.abs(z - 0.44) > 0.045) return GLASS;
-      const mid = -0.1 + Math.max(0, z - 1) * 0.07;
-      return Math.abs(y - mid) < 0.075 - Math.max(0, z - 1) * 0.008 && z > -1.95 ? 0x1f7fa6 : 0xf1f4f6;
+      // The stripe keeps its place around the ring, so its edges run smoothly from the cowling to the tail.
+      return z > -1.95 && ((k >= N - 4 && k < N - 1) || (k >= N / 2 + 1 && k < N / 2 + 4)) ? 0x1f7fa6 : 0xf1f4f6;
     };
     add('fuselage', skin(rings, { color: paint, caps: true }), mat(0xffffff, { vertexColors: true, roughness: 0.4 }));
   }
@@ -88,7 +89,7 @@ export function buildC172(THREE) {
   // ---- fin and rudder: sections from bottom to top, [y, leading edge z, hinge z, half thickness]
   add('fin', skin([[0.2, 3.7, 5.16, 0.02], [0.42, 4.45, 5.2, 0.05], [1.5, 5.12, 5.52, 0.035], [1.6, 5.3, 5.55, 0.008]].map(([y, a, b, t]) => foil.map(([u, v]) => [-Math.min(1, Math.max(-1, v * 1.4)) * t, y, a + (b - a) * u])), { caps: true }), white);
   const tilt = new THREE.Group(); tilt.position.set(0, 0.22, 5.18); tilt.rotation.x = 0.26; g.add(tilt); // the hinge line leans aft
-  const rud = (y, c, t) => [[-t, y, 0], [t, y, 0], [0.006, y, c], [-0.006, y, c]];
+  const rud = (y, c, t) => [[-0.006, y, c], [0.006, y, c], [t, y, 0], [-t, y, 0]];
   add('rudder', skin([rud(-0.02, 0.5, 0.045), rud(0.9, 0.44, 0.035), rud(1.36, 0.36, 0.02)], { caps: true }).toNonIndexed(), accent, [0, 0, 0], tilt);
 
   // ---- nose gear, propeller, exhaust

@@ -148,7 +148,7 @@ function moveOver(s, along, dt) {
 }
 
 function touch(s, m) {
-  const sink = Math.max(0, -s.vs), kind = !onRunway(s.x, s.y) ? 'off' : classifySink(sink, TOUCHDOWN);
+  const sink = Math.max(0, -s.vs), hit = classifySink(sink, TOUCHDOWN), kind = hit === 'crash' || onRunway(s.x, s.y) ? hit : 'off';
   s.touchdown = { t: s.t, vs: sink, ias: s.ias, pitch: s.pitch, bank: s.bank, crab: angleDiff(s.hdg, RUNWAY.hdg), cross: -s.y, along: s.x,
     kind: kind === 'smooth' || kind === 'firm' || kind === 'hard' ? (s.pitch < -1 ? 'nose' : kind) : kind };
   s.alt = AIRPORT.elevFt; s.agl = 0;

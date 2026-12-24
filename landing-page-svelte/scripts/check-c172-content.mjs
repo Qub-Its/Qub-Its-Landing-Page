@@ -38,7 +38,7 @@ console.log('lessons');
 check('structure', () => {
   assert.ok(LESSONS.length >= 17); assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length); LEVELS.forEach((l, i) => { assert.equal(l.id, i); both(l.name, l.id); both(l.intro, l.id); assert.ok(tasksOf(i).length); });
   for (const l of LESSONS) {
-    for (const k of ['task', 'hint', 'why']) both(l[k], `${l.id}.${k}`); assert.ok(SCENARIO_LIST.some((s) => s.id === l.scenario), l.id); if (l.part) assert.ok(PARTS[l.part], `${l.id}: ${l.part}`);
+    for (const k of ['task', 'hint', 'why']) both(l[k], `${l.id}.${k}`); if (l.lost) both(l.lost.say, `${l.id}.lost`); assert.ok(SCENARIO_LIST.some((s) => s.id === l.scenario), l.id); if (l.part) assert.ok(PARTS[l.part], `${l.id}: ${l.part}`);
     assert.notEqual(!!l.check, !!l.quiz, `${l.id}: a check or a quiz`); if (l.quiz) { assert.ok(l.quiz.choices[l.quiz.answer]); l.quiz.choices.forEach((c) => both(c, l.id)); } else assert.ok(l.explain || l.demo, `${l.id}: nobody can prove it can be solved`);
   }
 });

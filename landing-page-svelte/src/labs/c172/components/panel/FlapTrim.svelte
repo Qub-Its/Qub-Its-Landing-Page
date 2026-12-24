@@ -3,7 +3,7 @@
   import { FLAPS } from '../../lib/aircraft.js';
   import { C, REGIONS } from '../../lib/layout.js';
   let { s, t, takeoffTrim } = $props();
-  const F = REGIONS.flap, T = REGIONS.trim, Q = REGIONS.quadrant, TOP = 30, LEN = 112;
+  const F = REGIONS.flap, T = REGIONS.trim, Q = REGIONS.quadrant, TOP = 34, LEN = 120;
   const flapY = $derived(F.y + TOP + (s.flaps / 30) * LEN);
   const trimAt = (/** @type {number} */ v) => T.y + TOP + ((v + 1) / 2) * LEN;
 </script>

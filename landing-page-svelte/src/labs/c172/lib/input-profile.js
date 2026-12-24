@@ -9,10 +9,10 @@ export const C172_PROFILE = {
   buttons: { 0: 'brake', 1: null, 2: null, 3: null, 4: 'throttleDown', 5: 'throttleUp', 10: null, 11: null, 14: 'trimDown', 15: 'trimUp' },
 };
 
-const TRIM_RATE = 0.15, BRAKE_S = 0.5;
-export const createApplied = () => ({ brake: 0, axis: /** @type {number|null} */ (null) });
+const TRIM_RATE = 0.15, BRAKE_S = 0.5, FULL_S = 3;
+export const createApplied = () => ({ brake: 0, full: 0, axis: /** @type {number|null} */ (null) });
 /** The faster it flies, the heavier the yoke: the same key press pulls about the same g at 60 and at 120 kt. */
-export const feel = (/** @type {number} */ ias) => Math.min(1, Math.max(0.25, (65 / Math.max(1, ias)) ** 2));
+export const feel = (/** @type {number} */ ias) => Math.min(1, Math.max(0.35, (65 / Math.max(1, ias)) ** 1.5));
 
 /**
  * @param {import('./schema.js').C172State} s @param {import('../../shared/input/bindings.js').Frame} frame
@@ -20,7 +20,10 @@ export const feel = (/** @type {number} */ ias) => Math.min(1, Math.max(0.25, (6
  */
 export function applyInput(s, frame, a, dt) {
   const { axes, hold, level } = frame;
-  setYoke(s, axes.pitch * feel(s.ias), axes.roll);
+  // Held against the stop, the yoke keeps moving to its full travel: a key can still dive or pull hard.
+  a.full = Math.abs(axes.pitch) > 0.95 ? Math.min(FULL_S, a.full + dt) : 0;
+  const light = feel(s.ias), gain = light + (1 - light) * Math.max(0, a.full - 0.6) / (FULL_S - 0.6);
+  setYoke(s, axes.pitch * gain, axes.roll);
   setRudder(s, axes.yaw);
   if (frame.throttleDelta !== 0) setThrottle(s, s.throttle + frame.throttleDelta);
   // A lever with a position of its own acts once it is moved: where it was at the start says nothing.

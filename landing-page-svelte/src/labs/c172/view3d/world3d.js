@@ -39,7 +39,7 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   field.add(buildRunway(THREE, layout, { fog: HAZE, fogNear: 1500, fogFar: 17000 }), buildScenery(THREE, layout, { haze: HAZE }));
   const lamps = layout.papi.map((p) => { const m = new Mesh(new SphereGeometry(1.1, 10, 8), new MeshBasicMaterial({ color: 0xffffff, fog: false })); m.position.set(p.cross, 1, -p.along); field.add(m); return m; });
 
-  const shadow = new Mesh(new CircleGeometry(1, 32), new MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false }));
+  const shadow = new Mesh(new CircleGeometry(1, 32), new MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
   shadow.rotation.set(-Math.PI / 2, 0, 0); shadow.scale.set(4.6, 3.2, 1); scene.add(shadow);
   const body = new Group(), model = buildC172(THREE); body.rotation.order = 'YXZ'; body.add(model); scene.add(body);
 

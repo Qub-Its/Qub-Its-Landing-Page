@@ -41,7 +41,7 @@ npx postcss HTML/css/*.css -o HTML/css/output.css  # or similar
 - **Svelte 5**: uses `mount()` API (not `new App()`), runes syntax likely in components
 - **Tailwind v4**: configured in `tailwind.config.js` with `darkMode: "class"`
 - **jsconfig.json**: `checkJs: true` — Svelte files are type-checked
-- Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) are separate entries in `vite.config.js`
+- Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) and `labs/c172-trainer/index.html` (C172 simulator) are separate entries in `vite.config.js`
 - No test framework, no ESLint/Prettier, no CI
 
 ## Contact Form
@@ -102,3 +102,16 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - 3D: `view3d/director.js` is the only module importing `three` (lazy). Renders on demand (scene cross-fade, hover highlight, screen textures redrawn only when their SVG changes). Cockpit model `src/labs/shared/three/c172-panel.js`, LRU data `content/lru.js`. SVG fallback without WebGL; `?debug3d` exposes `window.__g1000_3d()`, `?debug3d=nowebgl` forces the fallback.
 - English head written by `scripts/localize-heads.mjs` from `seo.g1000`.
 - Checks (from `landing-page-svelte/`): `node scripts/check-g1000.mjs` (world, nav, sim, avionics), `node scripts/check-g1000-content.mjs` (content coverage, every task solved by replaying its demo, progress storage), `node scripts/check-g1000-3d.mjs` (framing, explosion maths, procedural panel).
+
+## C172 Simulator
+
+`/labs/c172-trainer/` is a Svelte 5 page (Vite entry `labs/c172-trainer/index.html` → `src/labs/c172/`): a hand-flown Cessna 172S with the analogue panel, lessons and graded manoeuvres. Docs: spec `docs/superpowers/specs/2026-12-24-c172-simulator-design.md`, plan `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
+
+- Model (pure JS, `lib/`): `aircraft.js` holds every number; `sim.js` (`step` at 1/60 s, setters, `trimFor`), `world.js` (fictional SQ01, runway 09), `scenarios.js`, `instructor.js` (flies the demos through the same setters as the visitor), `maneuvers.js`, `outside.js` (windshield projection), `layout.js` (panel geometry and scales), `input-profile.js`. A state with `crashed` set stops time.
+- Store: `lib/flight.svelte.js` steps a plain object and mirrors it to `flight` (reactive) once per frame; views draw `displayed` (render-interpolated). Never write to the mirror: use the exported functions. `onTick` passes the simulation object itself. `lib/maneuver.svelte.js` is the manoeuvre session on top of the shared run engine `src/labs/shared/maneuvers/run.js`.
+- Input: keyboard, controllers and the on-screen pad all go through `src/labs/shared/input/` (`C172_PROFILE` changes the defaults; airliner actions are unbound). The yoke gets lighter with speed and reaches full travel when held.
+- Panel: `components/panel/` are pure SVG views in one 960 × 640 drawing; clickable parts carry `data-part` (text in `content/parts.js`), outlines in `layout.js` `outlineOf`.
+- Lessons: `content/lessons.js` (`setup`, `check(s, ctx)`, `hold`, `lost`, `quiz`, `demo` flown by the instructor in the checks).
+- 3D outside view: `components/World3d.svelte` lazy-loads `view3d/world3d.js` (the only module importing `three`); aircraft `src/labs/shared/three/c172.js`. Renders only while open, on screen and with the tab visible.
+- `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
+- Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).

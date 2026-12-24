@@ -106,7 +106,7 @@ check('10 minutes of random inputs stay finite', () => {
 check('paused or crashed, nothing moves', () => { for (const o of [{ paused: true }, { crashed: 'hard' }]) { const s = Object.assign(applyScenario(createInitialState(), 'cruise'), o), was = structuredClone(s); run(s, 1); assert.deepEqual(s, was); } });
 check('touchdown kinds', () => {
   const land = (vs, pitchUp, x = 400, y = 0) => { const s = at(60, 60, 30, -vs); Object.assign(s, { x, y, alt: 45.5 }); s.fpa -= 0; refresh(s); if (pitchUp) { s.aoa += pitchUp; } run(s, 0.4); return s; };
-  assert.equal(land(100, 0).touchdown?.kind, 'smooth'); assert.equal(land(700, 6).crashed, 'hard'); assert.equal(land(300, 0).crashed, 'nose'); assert.equal(land(100, 0, 400, 60).crashed, 'off');
+  assert.equal(land(100, 0).touchdown?.kind, 'smooth'); assert.equal(land(700, 6).crashed, 'hard'); assert.equal(land(300, 0).crashed, 'nose'); assert.equal(land(100, 0, 400, 60).crashed, 'off'); assert.equal(land(900, 6, 400, 60).crashed, 'hard');
 });
 check('step() is cheap', () => { const s = applyScenario(createInitialState(), 'cruise'); const n = 60000, t0 = performance.now(); for (let i = 0; i < n; i++) step(s, DT); const ms = (performance.now() - t0) / n; assert.ok(ms < 0.05, `${ms} ms`); assert.ok(phys.liftN(s) > 0); return `${(ms * 1000).toFixed(1)} µs`; });
 
