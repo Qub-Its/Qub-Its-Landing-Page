@@ -893,6 +893,18 @@ The teaching half of Phase 4, built before the settings, the links and the rest 
 
 Left for later: the glossary and the longer guide of Task 4.4 (each lesson explains its own reason), and an assists section in the settings.
 
+## Tower radio (owner request, 2026-12-24)
+
+- The owner asked for random ATC audio, if possible from a public live feed. **LiveATC.net was ruled out** by its terms (https://liveatc.net/legal,
+  read as a stored copy): personal non-commercial use, no direct links to the streams without consulting them, no applications. Live traffic would also
+  not match the flight. The clips are made with Kokoro 82M (Apache-2.0) and invented call signs.
+- `content/atc.js` is the only list of messages and winds. After changing a line, run `scripts/generate-atc-voices.py` (its header says how). **A new wind in
+  a situation or a lesson needs its clearance**; `scripts/check-ldg-atc.mjs` fails without it.
+- `lib/radio.js` (pure) decides what is heard: clearance and readback, random traffic that ends above 120 ft, the climb after going around, the exit after
+  landing. It runs on real time. Nobody else is ever cleared onto the runway while we are on final.
+- `audio.js` downloads each clip shortly before its turn (528 kB in all, about 14 kB each) and lowers the radio while a height callout speaks.
+- Messages for us are captioned in the language of the page. Switch in the pause screen (`radio` in the settings). The replay has no radio.
+
 ## Tasks
 
 Each task lists the files it **owns** (nobody else edits them in that phase), its **contract** (above unless stated),

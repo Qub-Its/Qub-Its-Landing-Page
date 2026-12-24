@@ -115,3 +115,7 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - 3D outside view: `components/World3d.svelte` lazy-loads `view3d/world3d.js` (the only module importing `three`); aircraft `src/labs/shared/three/c172.js`. Renders only while open, on screen and with the tab visible.
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
+
+## Landing Simulator: tower radio
+
+`/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson needs a new clearance clip. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.

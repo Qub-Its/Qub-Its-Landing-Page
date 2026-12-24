@@ -19,4 +19,5 @@
 </div>
 <label class="switch"><input type="checkbox" checked={session.fullscreen} onchange={(e) => setFullscreen(e.currentTarget.checked)} /><span>{t.fullscreen}</span></label>
 <label class="switch"><input type="checkbox" checked={cockpit.ui.sound} onchange={() => cockpit.toggleSound()} /><span>{t.sound}</span></label>
+<label class="switch"><input type="checkbox" checked={cockpit.ui.radio} onchange={cockpit.toggleRadio} /><span>{t.radio}</span></label>
 <ControlsHelp {t} {onhelp} />
