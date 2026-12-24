@@ -24,9 +24,9 @@ export const control = $state({ auto: false, padLost: false });
 
 /** @returns {{ autoRudder: boolean, readouts: boolean, baroUnit: 'inHg'|'hPa' }} */
 function loadSettings() {
-  let o = /** @type {any} */ ({});
+  let o = /** @type {any} */ ({}); // the figures are shown by default where the dials are small
   try { o = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') ?? {}; } catch { /* storage unavailable or damaged: defaults */ }
-  return { autoRudder: o.autoRudder !== false, readouts: o.readouts === true, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg' };
+  return { autoRudder: o.autoRudder !== false, readouts: o.readouts ?? matchMedia('(max-width: 700px)').matches, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg' };
 }
 export const settings = $state(loadSettings());
 live.autoRudder = flight.autoRudder = settings.autoRudder;
