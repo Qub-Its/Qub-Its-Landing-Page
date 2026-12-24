@@ -5,61 +5,15 @@
 // Body frame of the 3D views (x right, y up, −z forward), origin at the pilot's eye, metres. Proportions are eased: the
 // displays are a little larger and the levers a little closer than the real ones, so that they show on a flat screen.
 
+import { buildDeckShape, COL, deckKit, lean, lin } from './deck-shape.js';
+
 const DEG = Math.PI / 180;
 /** Aircraft centre line, right of the left seat. */
 const CL = 0.53;
-/** @param {number} hex sRGB → linear */
-const lin = (hex) => [16, 8, 0].map((s) => { const v = ((hex >> s) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-const COL = { panel: lin(0x66757f), trim: lin(0x4d5a63), shield: lin(0x34373a), black: lin(0x16181a), key: lin(0x2b3034), metal: lin(0xa9b0b4), white: lin(0xd8dcda), grip: lin(0x26292c), red: lin(0xc7281e), amber: lin(0xe09a2c), green: lin(0x46d583), wall: lin(0x59646c), floor: lin(0x23272a), cloth: lin(0x2f3d4c) };
-
-/** Flat-shaded triangle collector. */
-function shape() {
-  const pos = [], col = [];
-  let m = null;
-  const put = (p) => (m ? m(p) : p);
-  const light = (n, y, c) => {
-    // Daylight from the windscreen, a soft return from the cabin, and less light the lower it is.
-    const key = Math.max(0, 0.82 * n[1] - 0.5 * n[2] + 0.12 * n[0]), back = Math.max(0, 0.9 * n[2] + 0.3 * n[1]);
-    const k = (0.38 + 0.9 * key + 0.5 * back) * Math.min(1.05, Math.max(0.42, 1.12 + 0.75 * y));
-    return [c[0] * k, c[1] * k, c[2] * k * 1.03];
-  };
-  const face = (pts, c, shades = null) => {
-    const P = pts.map(put), [a, b, d] = P;
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
-    const N = n.map((x) => x / l), C = P.map((p, i) => light(N, p[1], c).map((x) => x * (shades ? shades[i] : 1)));
-    for (let i = 1; i + 1 < P.length; i++) for (const k of [0, i, i + 1]) { pos.push(...P[k]); col.push(...C[k]); }
-  };
-  const api = {
-    face,
-    /** Applies a map to the points of everything added inside fn. */
-    within(map, fn) { const old = m; m = old ? (p) => old(map(p)) : map; fn(); m = old; },
-    /** Box centred at (x, y, z); `top` narrows the upper face. */
-    box(x, y, z, w, h, d, c, top = 1) {
-      const p = (i, j, k) => [x + (i * w * (j > 0 ? top : 1)) / 2, y + (j * h) / 2, z + (k * d * (j > 0 ? top : 1)) / 2];
-      face([p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)], c); face([p(1, -1, -1), p(-1, -1, -1), p(-1, 1, -1), p(1, 1, -1)], c);
-      face([p(1, -1, 1), p(1, -1, -1), p(1, 1, -1), p(1, 1, 1)], c); face([p(-1, -1, -1), p(-1, -1, 1), p(-1, 1, 1), p(-1, 1, -1)], c);
-      face([p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1)], c); face([p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1)], c);
-    },
-    /** Solid of revolution about y from [radius, height] pairs; sx, sz squash the section. */
-    turn(x, y, z, profile, c, n = 12, sx = 1, sz = 1) {
-      const p = (i, k) => { const a = (i / n) * 2 * Math.PI, [r, h] = profile[k]; return [x + Math.sin(a) * r * sx, y + h, z + Math.cos(a) * r * sz]; };
-      for (let k = 0; k + 1 < profile.length; k++) for (let i = 0; i < n; i++) face([p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)], c);
-      const last = profile.length - 1; if (profile[last][0] > 0) face(Array.from({ length: n }, (_, i) => p(i, last)), c);
-    },
-    pos, col,
-  };
-  return api;
-}
-/** Rotation about x through a point: positive leans the top towards the pilot. */
-const lean = (deg, [, y0, z0]) => { const s = Math.sin(deg * DEG), c = Math.cos(deg * DEG); return ([x, y, z]) => [x, y0 + (y - y0) * c - (z - z0) * s, z0 + (y - y0) * s + (z - z0) * c]; };
-
 /** Lever quadrant: hinge under the pedestal top, and angle (deg, + = back) for each lever position. */
 const HINGE = { y: -0.82, z: -0.6 };
 export const LEVER_ANGLE = { idle: 24, toga: -26, reverse: 40, flap0: -20, flapStep: 12, brakeIn: -18 };
 
-// Texture sheet of the engraved text, px.
-const SHEET = 512;
 /** Text on the panels: [string, x, y, z, height in metres, surface: 'v' facing the pilot, 'h' lying on top, colour]. */
 const TEXTS = [
   ['MASTER WARN', -0.226, -0.292, -0.7755, 0.0048, 'v', '#fff'], ['MASTER CAUT', -0.154, -0.292, -0.7755, 0.0048, 'v', '#fff'],
@@ -90,14 +44,7 @@ const FCU = { x: CL, y: -0.283, z: -0.777, w: 0.42, h: 0.0525 };
 export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 1], textTexture } = {}) {
   const group = new THREE.Group();
   group.name = 'flightDeck';
-  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const mesh = (s, name) => {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.col), 3));
-    const o = new THREE.Mesh(geo, paint); o.name = name; o.frustumCulled = false; group.add(o);
-    return o;
-  };
-  const s = shape();
+  const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape();
 
   // ---- Windscreen frame: directions seen from the eye (azimuth, elevation, deg) at a distance ahead ----
   const dir = (az, el, dist) => { const a = az * DEG; return [Math.sin(a) * dist, Math.tan(el * DEG) * dist, -Math.cos(a) * dist]; };
@@ -199,9 +146,6 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   mesh(s, 'deckFixed');
 
   // ---- Moving controls: built around their own hinge ----
-  const lever = (name, at, build) => { const p = shape(); p.within(([x, y, z]) => [x, y, z], () => build(p)); const m = mesh(relit(p, at), name); m.position.set(at[0], at[1], at[2]); return m; };
-  /** The light depends on the height in the cockpit: darken by where the part really is. */
-  function relit(p, at) { const k = Math.min(1.05, Math.max(0.42, 1.12 + 0.75 * (at[1] + 0.12))) / 1.05; for (let i = 0; i < p.col.length; i++) p.col[i] *= k; return p; }
   const stick = lever('sidestick', [STICK[0], STICK[1] + 0.02, STICK[2]], (p) => {
     p.turn(0, 0, 0, [[0.012, 0], [0.012, 0.05]], COL.metal, 10);
     p.within(lean(-9, [0, 0.05, 0]), () => {
@@ -221,35 +165,10 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   const gear = lever('gearLever', [0.772, -0.568, -0.905], (p) => { p.within(([x, y, z]) => [x, -z, y], () => { p.box(0, 0.035, 0, 0.011, 0.07, 0.011, COL.metal); }); p.within(([x, y, z]) => [y + 0.0, x, z], () => p.turn(0, -0.015, 0.078, [[0.021, 0], [0.024, 0.005], [0.024, 0.025], [0.021, 0.03]], COL.white, 16)); });
 
   // ---- Pictures of the displays ----
-  const quads = /** @type {Record<string, { pos: number[], uv: number[] }>} */ ({});
-  const picture = (id, { x, y, z, w, h, tilt = 0 }, [u0, v0, u1, v1] = [0, 0, 1, 1]) => {
-    const map = tilt ? lean(tilt, [x, y, z]) : (p) => p, q = (quads[id] ??= { pos: [], uv: [] }), dz = 0.0025;
-    const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => map([x + (i * w) / 2, y + (j * h) / 2, z + dz])), U = [[u0, 1 - v1], [u1, 1 - v1], [u1, 1 - v0], [u0, 1 - v0]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { q.pos.push(...P[k]); q.uv.push(...U[k]); }
-  };
   for (const d of SCREENS) picture(d.id, d);
   picture('pfd', STANDBY, /** @type {[number, number, number, number]} */ (standbyCrop)); picture('fcu', FCU);
-  const flat = ({ pos, uv }, material, name) => {
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-    const o = new THREE.Mesh(geo, material); o.name = name; o.frustumCulled = false; group.add(o); return o;
-  };
-  for (const [id, q] of Object.entries(quads)) if (textures[id]) flat(q, new THREE.MeshBasicMaterial({ map: textures[id] }), `screen-${id}`);
-
-  // ---- Engraved text: one sheet, one mesh ----
-  if (textTexture) {
-    const q = { pos: [], uv: [] }, H = 34, cols = 3;
-    const map = textTexture((g) => {
-      g.clearRect(0, 0, SHEET, SHEET); g.textAlign = 'center'; g.textBaseline = 'middle';
-      TEXTS.forEach(([str, , , , , , color], i) => { g.fillStyle = /** @type {string} */ (color); g.font = '600 24px "B612 Mono", ui-monospace, monospace'; g.fillText(/** @type {string} */ (str), ((i % cols) + 0.5) * (SHEET / cols), (Math.floor(i / cols) + 0.5) * H, SHEET / cols - 4); });
-    }, SHEET);
-    TEXTS.forEach(([, x, y, z, size, on], i) => {
-      const h = (Number(size) * H) / 24 / 0.75, w = (h * (SHEET / cols)) / H, u = (i % cols) / cols, v = (Math.floor(i / cols) * H) / SHEET;
-      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => (on === 'v' ? [Number(x) + (a * w) / 2, Number(y) + (b * h) / 2, Number(z)] : [Number(x) + (a * w) / 2, Number(y) + 0.001, Number(z) - (b * h) / 2]));
-      const t = [[u, 1 - v - H / SHEET], [u + 1 / cols, 1 - v - H / SHEET], [u + 1 / cols, 1 - v], [u, 1 - v]];
-      for (const k of [0, 1, 2, 0, 2, 3]) { q.pos.push(...c[k]); q.uv.push(...t[k]); }
-    });
-    flat(q, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0.85 }), 'engraving').renderOrder = 1;
-  }
+  showPictures(textures);
+  if (textTexture) engrave(TEXTS, textTexture);
 
   /** Moves the controls. @param {{ thrust: number, reverse: number, flaps: number, gear: boolean, spoilersArmed: boolean, stickPitch: number, stickRoll: number }} p */
   function setPose(p) {
