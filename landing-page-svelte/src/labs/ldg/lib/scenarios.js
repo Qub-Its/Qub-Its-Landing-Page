@@ -1,13 +1,16 @@
 // Starting situations of the landing simulator. The approach ones start on the 3° path at the pilot's eye.
 import { createInitialState } from './schema.js';
-import { placeOnPath, trimFor } from './sim.js';
+import { fromRunway } from '../../shared/world/runway.js';
+import { placeOnPath, RUNWAY, trimFor } from './sim.js';
 
 const NM = 1852, FT = 0.3048;
 /** @typedef {{ time: 'day'|'dusk'|'night', visM: number, cloudBaseFt: number|null }} Env */
 const DAY = /** @type {Env} */ ({ time: 'day', visM: 10000, cloudBaseFt: null });
 
+/** @typedef {{ nm: number, ias: number, wind: number[], up: number, cross: number, levelFt: number, flaps: number, gear: boolean, athr: boolean }} Start */
+
 /**
- * nm = distance to the threshold; ias kt; wind [from, kt, gust kt]; up = feet above the path; level = height in feet for a
+ * nm = distance to the threshold; ias kt; wind [from, kt, gust kt]; up = feet above the path; cross = metres right of the centre line; level = height in feet for a
  * level start instead of the path; aids = beginner aids on at the start.
  */
 const S = [
@@ -45,9 +48,10 @@ function assign(to, from) {
 /**
  * Puts the state at the start of a scenario. The assists and the pause are left as they are.
  * @param {import('./schema.js').LdgState} s @param {string} id @param {number} [seed] of the gusts
+ * @param {Partial<Start>} [change] a lesson starts from a scenario with something different
  */
-export function applyScenario(s, id, seed = 1) {
-  const sc = find(id), { assist, paused } = s;
+export function applyScenario(s, id, seed = 1, change = {}) {
+  const sc = { ...find(id), ...change }, { assist, paused } = s;
   assign(s, { ...createInitialState(), assist: { ...assist }, paused, scenario: id, seed });
   const [dir, kt, gust] = sc.wind ?? [0, 0, 0];
   s.wind.dir = dir; s.wind.kt = kt; s.wind.gust = gust;
@@ -55,6 +59,7 @@ export function applyScenario(s, id, seed = 1) {
   // Pitch, height and wind depend a little on each other: a few passes settle them.
   for (let i = 0; i < 4; i++) {
     placeOnPath(s, -sc.nm * NM);
+    if (sc.cross) fromRunway(RUNWAY, -sc.nm * NM, sc.cross, s);
     if (sc.levelFt) s.h = sc.levelFt * FT; else s.h += (sc.up ?? 0) * FT;
     trimFor(s, { ias: sc.ias, fpa: sc.levelFt ? 0 : -3 });
   }

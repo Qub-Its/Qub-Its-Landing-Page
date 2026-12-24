@@ -875,6 +875,24 @@ Not measured: a real phone, a controller, a laptop, speakers. The frame rate has
 - `content/controls.js` is the only list of controls: rows by task with key codes and button numbers. `scripts/check-ldg-content.mjs`
   compares it with `shared/input/bindings.js`, so **a new binding needs a row here**, or its id in the script's `UNUSED` list.
 
+## Lessons (owner request, 2026-12-24)
+
+The teaching half of Phase 4, built before the settings, the links and the rest of the touch controls. Nine lessons in three levels
+(approach, touchdown, decisions and wind); the last one is a graded landing without prompts.
+
+- `content/lessons.js` holds the lessons and their texts, `lib/lesson-run.js` follows one while the simulation steps, `lib/pilot.js` has
+  the pilot of each demonstration (`PILOTS`). The page side is in `session.svelte.js` (`session.lesson` is null in a free flight).
+- **A lesson** starts from a scenario with something changed, and passes by holding a condition (`hold`) or by a `judge`. Each failure has its own
+  sentence. `cues` are the prompts: the first one whose condition is true. **Every lesson must be passed by its own demonstration and must
+  fail hands off**; `scripts/check-ldg-content.mjs` checks both.
+- The instructor's panel repeats the four PAPI lights: on the screen the real ones merge into one point until about a mile out.
+- "Show me" now has prompts, also in free flight (Task 4.2). Lessons can run at 0.75x; the test cannot.
+- `keys: true` marks lessons that need controls the touch screen lacks (reverse, pedals, flaps, gear). Remove it when Task 2.3 adds them.
+- `goAroundFt` in the state is the height at which a climb with full thrust ends the run; the go-around lesson raises it.
+- Storage: `qubits.ldg.lessons.v1` = `{ [lessonId]: true }`; `lessons` and `slow` in the settings. `?lesson=<id>` opens one.
+
+Left for later: the glossary and the longer guide of Task 4.4 (each lesson explains its own reason), and an assists section in the settings.
+
 ## Tasks
 
 Each task lists the files it **owns** (nobody else edits them in that phase), its **contract** (above unless stated),

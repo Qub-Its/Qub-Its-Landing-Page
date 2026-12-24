@@ -2,7 +2,7 @@
 // checks and by ?autopilot=1.
 import { AC } from './aircraft-a320.js';
 import { rudderAssist } from './laws.js';
-import { RUNWAY, setLever, setReverse, setRudder, setStick } from './sim.js';
+import { RUNWAY, setFlaps, setGear, setLever, setReverse, setRudder, setStick } from './sim.js';
 
 const LEAD = 0.3;
 const RAD = Math.PI / 180;
@@ -44,3 +44,20 @@ export function flyReference(s, { idle = true, reverse = true, flare = true, dec
     setStick(s, flare ? clamp(0.12 + 0.0016 * (target - ahead) - 0.06 * s.q, -0.2, 1) : 0, rollStick(s));
   } else setStick(s, clamp((-3 + 0.12 * belowPath(s) - s.fpa) * 0.25, -1, 1), rollStick(s));
 }
+
+/** Same pilot, handling the thrust as well: holds the approach speed. @param {import('./schema.js').LdgState} s */
+function flyManual(s) {
+  // Close to the lever setting that keeps this speed on a 3° path; the trend stands for the lag of the engines.
+  if (!s.touchdown && s.radioAlt >= 20) setLever(s, clamp(0.28 + 0.03 * (s.speeds.vapp - s.ias) - 0.015 * s.iasTrend, 0.06, 0.8));
+  flyReference(s);
+}
+/** Goes around at 500 ft: thrust, nose, one step of flap, gear. @param {import('./schema.js').LdgState} s */
+function flyGoAround(s) {
+  const away = s.lever === 1;
+  if (!away && s.radioAlt < 500) setLever(s, 1);
+  setStick(s, away ? clamp((7 - s.fpa) * 0.2, -0.3, 0.7) : 0, rollStick(s));
+  if (away && s.vs > 400 && s.flapSel > 3) setFlaps(s, 3);
+  if (away && s.vs > 700) setGear(s, false);
+}
+/** Who flies each kind of demonstration. @type {Record<string, (s: import('./schema.js').LdgState) => void>} */
+export const PILOTS = { land: (s) => flyReference(s), manual: flyManual, goAround: flyGoAround };

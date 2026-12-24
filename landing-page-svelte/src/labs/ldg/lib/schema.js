@@ -47,6 +47,7 @@ import { placeOnPath, trimFor } from './sim.js';
  * @property {null|(Touchdown & { hardestVs: number, hardestKind: Touchdown['kind'] })} touchdown  first main-gear contact of this run,
  *   with the sink rate (positive ft/min) and class of the hardest one, bounces included
  * @property {number} bounces
+ * @property {number} goAroundFt    height at which a climb with full thrust ends the run
  * @property {null|'landed'|'goAround'|'crash'|'tailStrike'|'offRunway'|'overrun'|'gearUp'} outcome   set → the run is over
  */
 
@@ -65,7 +66,7 @@ export function createInitialState() {
     legs: { n: leg(), l: leg(), r: leg() }, wow: { n: false, l: false, r: false }, onGround: false,
     wind: { dir: 0, kt: 0, gust: 0 }, windNow: { x: 0, y: 0, z: 0 },
     speeds: { vls: 134, vapp: 139, vmax: 177, vaProt: 0, vaMax: 0 }, assist: { rudder: true },
-    warn: { lowEnergy: false, flapOverspeed: false, pitchLimit: false }, touchdown: null, bounces: 0, outcome: null,
+    warn: { lowEnergy: false, flapOverspeed: false, pitchLimit: false }, touchdown: null, bounces: 0, goAroundFt: 400, outcome: null,
   };
   // Pitch and height depend on each other slightly (eye position, ground effect): two passes settle them.
   for (let i = 0; i < 2; i++) { placeOnPath(s, -2778); trimFor(s, { ias: 139, fpa: -3 }); }

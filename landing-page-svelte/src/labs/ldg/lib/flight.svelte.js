@@ -3,7 +3,7 @@
 // simulation budget. `flight` is its reactive mirror, refreshed once per rendered frame.
 import { createInitialState } from './schema.js';
 import { DT, step } from './sim.js';
-import { flyReference } from './pilot.js';
+import { PILOTS } from './pilot.js';
 import { applyInput, createApplied } from './apply-input.js';
 import { createEvents } from './events.js';
 import { applyScenario } from './scenarios.js';
@@ -39,7 +39,7 @@ const events = createEvents((e) => { recorder.mark(e.id, e.t, e.data); for (cons
 /** @type {ReturnType<typeof import('../../shared/input/input.js').createInput>|null} */
 let input = null;
 let applied = createApplied();
-let raf = 0, last = 0, acc = 0, rate = 1, running = false;
+let raf = 0, last = 0, acc = 0, rate = 1, slow = 1, fly = PILOTS.land, running = false;
 
 /** Timing of the current frame, ms: when its callback started, its interval, and the time spent on input and steps. */
 export const cost = { start: 0, sim: 0, frame: 0 };
@@ -67,12 +67,12 @@ function frame(now) {
   last = now;
   readInput(elapsed);
   if (!live.paused) {
-    acc += elapsed * rate;
+    acc += elapsed * rate * slow;
     let n = 0;
     const max = MAX_STEPS_PER_FRAME * rate;
     while (acc >= DT && n < max) {
       const old = prev; prev = cur; cur = old;
-      if (control.pilot) flyReference(live);
+      if (control.pilot) fly(live);
       const over = live.outcome;
       step(live, DT);
       snapshot(live, cur);
@@ -101,9 +101,11 @@ export function stop() {
 }
 /** Restarts the timing and the blend after the state has been replaced. */
 export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(live, cur); publish(); }
-/** Puts the aircraft at the start of a scenario. @param {string} [id] @param {number} [seed] of the gusts */
-export function loadScenario(id = 'final15', seed = 1) {
-  applyScenario(live, id, seed);
+/** Puts the aircraft at the start of a scenario. @param {string} [id] @param {number} [seed] of the gusts
+ *  @param {{ start?: Partial<import('./scenarios.js').Start>, goAroundFt?: number }} [lesson] what a lesson changes */
+export function loadScenario(id = 'final15', seed = 1, { start: change, goAroundFt } = {}) {
+  applyScenario(live, id, seed, change);
+  if (goAroundFt) live.goAroundFt = goAroundFt;
   Object.assign(flight.wind, live.wind);
   releaseKeys(); applied = createApplied(); events.reset(); tape.begin(live); control.runs++;
   resync();
@@ -111,7 +113,10 @@ export function loadScenario(id = 'final15', seed = 1) {
 /** Pilot aids that change the flight. @param {{ rudder?: boolean }} assist */
 export function setAssist(assist) { Object.assign(live.assist, assist); Object.assign(flight.assist, live.assist); }
 export function pause(on) { live.paused = !!on; releaseKeys(); flight.paused = live.paused; last = 0; }
-export function setPilot(on) { control.pilot = !!on; }
+/** @param {boolean} on @param {string} [who] key of PILOTS */
+export function setPilot(on, who = 'land') { control.pilot = !!on; fly = PILOTS[who]; }
+/** Speed of time while practising, up to 1. */
+export function setSlow(x) { slow = x; }
 export function setRate(x) { rate = Math.min(8, Math.max(1, Math.round(Number(x)) || 1)); }
 /** Called after every step. @param {(s: typeof live, dt: number) => void} fn @returns {() => void} */
 export function onTick(fn) { tickers.add(fn); return () => tickers.delete(fn); }
