@@ -231,6 +231,7 @@
     <button class="btn mobile-only" type="button" onclick={() => openPanel('lesson')}>{t.tabLesson}</button>
     <button class="btn" type="button" aria-haspopup="dialog" onclick={() => (glossaryOpen = true)}>{t.glossary}</button>
     {#if feedbackKey}<button class="btn" type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
+    <a class="btn" href={t.c172Href}>{t.c172Link}</a>
     <a class="btn" href={t.langHref} lang={lang === 'es' ? 'en' : 'es'} aria-label={t.langLabel}>{t.langText}</a>
     <a class="btn ghost" href={t.backHref}>{t.back}</a>
   </div>

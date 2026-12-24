@@ -1,7 +1,7 @@
 # C172 Flight Simulator — design
 
 Date: 2026-12-24
-Status: proposed (not approved, nothing built). Implementation plan: `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
+Status: approved; MVP built on 2026-12-24 (not merged). Implementation plan: `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
 
 ## Goal
 
