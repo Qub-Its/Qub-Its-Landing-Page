@@ -1,7 +1,7 @@
 # Takeoff simulators (737 MAX 8 and Cessna 172) — research and design
 
 Date: 2026-12-24
-Status: proposed (not approved, nothing built). Plan: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
+Status: approved by the owner on 2026-12-24 (737 first). Plan: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
 Paths are relative to `landing-page-svelte/`.
 
 ## Request

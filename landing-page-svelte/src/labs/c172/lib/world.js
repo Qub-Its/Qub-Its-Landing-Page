@@ -10,11 +10,19 @@ export const PATTERN = { altFt: 1045, side: 'left', offsetM: 1850 };
 export const GLIDEPATH_DEG = 3;
 const MAX_M = 18520;
 
-/** Metres past the threshold and right of the centre line (south = +). @returns {{along: number, cross: number}} */
-export function runwayFrame(x, y, out = { along: 0, cross: 0 }) { return rwy.runwayFrame(RUNWAY, x, y, out); }
-export function onRunway(x, y) { return x >= 0 && x <= RUNWAY.lengthM && Math.abs(y) <= RUNWAY.widthM / 2; }
-/** Degrees above (+) or below (−) the 3° path to the aiming point; null once past it or more than 10 NM out.
- *  @param {{x: number, agl: number}} s @returns {number|null} */
-export function glidepathDev(s) { return RUNWAY.aimM - s.x > MAX_M ? null : rwy.glidepathDev(RUNWAY, s.x, s.agl * FT); }
-/** White lights of the glidepath aid, 0…4 (2 = on the path). */
-export function papi(s) { return rwy.papiState(RUNWAY, s.x, s.agl * FT); }
+/** The questions the simulator asks about a runway. @param {rwy.Runway} runway */
+export function createWorld(runway) {
+  const at = { along: 0, cross: 0 };
+  return {
+    runway,
+    /** Metres past the threshold and right of the centre line. @returns {{along: number, cross: number}} */
+    runwayFrame: (x, y, out = { along: 0, cross: 0 }) => rwy.runwayFrame(runway, x, y, out),
+    onRunway(x, y) { rwy.runwayFrame(runway, x, y, at); return rwy.onRunway(runway, at.along, at.cross); },
+    /** Degrees above (+) or below (−) the 3° path to the aiming point; null once past it or more than 10 NM out.
+     *  @param {{x: number, y: number, agl: number}} s @returns {number|null} */
+    glidepathDev(s) { const { along } = rwy.runwayFrame(runway, s.x, s.y, at); return runway.aimM - along > MAX_M ? null : rwy.glidepathDev(runway, along, s.agl * FT); },
+    /** White lights of the glidepath aid, 0…4 (2 = on the path). */
+    papi: (s) => rwy.papiState(runway, rwy.runwayFrame(runway, s.x, s.y, at).along, s.agl * FT),
+  };
+}
+export const { runwayFrame, onRunway, glidepathDev, papi } = createWorld(RUNWAY);

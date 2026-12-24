@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **proposed, waiting for the owner's approval. Nothing built.**
+Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to 3 in progress.**
 
 **Goal:** a hand-flown Boeing 737 MAX 8 takeoff from a 3D cockpit, and a 3D cockpit for the existing Cessna 172 simulator.
 

@@ -1,8 +1,7 @@
 // Reference pilot: flies the approach, flares, lands and stops with the same inputs a person has. Used by the Node
 // checks and by ?autopilot=1.
 import { AC } from './aircraft-a320.js';
-import { rudderAssist } from './laws.js';
-import { RUNWAY, setFlaps, setGear, setLever, setReverse, setRudder, setStick } from './sim.js';
+import { RUNWAY, rudderAssist, setFlaps, setGear, setLever, setReverse, setRudder, setStick } from './sim.js';
 
 const LEAD = 0.3;
 const RAD = Math.PI / 180;
