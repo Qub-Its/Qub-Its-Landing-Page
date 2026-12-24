@@ -57,9 +57,43 @@ export function papiState(rw, along, heightM) {
   return n;
 }
 
+/** @typedef {{ along: number, cross: number, color: 'white'|'yellow'|'red'|'green', dir: 0|1 }} Light
+ *  dir: 1 = seen only when looking in the landing direction, 0 = seen from everywhere */
+
+/** Light positions in runway metres. A runway narrower than 45 m gets the simple set: 420 m of approach lights and
+ *  neither centre-line nor touchdown-zone lights. @param {Runway} rw */
+function runwayLights(rw) {
+  const len = rw.lengthM, half = rw.widthM / 2, full = rw.widthM >= 45;
+  /** @type {Record<'edge'|'centre'|'tdz'|'threshold'|'end'|'approach', Light[]>} */
+  const l = { edge: [], centre: [], tdz: [], threshold: [], end: [], approach: [] };
+  /** A row of n lights across the runway, from −reach to +reach. */
+  const row = (list, n, reach, along, color) => { for (let i = 0; i < n; i++) list.push({ along, cross: reach * ((2 * i) / (n - 1) - 1), color, dir: 1 }); };
+
+  const spans = Math.ceil(len / 60), caution = Math.min(600, len / 3);
+  for (let i = 0; i <= spans; i++) {
+    const along = (len * i) / spans, last = along > len - caution;
+    for (const side of [-1, 1]) l.edge.push({ along, cross: side * (half + 1.5), color: last ? 'yellow' : 'white', dir: last ? 1 : 0 });
+  }
+  const across = Math.round(rw.widthM / 3) + 1;
+  row(l.threshold, across, half, 0, 'green'); row(l.end, across, half, len, 'red');
+
+  const reach = full ? 900 : 420;
+  for (let d = 30; d <= reach; d += 30) row(l.approach, full ? 5 : 3, full ? 2 : 1.5, -d, 'white');
+  row(l.approach, 12, 15, -300, 'white'); // crossbar
+
+  if (full) {
+    for (let i = 1; i * 15 < len; i++) {
+      const togo = len - i * 15;
+      l.centre.push({ along: i * 15, cross: 0, color: togo <= 300 || (togo <= 900 && i % 2 === 0) ? 'red' : 'white', dir: 1 });
+    }
+    for (let a = 30; a <= Math.min(900, len / 2); a += 30) for (const side of [-1, 1]) for (let i = 0; i < 3; i++) l.tdz.push({ along: a, cross: side * (9 + 1.5 * i), color: 'white', dir: 1 });
+  }
+  return l;
+}
+
 const TDZ = [[150, 3], [300, 2], [450, 2], [600, 2], [750, 1], [900, 1]];
 /** Markings and PAPI positions in runway metres, derived from the runway (used by the runway shader and the lights).
- *  The light lists (edge, centre line, approach…) are added in Phase 1. @param {Runway} rw */
+ *  @param {Runway} rw */
 export function runwayLayout(rw) {
   const k = rw.widthM / 45;
   return {
@@ -71,8 +105,9 @@ export function runwayLayout(rw) {
     // Pairs every 150 m, except the one the aiming-point marking replaces.
     tdz: TDZ.filter(([at]) => Math.abs(at - rw.aimM) >= 75 && at <= rw.lengthM / 2 - 270).map(([at, pairs]) => ({ at, pairs })),
     tdzLen: 22.5, tdzWidth: 3 * k,
-    side: { width: 0.9 }, rubber: { from: 250, to: 800 },
+    side: { width: 0.9 }, rubber: { from: rw.aimM - 150, to: rw.aimM + 400 },
     /** Unit 0 is the nearest to the runway and has the highest angle, so it is the first to turn red. */
     papi: [0, 1, 2, 3].map((i) => ({ along: rw.aimM, cross: -(rw.widthM / 2 + 15 + 9 * i) })),
+    lights: runwayLights(rw),
   };
 }
