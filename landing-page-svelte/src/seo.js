@@ -103,6 +103,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  c172: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/c172-trainer/`,
+      title: 'Simulador C172 · Vuela un Cessna 172 de escuela | Qub-its Labs',
+      description: 'Simulador gratuito de un Cessna 172 con panel analógico: aprende los seis instrumentos, potencia y actitud, compensador, virajes, vuelo lento, pérdidas, despegue y aterrizaje, con lecciones y maniobras evaluadas.',
+      ogDescription: 'Vuela un Cessna 172 en el navegador: seis instrumentos, lecciones y maniobras evaluadas.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/c172-trainer/`,
+      title: 'C172 Simulator · Fly a Training Cessna 172 | Qub-its Labs',
+      description: 'Free Cessna 172 simulator with the analogue panel: learn the six instruments, power and attitude, trim, turns, slow flight, stalls, takeoff and landing, with lessons and scored manoeuvres.',
+      ogDescription: 'Fly a Cessna 172 in the browser: six instruments, lessons and scored manoeuvres.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
   ldg: {
     es: {
       lang: 'es',

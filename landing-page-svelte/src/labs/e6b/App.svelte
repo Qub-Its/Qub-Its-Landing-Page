@@ -283,7 +283,7 @@
 
     {#if explain}<div class="mobile-explain"><ExplainCard {lang} {part} {explain} onclear={() => (part = null)} /></div>{/if}
     <p class="kbd-note">{t.kbdNote}</p>
-    <p class="kbd-note"><a class="pfd-link" href={t.pfdHref}>{t.pfdFooter}</a></p>
+    <p class="kbd-note"><a class="pfd-link" href={t.pfdHref}>{t.pfdFooter}</a> · <a class="pfd-link" href={t.c172Href}>{t.c172Footer}</a></p>
   </section>
 
   <Panel {lang} bind:tab open={sheetOpen} {part} {explain} onclearpart={() => (part = null)} onclose={() => (sheetOpen = false)}

@@ -124,3 +124,13 @@ write('en/labs/landing-trainer/index.html', localizeHead(readSpanish('labs/landi
   labs.item = `${seo.home.en.url}#labs`;
   Object.assign(page, { name: 'A320 Landing Simulator', item: ldg.url });
 }));
+
+const c172 = seo.c172.en;
+write('en/labs/c172-trainer/index.html', localizeHead(readSpanish('labs/c172-trainer/index.html', seo.c172.es), c172, (graph) => {
+  const app = byType(graph, 'WebApplication');
+  Object.assign(app, { '@id': `${c172.url}#app`, name: 'C172 Simulator', url: c172.url, description: c172.description, inLanguage: 'en' });
+  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  labs.item = `${seo.home.en.url}#labs`;
+  Object.assign(page, { name: 'C172 Simulator', item: c172.url });
+}));

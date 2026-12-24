@@ -44,6 +44,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/c172-trainer",
+      "destination": "/labs/c172-trainer/",
+      "permanent": true
+    },
+    {
       "source": "/en/labs/mcdu-trainer",
       "destination": "/en/labs/mcdu-trainer/",
       "permanent": true
@@ -66,6 +71,11 @@
     {
       "source": "/en/labs/landing-trainer",
       "destination": "/en/labs/landing-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/c172-trainer",
+      "destination": "/en/labs/c172-trainer/",
       "permanent": true
     }
   ],
