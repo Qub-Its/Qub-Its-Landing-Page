@@ -5,10 +5,12 @@
   import { createInput } from '../shared/input/input.js';
   import { runwayLayout } from '../shared/world/runway.js';
   import { detectLang, UI } from './i18n.js';
-  import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, setInput, setPilot, setRate, start, stop } from './lib/flight.svelte.js';
+  import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, setInput, setPilot, setRate, start, stop } from './lib/flight.svelte.js';
   import { chooseScenario, dismissRotate, finish, fly, pause, restart, session, toBriefing, togglePause } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
-  import { eyePose, fovFor } from './lib/camera.js';
+  import { eyePose } from './lib/camera.js';
+  import { createCockpit } from './lib/cockpit.svelte.js';
+  import CockpitHud from './components/CockpitHud.svelte';
   import { createPerf } from './lib/perf.js';
   import { RUNWAY } from './lib/sim.js';
   import Briefing from './components/Briefing.svelte';
@@ -41,17 +43,21 @@
   const PROFILE = { keys: { 'Shift+ArrowDown': null, 'Shift+ArrowUp': null, 'Shift+ArrowLeft': null, 'Shift+ArrowRight': null } };
   const input = createInput({ target: window, profile: PROFILE });
   const perf = createPerf();
-  const look = { yaw: 0, pitch: 0 }, opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
-  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 50 };
-  let pixelRatio = 1, frames = 0, lastT = 0;
+  const cockpit = createCockpit({ view: params.get('view'), captions: t.captions });
+  const opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
+  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
+  let pixelRatio = 1, frames = 0, lastT = 0, aspect = 1;
 
   // The page scrolls and moves the focus with the arrows and the space bar, except while flying.
   $effect(() => { input.exclusive = mode === 'flying'; });
+  // A flight started with a key or a controller; a click wakes the sound in its own handler (see onclick below).
+  $effect(() => { if (mode === 'flying') untrack(cockpit.wakeSound); });
+  $effect(() => { void control.runs; untrack(() => cockpit.begin(flight.lever)); });
 
   function resize() {
     if (!stage) return;
     const w = stage.clientWidth, h = stage.clientHeight;
-    pixelRatio = Math.min(devicePixelRatio || 1, quality); shot.fov = fovFor(w / h); portrait = h > w;
+    pixelRatio = Math.min(devicePixelRatio || 1, quality); aspect = w / h; portrait = h > w;
     view?.resize(w, h, pixelRatio);
   }
 
@@ -61,6 +67,8 @@
     if (!f || status !== 'ready') return;
     for (const id of f.pressed) {
       if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && session.mode === 'briefing') fly(); else togglePause(); return; }
+      if (id === 'viewCycle') cockpit.nextView();
+      if (id === 'mute') cockpit.toggleSound();
       if (id === 'reset') { restart(); return; }
       if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else fly(); return; }
     }
@@ -70,9 +78,10 @@
     command();
     // The store pauses by itself when the page is hidden.
     if (session.mode === 'flying' && flight.paused) pause();
+    shot.fov = cockpit.update(s, session.mode === 'flying', aspect);
     if (view) {
       const sample = frameSample();
-      eyePose(/** @type {any} */ (sample), look, opts, eye);
+      eyePose(/** @type {any} */ (sample), cockpit.look, opts, eye);
       view.render(/** @type {any} */ (sample), shot);
     }
     if (session.mode === 'flying') {
@@ -93,7 +102,7 @@
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
       .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
-    const off = onFrame(onframe), ro = new ResizeObserver(resize);
+    const off = onFrame(onframe), offTick = onTick(cockpit.feed), ro = new ResizeObserver(resize);
     if (stage) ro.observe(stage);
     const lost = () => { pause(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
@@ -102,12 +111,12 @@
     document.addEventListener('fullscreenchange', onFull); document.addEventListener('visibilitychange', onVisible);
     start();
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
-    if (debug) /** @type {any} */ (window).__ldg = () => ({
+    if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
       mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
-      input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts),
-    });
+      input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), cockpit: cockpit.debug(),
+    }), { audio: cockpit.audio });
     return () => {
-      gone = true; off(); offPads(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost);
+      gone = true; off(); offTick(); offPads(); cockpit.dispose(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost);
       document.removeEventListener('fullscreenchange', onFull); document.removeEventListener('visibilitychange', onVisible);
       stop(); setInput(null); input.destroy(); view?.dispose(); view = null;
     };
@@ -116,10 +125,11 @@
   const int = (/** @type {number} */ v) => String(Math.round(v) || 0);
 </script>
 
-<svelte:window onblur={() => { if (!autopilot) pause(); }} />
+<!-- Safari starts the sound only inside the click itself; the buttons have already acted when it gets here. -->
+<svelte:window onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
 <main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
-  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view}></canvas>
+  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={cockpit.pointer.down} onpointermove={cockpit.pointer.move} onpointerup={cockpit.pointer.up} onpointercancel={cockpit.pointer.up}></canvas>
 
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
   <header class="top" hidden={mode === 'flying'}>
@@ -128,18 +138,14 @@
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
   </header>
 
-  {#if status === 'ready' && (mode === 'flying' || mode === 'paused')}
+  {#if status === 'ready' && mode === 'flying'}
     <section class="readout" aria-label={t.readout.label}>
       <div><span>{t.readout.ias}</span><b>{int(s.ias)}</b><i>kt</i></div>
       <div class="ra"><span>{t.readout.ra}</span><b>{int(s.radioAlt)}</b><i>ft</i></div>
       <div><span>{t.readout.vs}</span><b>{int(Math.round(s.vs / 10) * 10)}</b><i>ft/min</i></div>
-      <div><span>{t.readout.pitch}</span><b>{s.pitch.toFixed(1)}</b><i>°</i></div>
       <div class="thrust"><span>{t.readout.thrust}</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? t.readout.idle : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
-      <svg class="stick" viewBox="-12 -12 24 24" role="img" aria-label={t.readout.stick}>
-        <rect x="-11" y="-11" width="22" height="22" rx="2" /><path d="M-11 0H11M0-11V11" />
-        <circle cx={flight.stick.roll * 9} cy={flight.stick.pitch * 9} r="2.4" />
-      </svg>
     </section>
+    <CockpitHud {cockpit} {t} />
   {/if}
 
   {#if status !== 'ready'}
@@ -152,7 +158,7 @@
     {#if coarse}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
     <section class="card">
-      {#if mode === 'briefing'}<Briefing {t} {lang} />{:else if mode === 'paused'}<PauseMenu {t} />{:else}<Result {t} {lang} />{/if}
+      {#if mode === 'briefing'}<Briefing {t} {lang} />{:else if mode === 'paused'}<PauseMenu {t} {cockpit} />{:else}<Result {t} {lang} />{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}

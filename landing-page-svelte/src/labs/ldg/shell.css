@@ -32,13 +32,16 @@
 
 .touch { position: absolute; inset: 0; pointer-events: none; }
 .touch > * { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.touch .pad { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: clamp(110px, 34vmin, 180px); aspect-ratio: 1; border: 1px solid #ffffff80; border-radius: 50%; background: #0b0f1259; }
+/* View and sound buttons leave the corner to the touch pause button. */
+@media (pointer: coarse) { main.stage .tools { right: calc(max(14px, env(safe-area-inset-right)) + 54px); } }
+.touch .pad { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); width: clamp(110px, 34vmin, 180px); aspect-ratio: 1; border: 1px solid #ffffff80; border-radius: 50%; background: #0b0f1259; }
 .touch .pad i { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--cyan); transform: translate(-50%, -50%); }
-.touch .lever { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px); width: 56px; height: clamp(110px, 42vmin, 210px); border: 1px solid #ffffff80; border-radius: 10px; background: #0b0f1259; }
+.touch .lever { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); width: 56px; height: clamp(110px, 42vmin, 210px); border: 1px solid #ffffff80; border-radius: 10px; background: #0b0f1259; }
 .touch .lever i { position: absolute; left: 5px; right: 5px; height: 18%; border-radius: 6px; background: var(--fg); }
 .touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
 .touch .hold svg { display: block; fill: currentColor; }
-@media (max-width: 560px) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 130px); } .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
+@media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage .tools { right: 76px; } main.stage .tools button { padding-inline: 9px; white-space: nowrap; } }
+@media (max-width: 560px) { .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
 .by-touch { display: none; }
 @media (pointer: coarse) { .by-touch { display: block; } }
 /* The main button stays in sight when the card is taller than the screen. */

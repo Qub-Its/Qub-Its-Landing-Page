@@ -21,8 +21,8 @@ const SHOWN = new Set(FIELDS);
 /** What the views draw: continuous quantities blended between the two latest steps, the rest from `flight`. @type {typeof flight} */
 export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type {string} */ (k)) ? shown[/** @type {string} */ (k)] : t[k]) });
 
-/** Which device acted last, which usable controller there is, whether there is one without bindings, and whether the reference pilot flies. */
-export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), otherPad: false, pilot: false });
+/** Which device acted last, which usable controller there is, whether there is one without bindings, how many runs have been loaded, and whether the reference pilot flies. */
+export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), otherPad: false, runs: 0, pilot: false });
 
 /** @type {Set<(s: typeof live, dt: number) => void>} */
 const tickers = new Set();
@@ -100,7 +100,7 @@ export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(liv
 export function loadScenario(id = 'final15', seed = 1) {
   applyScenario(live, id, seed);
   Object.assign(flight.wind, live.wind);
-  releaseKeys(); applied = createApplied(); events.reset();
+  releaseKeys(); applied = createApplied(); events.reset(); control.runs++;
   resync();
 }
 /** Pilot aids that change the flight. @param {{ rudder?: boolean }} assist */
