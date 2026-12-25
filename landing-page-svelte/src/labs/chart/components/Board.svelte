@@ -45,7 +45,9 @@
   /** Shows all these places from above, clear of the buttons. @param {Metres[]} points */
   export function frame(points) {
     if (!w || !h) { waiting = () => frame(points); return; }
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && board.show.rose ? 12 : 0) : 34, low = bar ? 64 : 16;
+    // On the smallest board the triangle of the wind matters more than the whole circle.
+    if (w <= 350 && board.show.wind) points = arrowsOf(board.show, board.dial).flatMap((x) => [x.a, x.b]);
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && (board.show.rose || h < 300) ? 14 : 0) : 34, low = bar ? 64 : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
@@ -125,10 +127,12 @@
     const bar = w <= 620 || h <= 420, clear = (/** @type {{ x: number, y: number, seen: boolean }} */ p) => p.seen && p.x > 42 && p.x < w - 46 && p.y > 14 && p.y < h - 14 && !(p.y < 48 && p.x < 240) && !(hint && p.y < 78 && p.x < (touch ? 335 : 550)) && !(p.y < 70 && p.x > w - 100) && !(bar ? p.y > h - 68 && p.x > w - 300 : p.x > w - 112 && p.y > h - 300);
     const dots = [...board.marks.map((k) => spot(k.at)), ...(board.show.rings ?? []).map((k) => spot(k))], put = /** @type {{ at: Metres, text: string, x: number, y: number, seen: boolean }[]} */ ([]);
     const free = (/** @type {{ x: number, y: number }} */ p) => !dots.some((d) => Math.abs(d.x - p.x) < 52 && Math.abs(d.y - p.y) < 26) && !put.some((d) => Math.abs(d.x - p.x) < 84 && Math.abs(d.y - p.y) < 24);
-    if (board.show.grid) for (const g of GRID) { const at = g.line.map((p) => ({ p, ...spot(p) })).find((p) => clear(p) && free(p)); if (at) put.push({ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }); }
+    if (board.show.grid) for (const g of GRID) {
+      if (board.show.grid === 'lat' && !g.text.endsWith('N')) continue; const at = g.line.map((p) => ({ p, ...spot(p) })).find((p) => clear(p) && free(p)); if (at) put.push({ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }); }
     const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || x.tone === 'heading' || (x.tone === 'note' && (('to' in x && x.to) || x.x > w - 130 || (x.x > 150 && dots.some((d) => d.x > x.x + 14 && d.x < x.x + 34 + x.text.length * 8 && Math.abs(d.y - x.y) < 24)))) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
     // A name with no room on either side of its mark goes above the marks beside it.
     for (const x of rest) if ('tone' in x && x.tone === 'note' && !x.left && dots.some((d) => d.x > x.x + 14 && d.x < x.x + 34 + x.text.length * 8 && Math.abs(d.y - x.y) < 24)) x.off = -26;
+      else if ('tone' in x && x.tone === 'note' && x.left && dots.some((d) => d.x < x.x - 30 && d.x > x.x - 60 - x.text.length * 8 && Math.abs(d.y - x.y) < 24)) x.off = 26;
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
     // Nor do they go under the buttons at the bottom of a phone.

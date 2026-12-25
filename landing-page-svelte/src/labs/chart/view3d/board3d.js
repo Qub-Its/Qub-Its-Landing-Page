@@ -124,7 +124,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   /** Rings are flat and always seen, also behind a mountain. */
   function buildRings() {
     free(rings); rings.clear();
-    const add = (/** @type {Metres} */ at, /** @type {number} */ color, thick = 0.13) => { const m = new Mesh(new TorusGeometry(1, thick, 8, 40), new MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.rotation.x = Math.PI / 2; m.userData.at = at; m.renderOrder = 20; m.layers.set(2); rings.add(m); };
+    const add = (/** @type {Metres} */ at, /** @type {number} */ color, thick = 0.17) => { const m = new Mesh(new TorusGeometry(1, thick, 8, 40), new MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.rotation.x = Math.PI / 2; m.userData.at = at; m.renderOrder = 20; m.layers.set(2); rings.add(m); };
     for (const at of now.show.rings ?? []) add(at, INK.ring); if (now.show.from) add(now.show.from, INK.ring);
     for (const m of now.marks) {
       add(m.at, m.good === null ? 0xffffff : m.good ? INK.good : INK.bad, 0.2);
@@ -202,7 +202,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     if (on && floor) { const low = ground(on), t = up(floor) * rise - low; post.position.set(on[0] * KM, low + t / 2, -on[1] * KM); post.scale.set(size * 0.05, Math.max(0.01, t), size * 0.05); }
     if (now.show.mast) { const { at: p, ft = 0 } = now.show.mast, low = ground(p), t = Math.max(0.01, up(ft) * rise - low); mast.position.set(p[0] * KM, low + t / 2, -p[1] * KM); mast.scale.set(size * 0.22, t, size * 0.22); }
     placeLeg(size); placeLines(size);
-    for (const r of rings.children) { const p = /** @type {Metres} */ (r.userData.at); r.position.set(p[0] * KM, ground(p) + size * 0.15, -p[1] * KM); r.scale.setScalar(size * 1.35); }
+    for (const r of rings.children) { const p = /** @type {Metres} */ (r.userData.at); r.position.set(p[0] * KM, ground(p) + size * 0.15, -p[1] * KM); r.scale.setScalar(Math.max(size * 1.35, metresPerPx(view, h) * KM * 9)); }
     cam.layers.set(0); renderer.autoClear = true; renderer.render(scene, cam); const { calls, triangles } = renderer.info.render; count.calls = calls; count.triangles = triangles;
     renderer.autoClear = false; for (const [layer, on] of /** @type {const} */ ([[2, halo.visible || rose.visible || rings.children.length > 0], [1, plane.visible || leg.visible]])) if (on) { cam.layers.set(layer); renderer.clearDepth(); renderer.render(scene, cam); count.calls += renderer.info.render.calls; count.triangles += renderer.info.render.triangles; }
     sharpen(); onframe();

@@ -40,12 +40,13 @@
   {#if red}<image href={red} x={WEST} y={-NORTH} width={EAST - WEST} height={NORTH - SOUTH} preserveAspectRatio="none" />{/if}
   {#each zones as z (z.id)}<path class={z.cls} style={tint(z)} d={path(z.line)} />{/each}
   {#if holds}{#each zones.filter((z) => z.id === holds) as z (z.id)}<path class="holds" d={path(z.line)} />{/each}{/if}
+  <!-- under the lines: a ring must not hide the tip of an arrow -->
+  {#each [...(show.rings ?? []), ...(show.from ? [show.from] : [])] as at (String(at))}<circle class="ring" cx={at[0]} cy={-at[1]} r={(w < 350 ? 9 : 13) * m} />{/each}
   {#if rose && show.rose}<image href={rose} x={show.rose[0] - size} y={-show.rose[1] - size} width={size * 2} height={size * 2} />{/if}
   {#each lines as l, i (i)}<path class="halo" d={l.d} />{#if l.tip}<path class="halo" d={l.tip} />{/if}<path class="line {l.kind}" class:under={l.kind === 'route' && show.wind} d={l.d} />{#if l.tip}<path class="tip {l.kind}" d={l.tip} />{/if}{/each}
   {#if rose && few && show.rose}<image href={paintFigures().toDataURL()} x={show.rose[0] - size} y={-show.rose[1] - size} width={size * 2} height={size * 2} />{/if}
   {#each leg as p, i (i)}<path class="leg" class:bad={!p.ok} d="M{p.a.join(' ')}L{p.b.join(' ')}" />{/each}
   {#if to && show.from}<path class="ruler" d="M{show.from[0]} {-show.from[1]}L{to[0]} {-to[1]}" />{/if}
-  {#each [...(show.rings ?? []), ...(show.from ? [show.from] : [])] as at (String(at))}<circle class="ring" cx={at[0]} cy={-at[1]} r={13 * m} />{/each}
   {#each marks as k (String(k.at))}<circle class="mark" class:good={k.good} class:bad={k.good === false} cx={k.at[0]} cy={-k.at[1]} r={12 * m} />{#if k.good === false}<path class="mark bad" d="M{k.at[0] - 8 * m} {-k.at[1] - 8 * m}l{16 * m} {16 * m}m0 {-16 * m}l{-16 * m} {16 * m}" />{/if}{/each}
   {#if show.mast}<circle class="mast" cx={show.mast.at[0]} cy={-show.mast.at[1]} r={926} />{/if}
   {#if plane && !(me?.low && w < 350)}<path class="plane" transform="translate({plane[0]} {-plane[1]}) rotate({heading}) scale({(w <= 620 ? 1.1 : 1.5) * (me?.low ? 0.75 : 1) * m})" d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" />{/if}
