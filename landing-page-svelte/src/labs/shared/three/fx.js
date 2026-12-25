@@ -16,14 +16,14 @@ const frag = (/** @type {number[]} */ color) => `
 varying vec2 vUv; varying float vAlpha;
 void main() {
   float r = 2.0 * length(vUv - 0.5);
-  gl_FragColor = vec4(vec3(${color.map((v) => v.toFixed(2)).join(', ')}), vAlpha * smoothstep(1.0, 0.1, r));
+  gl_FragColor = vec4(vec3(${color.slice(0, 3).map((v) => v.toFixed(2)).join(', ')}), vAlpha * ${(color[3] ?? 1).toFixed(2)} * smoothstep(1.0, 0.1, r));
   #include <colorspace_fragment>
 }`;
 const hash = (/** @type {number} */ n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 /**
  * World: three.js axes with x east, y up, −z north.
- * @param {any} THREE @param {number} [max] puffs at the same time @param {number[]} [color] red, green and blue, 0 to 1
+ * @param {any} THREE @param {number} [max] puffs at the same time @param {number[]} [color] red, green, blue and how solid, 0 to 1
  * @returns {any} InstancedMesh; userData.update(contacts, t, wind) with contacts = [{ t, x, y, vx, vy, strength }] in metres east and north
  */
 export function buildSmoke(THREE, max = 64, color = [0.72, 0.74, 0.76]) {

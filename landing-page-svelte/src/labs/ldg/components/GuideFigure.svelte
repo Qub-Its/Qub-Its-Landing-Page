@@ -28,7 +28,7 @@
   // An A320 from above, in metres: 34 m of span and 37.6 of length, on a runway 45 m wide.
   const PLANE = 'M0-18.8C1.3-18.4 2-16.6 2-14.2V-5.2L17-.9 17 2.6 6.4 2.4 2 2.6 1.7 10.5 1.1 13.2 6.2 16.4V17.9L.7 16.9 0 18.8-.7 16.9-6.2 17.9V16.4L-1.1 13.2-1.7 10.5-2 2.6-6.4 2.4-17 2.6-17-.9-2-5.2V-14.2C-2-16.6-1.3-18.4 0-18.8Z';
   const ENGINES = 'M4.7-7.4H6.8L7-3.4H4.5ZM-4.7-7.4H-6.8L-7-3.4H-4.5Z', CRAB = 14;
-  const ahead = (/** @type {number} */ r) => `${(r * Math.sin((CRAB * Math.PI) / 180)).toFixed(1)} ${(-r * Math.cos((CRAB * Math.PI) / 180)).toFixed(1)}`;
+  const ahead = (/** @type {number} */ r, deg = CRAB) => `${(r * Math.sin((deg * Math.PI) / 180)).toFixed(1)} ${(-r * Math.cos((deg * Math.PI) / 180)).toFixed(1)}`;
 </script>
 
 {#if id === 'papi'}
@@ -75,7 +75,7 @@
           <g transform="translate(0 9)">
             {#if i}
               <path d={PLANE} transform="rotate({CRAB})" stroke="#eef3f6" stroke-opacity=".5" stroke-dasharray="3 3" />
-              <path d="M{ahead(24)}A24 24 0 0 0 .6-24M3.2-26.4L.4-24 3-21.4" stroke="#f3b04a" stroke-width="2.5" />
+              <path d="M{ahead(23, 34)}A23 23 0 0 0 .8-23M3.8-25.4L.6-23 3.6-20.2" stroke="#f3b04a" stroke-width="2.5" />
             {:else}<path d="M{ahead(20)}L{ahead(46)}" stroke="#fff" stroke-width="2.5" stroke-dasharray="5 4" />{/if}
             <g transform="rotate({i ? 0 : CRAB})"><path d={ENGINES} fill="#aab6be" /><path d={PLANE} fill="#eef3f6" /></g>
           </g>
