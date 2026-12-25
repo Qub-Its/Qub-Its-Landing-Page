@@ -2,7 +2,7 @@
 
 > **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **proposed on 2026-12-25; nothing is built until the owner approves it.**
+Status: **approved by the owner on 2026-12-25 (full scope). Building Tasks 1 to 3; then stop.**
 
 **Goal:** the forward and aft overhead of the 737-8, operable in the 3D cockpit of the takeoff simulator, plus a flat study page with a printable sheet.
 
