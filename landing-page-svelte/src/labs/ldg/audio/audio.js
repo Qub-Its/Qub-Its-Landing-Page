@@ -132,6 +132,7 @@ export function createAudio(ctx, { clips: voices = clips } = {}) {
       for (const { o, ratio } of fans) to(o.frequency, m.fanHz * ratio, 0.12);
     },
     event(id, strength = 1) { if (!audible) return; if (effects[id]) effects[id](strength); else say(id); },
+    /** Where another module adds its own sounds; they obey the same switch. */ bus: () => ({ ctx, out }),
     transmit,
     /** Downloads clips ahead of their turn. @param {string[]} ids */
     prepare(ids) { for (const id of ids) receive(id); },

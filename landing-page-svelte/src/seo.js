@@ -103,6 +103,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  logbook: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/logbook/`,
+      title: 'Bitácora de piloto · Puntos y logros | Qub-its Labs',
+      description: 'Tus puntos, tu rango de piloto y tus logros en los simuladores de vuelo de Qub-its: Cessna 172, Airbus A320, Boeing 737 MAX, G1000 y E6B. Gratis y sin registro.',
+      ogDescription: 'Suma puntos, sube de rango y consigue logros en los simuladores de vuelo. Gratis y sin registro.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/logbook/`,
+      title: 'Pilot Logbook · Points and Badges | Qub-its Labs',
+      description: 'Your points, pilot rank and badges in the Qub-its flight simulators: Cessna 172, Airbus A320, Boeing 737 MAX, G1000 and E6B. Free, with no sign-up.',
+      ogDescription: 'Earn points, rise in rank and collect badges in the flight simulators. Free, with no sign-up.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
   c172: {
     es: {
       lang: 'es',
@@ -160,6 +180,26 @@ export const seo = {
       title: '737 MAX Takeoff Simulator | Qub-its Labs',
       description: 'Free Boeing 737 MAX takeoff simulator in the browser: roll down the runway from the 3D cockpit, rotate at the right speed, raise the gear and flaps or reject in time, with lessons, a replay from outside and a grade.',
       ogDescription: 'Take off in a 737 MAX from the 3D cockpit, with keyboard, gamepad or touch, and watch the replay with your grade.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
+  ovh: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/737-overhead/`,
+      title: 'Panel superior 737 MAX | Qub-its Labs',
+      description: 'Panel superior completo del Boeing 737 MAX para estudiar: mueve cada interruptor, mira qué luces enciende, sigue recorridos guiados, ponte a prueba e imprímelo en A4, A3 o como mural.',
+      ogDescription: 'Mueve cada control del panel superior del 737 MAX, aprende para qué sirve e imprímelo para la pared.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/737-overhead/`,
+      title: '737 MAX Overhead Panel | Qub-its Labs',
+      description: 'The whole Boeing 737 MAX overhead panel to study: move every switch, see which lights respond, follow guided tours, test yourself and print it on A4, A3 or as a wall poster.',
+      ogDescription: 'Move every control of the 737 MAX overhead panel, learn what it does and print it for your wall.',
       imageAlt: 'Qub-its logo'
     }
   }

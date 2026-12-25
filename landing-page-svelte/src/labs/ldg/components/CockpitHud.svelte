@@ -1,8 +1,8 @@
 <script>
   // Over the cockpit view: caption of the last callout or effect, view selector, help button and sound switch. Their keys (C and M) come through the shared input layer.
   import { VIEW_IDS } from '../lib/deck-pose.js';
-  /** @type {{ cockpit: ReturnType<typeof import('../lib/cockpit.svelte.js').createCockpit>, t: any, onhelp: () => void }} */
-  let { cockpit, t, onhelp } = $props();
+  /** @type {{ cockpit: ReturnType<typeof import('../lib/cockpit.svelte.js').createCockpit>, t: any, onhelp: () => void, extra?: { label: string, open: () => void } }} extra: one more view, which hides this bar */
+  let { cockpit, t, onhelp, extra } = $props();
   const ui = $derived(cockpit.ui);
 
   /** @param {KeyboardEvent} e */
@@ -20,6 +20,7 @@
 <div class="tools">
   <div role="group" aria-label={t.viewLabel}>
     {#each VIEW_IDS as id (id)}<button type="button" aria-pressed={ui.view === id} onclick={act(() => cockpit.setView(id))}>{t.views[id]}</button>{/each}
+    {#if extra}<button type="button" aria-pressed="false" onclick={act(extra.open)}>{extra.label}</button>{/if}
   </div>
   <div class="pair">
   <button type="button" class="help-open" aria-label={t.help.open} onclick={onhelp}><b aria-hidden="true">?</b><span> {t.help.open}</span></button>

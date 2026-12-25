@@ -1,6 +1,7 @@
 <script>
   // Practice tab: endless random exam-style problems (lib/practice.js), typed answers with reading tolerance,
   // Show me, reveal-solution and a streak counter kept in localStorage.
+  import { noteProgress } from '../../shared/pilot/note.js';
   import { untrack } from 'svelte';
   import { KINDS, generate } from '../lib/practice.js';
   import { fmtHm } from '../lib/scales.js';
@@ -36,6 +37,7 @@
 
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ streak, best })); } catch { /* storage unavailable */ }
+    noteProgress();
   }
 
   function randomSeed() {

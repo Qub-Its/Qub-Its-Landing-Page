@@ -1,5 +1,6 @@
 // Runs a manoeuvre while a simulation steps and grades it: phases, samples of the deviations, score and best results.
 // Pure JS shared by the flight labs; it knows nothing about any aircraft.
+import { noteProgress } from '../pilot/note.js';
 
 /** @typedef {number | {lo: number, hi: number}} Tol  symmetric, or asymmetric (lo = allowed below, hi = allowed above) */
 /** @typedef {{ t: number, T: number, start: Record<string, number>, turned: number, minAlt: number, maxAlt: number }} Ctx
@@ -129,6 +130,7 @@ export function createBestStore(key, isKnownId) {
     save(best, id, grade, storage = local()) {
       const old = best[id], next = { ...best, [id]: old && GRADES.indexOf(old) <= GRADES.indexOf(grade) ? old : grade };
       try { storage?.setItem(key, JSON.stringify(next)); } catch { /* storage unavailable: it lasts for this visit */ }
+      noteProgress();
       return next;
     },
   };

@@ -7,6 +7,7 @@
 //  - setup: StatePatch applied when the task starts; demo: DemoStep[] ("Show me"), one caption per step.
 //  - ctx = { lastPart }. part: E6B part highlighted when the hint is shown; explain: switches Explain mode on.
 
+import { noteProgress } from '../../shared/pilot/note.js';
 import { angleDiff, theta, rotFor, outerAt, innerAt, tasRot, daAt, cToF } from '../lib/scales.js';
 import { solveWind, findWind, readDot, dotFor } from '../lib/wind.js';
 
@@ -522,6 +523,7 @@ export function saveProgress(done) {
   } catch {
     /* private mode / blocked storage: progress just lives in memory */
   }
+  noteProgress();
 }
 
 /** @returns {Ctx} */

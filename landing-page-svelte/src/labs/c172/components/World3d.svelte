@@ -18,6 +18,14 @@
   let status = $state(/** @type {'loading'|'ready'|'nowebgl'|'error'} */ ('loading'));
   /** @type {Awaited<ReturnType<typeof import('../view3d/world3d.js').createWorldView>> | null} */
   let view = null;
+  // Dragging the picture carries the camera around the aeroplane; a vertical swipe on a phone still scrolls the page.
+  let finger = -1, x = 0, y = 0;
+  function look(/** @type {PointerEvent & { currentTarget: HTMLElement }} */ e) {
+    if (e.type === 'pointerdown' && finger === -1) { e.currentTarget.setPointerCapture(finger = e.pointerId); x = e.clientX; y = e.clientY; return; }
+    if (e.pointerId !== finger) return;
+    view?.look(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY;
+  }
+  const drop = (/** @type {PointerEvent} */ e) => { if (e.pointerId === finger) finger = -1; };
   let onScreen = true;
   let gone = false;
   const debug = new URLSearchParams(location.search).get('debug3d');
@@ -89,7 +97,8 @@
     <button type="button" class="ext3d-close" aria-label={t.close} onclick={onclose}>×</button>
   </div>
   <div class="ext3d-stage" bind:this={stage}>
-    <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'}></canvas>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <canvas bind:this={canvas} class:turnable={camera !== 'tower'} hidden={status === 'nowebgl' || status === 'error'} onpointerdown={look} onpointermove={look} onpointerup={drop} onpointercancel={drop}></canvas>
     {#if status !== 'ready'}
       <div class="ext3d-msg">
         <p>{status === 'loading' ? t.ext3dLoading : status === 'nowebgl' ? t.ext3dNoWebgl : t.ext3dError}</p>
@@ -112,6 +121,8 @@
   .ext3d-close { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 6px; cursor: pointer; }
   .ext3d-stage { position: relative; height: 260px; background: #3d86c6; }
   .ext3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ext3d-stage canvas.turnable { cursor: grab; touch-action: pan-y; }
+  .ext3d-stage canvas.turnable:active { cursor: grabbing; }
   .ext3d-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; color: #fff; background: var(--panel); }
   .ext3d-msg p { margin: 0; }
   .ext3d-reload { font-family: var(--f-ui); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; color: var(--fg); padding: 6px 12px; cursor: pointer; }

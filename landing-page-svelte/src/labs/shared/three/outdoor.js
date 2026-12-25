@@ -4,6 +4,8 @@
 // Fog, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Points, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2–4).
 // Scene axes: x east, y up, −z north.
 import { papiState } from '../world/runway.js';
+import { buildClouds } from './clouds.js';
+import { buildRunwayLamps } from './lamps.js';
 import { buildRunway } from './runway.js';
 import { buildScenery } from './scenery.js';
 import { createSite, SITE_FOG } from './site.js';
@@ -93,8 +95,8 @@ void main() {
 /** Frees the geometries and materials of a branch. @param {any} root */
 export const disposeTree = (root) => root.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); o.material?.dispose(); });
 
-/** @param {any} THREE @param {{ runway: Runway, layout: Layout, airport?: import('../world/airports.js').Airport, haze?: number }} o airport: draws its real surroundings */
-export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }) {
+/** @param {any} THREE @param {{ runway: Runway, layout: Layout, airport?: import('../world/airports.js').Airport, haze?: number, rich?: boolean }} o airport: draws its real surroundings; rich: clouds and runway lamps (THREE needs what clouds.js and lamps.js need) */
+export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze, rich = false }) {
   const scene = new THREE.Scene(), world = new THREE.Group();
   scene.add(world); scene.fog = new THREE.Fog(haze, DAY.fogNear, DAY.fogFar);
   /** Drawn only where no part of a cockpit was drawn before (see cockpit-view.js). */
@@ -112,6 +114,10 @@ export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }
     uniforms: { uFog: { value: new THREE.Color(haze) }, uFogNear: { value: DAY.fogNear }, uFogFar: { value: DAY.fogFar }, uEye: { value: new THREE.Vector2() }, uAlong: { value: new THREE.Vector2() }, uRunway: { value: new THREE.Vector3() } },
   }));
   ground.rotation.x = -Math.PI / 2; ground.renderOrder = -1; ground.frustumCulled = false; scene.add(behind(ground));
+
+  const clouds = rich ? buildClouds(THREE, { haze }) : null;
+  if (clouds) scene.add(behind(clouds.mesh));
+  let lamps = /** @type {any} */ (null);
 
   const lightMat = () => new THREE.ShaderMaterial({ vertexShader: LIGHT_VERT, fragmentShader: LIGHT_FRAG, transparent: true, depthWrite: false, uniforms: { uPxPerRad: { value: 1000 }, uMin: { value: 5 } } });
   let site = /** @type {ReturnType<typeof createSite>|null} */ (null), field = /** @type {any} */ (null), papi = /** @type {any} */ (null), whites = -1, sinH = 0, cosH = 1, minPx = 5;
@@ -138,6 +144,7 @@ export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(plan.papi.flatMap((p) => [p.cross, 1, -p.along])), 3)); geo.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(12), 3));
     papi = new THREE.Points(geo, lightMat()); papi.frustumCulled = false; papi.renderOrder = 1; papi.material.uniforms.uMin.value = minPx; field.add(papi);
+    if (rich) { lamps = buildRunwayLamps(THREE, plan); field.add(lamps); }
     world.add(behind(field));
     if (real?.site) {
       const here = site = createSite(THREE, real, { fog: haze, sky: DAY.sky, sun: new THREE.Vector3(...SUN) });
@@ -157,8 +164,10 @@ export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }
       const along = x * sinH + y * cosH;
       ground.material.uniforms.uEye.value.set(along, x * cosH - y * sinH);
       site?.look(x, y, h);
+      clouds?.look(x, y, h);
       setPapi(papiState(runway, along, h));
       papi.material.uniforms.uPxPerRad.value = heightPx / (2 * Math.tan((fov * RAD) / 2));
+      if (lamps) lamps.material.uniforms.uPx.value = papi.material.uniforms.uPxPerRad.value;
     },
     /** Smallest size of a light, px. */
     setLightSize(/** @type {number} */ px) { minPx = px; papi.material.uniforms.uMin.value = px; },

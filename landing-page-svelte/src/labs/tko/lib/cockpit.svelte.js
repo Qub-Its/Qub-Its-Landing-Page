@@ -40,6 +40,8 @@ export function createCockpit({ view, captions }) {
     audio?.event(id, strength);
     if (captions[id]) { ui.caption = captions[id]; captionUntil = performance.now() + 2200; }
   }
+  /** Only the text. @param {string} text */
+  function caption(text) { ui.caption = text; captionUntil = performance.now() + 2200; }
   const feed = createSounds(say);
 
   // ---- Head: the chosen view plus what the pointer has dragged; the drag springs back when released ----
@@ -50,7 +52,8 @@ export function createCockpit({ view, captions }) {
   function setView(/** @type {ViewId} */ id) { ui.view = id; drag.yaw = drag.pitch = 0; saveSettings({ view: id }); }
 
   return {
-    ui, look, pose, wakeSound, toggleSound, setView, say,
+    ui, look, pose, wakeSound, toggleSound, setView, say, caption,
+    /** Where the overhead panel adds its sounds; null until the sound is loaded. */ bus: () => audio?.bus() ?? null,
     /** Every simulation step, for the noises. */ feed,
     nextView() { setView(VIEW_IDS[(VIEW_IDS.indexOf(ui.view) + 1) % VIEW_IDS.length]); },
     /** A new run starts. */
