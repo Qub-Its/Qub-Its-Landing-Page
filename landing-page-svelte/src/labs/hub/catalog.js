@@ -59,6 +59,10 @@ export const CATALOG = [
     name: { es: 'Computadora de vuelo E6B', en: 'E6B flight computer' }, short: { es: 'E6B', en: 'E6B' },
     about: { es: 'Calcula tiempo, combustible y viento con la regla circular que los pilotos usan desde hace décadas.', en: 'Work out time, fuel and wind with the circular slide rule pilots have used for decades.' },
     tags: { es: ['Ejercicios', 'Práctica sin fin'], en: ['Exercises', 'Endless practice'] } },
+  { id: 'wx', path: 'weather-course', group: 'desk', phase: 'plan', craft: { es: 'Para cualquier avión', en: 'For any aircraft' },
+    name: { es: 'Meteorología para pilotos', en: 'Weather for pilots' }, short: { es: 'Meteorología', en: 'Weather' },
+    about: { es: 'Mueve el cielo, lee METAR y TAF, y decide si sales, con el clima de Costa Rica.', en: 'Move the sky, read METAR and TAF, and decide whether you go, with the climate of Costa Rica.' },
+    tags: { es: ['25 lecciones', 'Práctica sin fin', 'Vuelos con nota'], en: ['25 lessons', 'Endless practice', 'Graded flights'] } },
 ];
 /** The pilot logbook keeps the score of the others: it is not a trainer. */
 export const LOGBOOK = { id: 'logbook', path: 'logbook', phase: 'after', short: { es: 'Bitácora', en: 'Logbook' } };

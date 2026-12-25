@@ -10,6 +10,7 @@ export const LAB = {
   g1000: { es: 'Curso G1000', en: 'G1000 course', path: 'g1000-trainer' },
   tko: { es: 'Despegue del 737 MAX', en: '737 MAX takeoff', path: 'takeoff-trainer' },
   ovh: { es: 'Panel superior del 737', en: '737 overhead panel', path: '737-overhead' },
+  wx: { es: 'Meteorología', en: 'Weather', path: 'weather-course' },
   e6b: { es: 'Computadora E6B', en: 'E6B computer', path: 'e6b-trainer' },
 };
 

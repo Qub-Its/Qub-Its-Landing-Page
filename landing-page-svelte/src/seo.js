@@ -222,5 +222,25 @@ export const seo = {
       ogDescription: 'Move every control of the 737 MAX overhead panel, learn what it does and print it for your wall.',
       imageAlt: 'Qub-its logo'
     }
+  },
+  wx: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/weather-course/`,
+      title: 'Meteorología para pilotos | Qub-its Labs',
+      description: 'Curso de meteorología para piloto privado y comercial: aprende a leer METAR, TAF, nubes, frentes y tormentas moviendo el cielo, y decide vuelos con el clima de Costa Rica.',
+      ogDescription: 'Mueve el cielo, lee METAR y TAF y decide si sales. Curso para piloto privado y comercial con el clima de Costa Rica.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/weather-course/`,
+      title: 'Weather for Pilots | Qub-its Labs',
+      description: 'Weather course for private and commercial pilots: learn to read METAR, TAF, clouds, fronts and storms by moving the sky, and decide flights with the climate of Costa Rica.',
+      ogDescription: 'Move the sky, read METAR and TAF and decide whether you go. A course for private and commercial pilots with the climate of Costa Rica.',
+      imageAlt: 'Qub-its logo'
+    }
   }
 };

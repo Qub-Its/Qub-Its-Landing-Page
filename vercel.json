@@ -64,6 +64,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/weather-course",
+      "destination": "/labs/weather-course/",
+      "permanent": true
+    },
+    {
       "source": "/labs/c172-trainer",
       "destination": "/labs/c172-trainer/",
       "permanent": true
@@ -111,6 +116,11 @@
     {
       "source": "/en/labs/737-overhead",
       "destination": "/en/labs/737-overhead/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/weather-course",
+      "destination": "/en/labs/weather-course/",
       "permanent": true
     },
     {
