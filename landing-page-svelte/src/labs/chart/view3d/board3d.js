@@ -10,7 +10,7 @@ import { eye, FOV, metresPerPx } from '../lib/camera.js';
 import { COLS, EAST, FT, NORTH, ROWS, SOUTH, TILE_H, TILE_W, WEST } from '../lib/geo.js';
 import { PIECES, WHOLE, WHOLE_M } from '../lib/pieces.js';
 import { arrowsOf, FEW_PX, PLAIN, planeOf, ROSE, ROSE_PX } from '../lib/plotter.js';
-import { paintRose } from '../lib/rose.js';
+import { paintFigures, paintRose } from '../lib/rose.js';
 import { ZONES } from '../data/airspace.js';
 
 const THREE = { BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, Quaternion, ShaderMaterial, Shape, SphereGeometry, Vector2, Vector3, Vector4 };
@@ -88,12 +88,12 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   // Lines of the plotter: they follow the ground, with a white edge so that they stand out from the chart.
   const LINES_MAX = 7, flat = (/** @type {any} */ more = {}) => new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, ...more }), halo = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), ink = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), tip = new ConeGeometry(1, 2.4, 3), tips = Array.from({ length: LINES_MAX }, () => [new Mesh(tip, flat()), new Mesh(tip, flat())]);
   halo.frustumCulled = ink.frustumCulled = false; halo.renderOrder = 15; ink.renderOrder = 16; scene.add(halo, ink); for (const [a, b] of tips) { a.renderOrder = 15; b.renderOrder = 16; scene.add(a, b); }
-  const rose = new Mesh(new PlaneGeometry(ROSE * 2 * KM, ROSE * 2 * KM), flat()), roses = /** @type {Record<string, any>} */ ({}); rose.rotation.x = -Math.PI / 2; rose.renderOrder = 14; rose.visible = false; scene.add(rose);
+  const rose = new Mesh(new PlaneGeometry(ROSE * 2 * KM, ROSE * 2 * KM), flat()), roses = /** @type {Record<string, any>} */ ({}); rose.rotation.x = -Math.PI / 2; rose.renderOrder = 14; rose.visible = false; const figures = new Mesh(rose.geometry, flat()); figures.rotation.x = rose.rotation.x; figures.renderOrder = 17; figures.visible = false; scene.add(rose, figures);
   const SIDE = new Vector3(1, 0, 0), LEAN = new Quaternion();
   /** The tip of a cone, laid down and looking forward. */
   const FORWARD = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
   // The lines of the plotter go in a pass over the chart, and the aeroplane and its route in the last one, over everything: neither the tinted glass nor a mountain hides the answer.
-  for (const o of [plane, drop, post, mast, leg]) o.traverse((q) => q.layers.set(1)); for (const o of [halo, ink, rose, ...tips.flat()]) o.layers.set(2); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
+  for (const o of [plane, drop, post, mast, leg]) o.traverse((q) => q.layers.set(1)); for (const o of [halo, ink, rose, figures, ...tips.flat()]) o.layers.set(2); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
 
   const count = { calls: 0, triangles: 0 };
   let zones = '', view = /** @type {View} */ ({ e: 0, n: 0, dist: 90000, yaw: 0, pitch: 60 }), rise = 1, want = 1, grow = 1, alt = 0, w = 1, h = 1, dirty = true, raf = 0, last = 0, dead = false, showing = true, frames = 0;
@@ -126,7 +126,11 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     free(rings); rings.clear();
     const add = (/** @type {Metres} */ at, /** @type {number} */ color, thick = 0.13) => { const m = new Mesh(new TorusGeometry(1, thick, 8, 40), new MeshBasicMaterial({ color, depthTest: false, transparent: true })); m.rotation.x = Math.PI / 2; m.userData.at = at; m.renderOrder = 20; m.layers.set(2); rings.add(m); };
     for (const at of now.show.rings ?? []) add(at, INK.ring); if (now.show.from) add(now.show.from, INK.ring);
-    for (const m of now.marks) add(m.at, m.good === null ? 0xffffff : m.good ? INK.good : INK.bad, 0.2);
+    for (const m of now.marks) {
+      add(m.at, m.good === null ? 0xffffff : m.good ? INK.good : INK.bad, 0.2);
+      // A miss is also a cross: not only the colour tells it from a ring.
+      if (m.good === false) for (const turn of [1, -1]) { const bar = new Mesh(new BoxGeometry(2.2, 0.1, 0.34), new MeshBasicMaterial({ color: INK.bad, depthTest: false, transparent: true })); bar.rotation.y = (turn * Math.PI) / 4; bar.userData.at = m.at; bar.renderOrder = 21; bar.layers.set(2); rings.add(bar); }
+    }
   }
   function placeLeg(/** @type {number} */ size) {
     const { show, to } = now, a = show.leg?.[0] ?? (to ? show.from : undefined), b = show.leg?.[1] ?? to;
@@ -150,9 +154,10 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     });
     for (let j = list.length; j < LINES_MAX; j++) for (const m of tips[j]) m.visible = false;
     halo.count = ink.count = i; halo.visible = ink.visible = i > 0; halo.instanceMatrix.needsUpdate = ink.instanceMatrix.needsUpdate = true; if (ink.instanceColor) ink.instanceColor.needsUpdate = true;
-    const at = now.show.rose; rose.visible = !!at; if (!at) return;
+    const at = now.show.rose; rose.visible = !!at; figures.visible = false; if (!at) return;
     const r = Math.max(ROSE * KM, px * ROSE_PX), few = r / px < FEW_PX, key = `${!!now.show.mag}${few}`; rose.scale.setScalar(r / (ROSE * KM)); if (!roses[key]) { const t = new CanvasTexture(paintRose(!!now.show.mag, few)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; roses[key] = t; } if (rose.material.map !== roses[key]) { rose.material.map = roses[key]; rose.material.needsUpdate = true; }
     rose.position.set(at[0] * KM, ground(at) + size * 0.05, -at[1] * KM);
+    figures.visible = few; if (!few) return; if (!roses.figures) { const t = new CanvasTexture(paintFigures()); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; roses.figures = figures.material.map = t; figures.material.needsUpdate = true; } figures.position.copy(rose.position); figures.scale.copy(rose.scale);
   }
   function sharpen() {
     const px = h * ratio, close = patches.map((p) => {

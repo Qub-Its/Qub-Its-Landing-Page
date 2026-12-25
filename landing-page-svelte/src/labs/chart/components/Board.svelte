@@ -45,7 +45,7 @@
   /** Shows all these places from above, clear of the buttons. @param {Metres[]} points */
   export function frame(points) {
     if (!w || !h) { waiting = () => frame(points); return; }
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 34 : 66, top = solid ? (bar ? 40 : 62) + (bar && board.show.rose ? 12 : 0) : 34, low = bar ? 64 : 16;
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && board.show.rose ? 12 : 0) : 34, low = bar ? 64 : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
@@ -101,7 +101,7 @@
   $effect(() => { const { trip } = board.show, at = trip?.chase && solid && board.clock > 0 ? planeOf(board.show, 0, board.clock)?.at : null; if (at) untrack(() => { stop(); view = limit({ ...view, e: at[0], n: at[1] }); }); });
 
   /** How to move, until the first touch. On a phone it gives way to the names of the lines. */
-  const hint = $derived(solid && status === 'ready' && !used && !(w <= 620 && (board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip)));
+  const hint = $derived(solid && status === 'ready' && !used && !((w <= 620 || h <= 420) && (board.marks.length || board.show.lines || board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip)));
 
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
@@ -126,7 +126,7 @@
     const dots = [...board.marks.map((k) => spot(k.at)), ...(board.show.rings ?? []).map((k) => spot(k))], put = /** @type {{ at: Metres, text: string, x: number, y: number, seen: boolean }[]} */ ([]);
     const free = (/** @type {{ x: number, y: number }} */ p) => !dots.some((d) => Math.abs(d.x - p.x) < 52 && Math.abs(d.y - p.y) < 26) && !put.some((d) => Math.abs(d.x - p.x) < 84 && Math.abs(d.y - p.y) < 24);
     if (board.show.grid) for (const g of GRID) { const at = g.line.map((p) => ({ p, ...spot(p) })).find((p) => clear(p) && free(p)); if (at) put.push({ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }); }
-    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || x.tone === 'heading' || (x.tone === 'note' && (('to' in x && x.to) || x.x > w - 130)) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
+    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || x.tone === 'heading' || (x.tone === 'note' && (('to' in x && x.to) || x.x > w - 130 || (x.x > 150 && dots.some((d) => d.x > x.x + 14 && d.x < x.x + 34 + x.text.length * 8 && Math.abs(d.y - x.y) < 24)))) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
     // Nor do they go under the buttons at the bottom of a phone.

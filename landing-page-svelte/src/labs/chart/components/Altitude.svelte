@@ -13,6 +13,6 @@
 </div>
 
 <style>
-  .alt { margin: 0 0 10px; } label { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 14px; } output { color: var(--fg); font: 700 20px/1.3 'B612 Mono', ui-monospace, monospace; }
+  .alt { margin: 0 0 10px; } label { display: flex; justify-content: space-between; align-items: baseline; color: var(--muted); font-size: 14px; } output { color: var(--fg); font: 700 21px/1.25 'IBM Plex Sans', sans-serif; font-variant-numeric: tabular-nums; }
   div div { display: flex; align-items: center; gap: 8px; } input { flex: 1; min-width: 0; height: 44px; accent-color: var(--cyan); touch-action: pan-y; } button { width: 44px; padding: 0 !important; }
 </style>
