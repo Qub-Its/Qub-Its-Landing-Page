@@ -12,7 +12,7 @@ import { applyScenario, setCrosswind } from '../src/labs/c172/lib/scenarios.js';
 import { step } from '../src/labs/c172/lib/sim.js';
 import { RUNWAY } from '../src/labs/c172/lib/world.js';
 import { PARTS } from '../src/labs/c172/content/parts.js';
-import { cameraOffset, CAMERAS, groundDrop, poseFrom, rotate, towerFov } from '../src/labs/c172/view3d/pose.js';
+import { cameraOffset, CAMERAS, groundDrop, liftOut, poseFrom, rotate, towerFov } from '../src/labs/c172/view3d/pose.js';
 import { createMemory, createFrame, DEFAULTS, mergeBindings, resolve, withProfile } from '../src/labs/shared/input/bindings.js';
 import { buildC172, setC172Controls } from '../src/labs/shared/three/c172.js';
 import { buildWindsock } from '../src/labs/shared/three/windsock.js';
@@ -96,7 +96,10 @@ check('nose up, right wing down, heading 090 faces east', () => {
 check('the wheels are on the ground at agl 0', () => { near(groundDrop({ agl: 0 }), GEAR_M, 1e-9); near(groundDrop({ agl: 100 }), GEAR_M + 30.48, 1e-9); assert.ok(Number.isFinite(groundDrop({}))); });
 check('cameras: behind and beside, turning with the heading; tower zoom bounded', () => {
   const [x, , z] = cameraOffset(CAMERAS.chase, 0); near(x, 0, 1e-9); assert.ok(z > 10); const e = cameraOffset(CAMERAS.chase, 90); assert.ok(e[0] < -10); assert.ok(cameraOffset(CAMERAS.side, 0)[0] > 10);
-  assert.ok(towerFov(50) <= 45 && towerFov(1e5) >= 1.5);
+  // From the tower the wing (11 m) fills at least a third of the height of the picture, up to 7 km away.
+  for (const m of [50, 600, 5900, 7000]) { const share = (2 * Math.atan(5.5 / m) * 180) / Math.PI / towerFov(m); assert.ok(towerFov(m) <= 45 && share > 0.33, `${m} m: ${share.toFixed(2)}`); }
+  // Nothing of the drawing goes under the ground; standing on its wheels it is not raised.
+  assert.ok(liftOut(poseFrom({}), GEAR_M) < 1e-9); assert.ok(liftOut(poseFrom({ pitch: -75 }), GEAR_M) > 0.5); assert.equal(liftOut(poseFrom({ pitch: -75 }), 100), 0);
 });
 const model = buildC172(THREE); model.updateMatrixWorld(true);
 const box = (o) => new THREE.Box3().setFromObject(o, true);
