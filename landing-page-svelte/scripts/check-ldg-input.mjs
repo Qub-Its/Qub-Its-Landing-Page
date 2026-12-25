@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { ACTIONS, parseTarget } from '../src/labs/shared/input/actions.js';
 import { deadzone, expo, normalizeAxis, radialDeadzone } from '../src/labs/shared/input/curves.js';
-import { createFrame, createMemory, DEFAULT_KEYS, DEFAULTS, loadStored, mergeBindings, resolve, saveStored, STANDARD_GAMEPAD, STORAGE_KEY, withProfile } from '../src/labs/shared/input/bindings.js';
+import { createFrame, createMemory, DEFAULT_KEYS, DEFAULTS, loadStored, mergeBindings, padBindings, reassign, resolve, saveStored, STANDARD_GAMEPAD, STORAGE_KEY, withProfile } from '../src/labs/shared/input/bindings.js';
 import { createInput } from '../src/labs/shared/input/input.js';
 import { applyInput, createApplied } from '../src/labs/ldg/lib/apply-input.js';
 import { createInitialState } from '../src/labs/ldg/lib/schema.js';
@@ -204,6 +204,10 @@ check('a switch or a choice that keeps the focus does not block the shortcuts, o
 check('letting go of the on-screen lever keeps its last position until it has been read', () => {
   const l = live(), p = l.input.pointerState; l.poll(); p.lever = 0.3; l.poll(); p.lever = 0; p.leverUp = true; assert.equal(l.poll().level.throttleAxis, 0); assert.equal(l.poll().level.throttleAxis, null);
 });
+check('a quick tap on an on-screen button counts once, even between two frames', () => {
+  const l = live(), p = l.input.pointerState; l.poll(); p.taps.add('gearToggle'); assert.deepEqual(l.poll().pressed, ['gearToggle']); assert.deepEqual(l.poll().pressed, []);
+  p.taps.add('gearToggle'); assert.deepEqual(l.poll().pressed, ['gearToggle']); l.poll(); p.taps.add('toga'); l.input.release(); assert.deepEqual(l.poll().pressed, []);
+});
 check('devices are listed and changes are announced; a browser that refuses is tolerated', () => {
   const l = live(); let n = 0; l.input.onchange(() => n++); l.poll(); assert.deepEqual(l.input.devices(), []); l.pads.push(pad(), null); l.poll(); assert.equal(n, 1);
   const [d] = l.input.devices(); assert.deepEqual([d.id, d.kind, d.axes.length, d.buttons.length], [FAKE, 'standard', 4, 17]); l.poll(); assert.equal(n, 1); l.pads.length = 0; l.poll(); assert.equal(n, 2);
@@ -225,6 +229,24 @@ check('new bindings apply at once, are stored, and can be reset', () => {
   l.pads[0].axes[3] = -1; key(l.target, 'keydown', 'KeyJ'); const f = l.poll(); assert.equal(f.axes.pitch, 1); assert.deepEqual(f.pressed, ['toga']);
   const again = live({ storage: st }); again.pads.push(l.pads[0]); assert.equal(again.poll().axes.pitch, 1); again.input.resetBindings(); assert.equal(again.poll().axes.pitch, 0); assert.deepEqual(loadStored(st).devices, {});
   assert.throws(() => l.input.setBinding({ device: 'keyboard', type: 'key', code: 'KeyJ' }, 'nope'));
+});
+check('a stick without the standard layout: every control can be bound by moving it, and it survives a reload', () => {
+  const st = storage(), l = live({ storage: st }), stick = pad({ 5: -1 }, {}, { id: 'Stick', mapping: '', axes: [0, 0, 0, -1, 0, -1] }); l.pads.push(stick); l.poll();
+  const axis = (index) => ({ device: 'Stick', type: 'axis', index }), button = (index) => ({ device: 'Stick', type: 'button', index });
+  l.input.assign('Stick', ['pitch'], axis(1), { invert: true }); l.input.assign('Stick', ['roll'], axis(0));
+  l.input.assign('Stick', ['throttleAxis'], axis(3), { rest: -1, min: -1, max: 1 }); l.input.assign('Stick', ['brakeL'], axis(5), { rest: -1, min: -1, max: 1 }); l.input.assign('Stick', ['reverse'], button(4));
+  stick.axes = [1, -1, 0, 0, 0, 0]; stick.buttons[4] = { pressed: true, value: 1 };
+  for (const x of [l, live({ storage: st })]) { if (x !== l) x.pads.push(stick); const f = x.poll(); assert.deepEqual([f.axes.pitch, f.axes.roll, f.level.throttleAxis, f.hold.reverse], [1, 1, 0.5, true]); near(f.level.brakeL, 0.47, 0.03); }
+  l.input.assign('Stick', ['pitch'], axis(4)); const own = l.input.padBindings('Stick'); assert.equal(own.axes[1], null); assert.equal(own.axes[4].action, 'pitch');
+  l.input.assign('Stick', ['reverse'], null); assert.equal(l.poll().hold.reverse, false);
+});
+check('moving an action to another button leaves the replay on its button and one control per action', () => {
+  const ids = (b) => [b ?? []].flat(), moved = reassign(STANDARD_GAMEPAD, ['reverse'], { type: 'button', index: 0 });
+  assert.deepEqual(moved.buttons[4], ['throttleDown', 'replaySlower']); assert.deepEqual(moved.buttons[0], ['reverse', 'replayToggle', 'replayPlay']);
+  const toYaw = reassign(STANDARD_GAMEPAD, ['yaw'], { type: 'axis', index: 2 }, { min: -1, max: 1, rest: 0 }); assert.deepEqual([toYaw.buttons[6], toYaw.buttons[7], ids(toYaw.axes[2].action)], [null, null, ['yaw']]);
+  const roll = reassign(STANDARD_GAMEPAD, ['roll'], { type: 'axis', index: 2 }); assert.equal(roll.axes[0].action, 'replayScrub');
+  const l = live(); l.pads.push(pad()); l.poll(); l.input.assign(FAKE, ['gearToggle'], { device: FAKE, type: 'button', index: 3 });
+  const now = padBindings(DEFAULTS, l.input.bindings, FAKE, 'standard'); assert.deepEqual([ids(now.buttons[3]), ids(now.buttons[14]), now.buttons[5]], [['gearToggle'], ['replayPrevEvent'], STANDARD_GAMEPAD.buttons[5]]);
 });
 check('destroy() stops listening', () => { const l = live(); l.input.destroy(); key(l.target, 'keydown', 'KeyG'); assert.deepEqual(l.poll().pressed, []); });
 

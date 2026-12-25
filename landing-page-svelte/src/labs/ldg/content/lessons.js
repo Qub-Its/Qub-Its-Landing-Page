@@ -16,7 +16,6 @@ import { RUNWAY } from '../lib/sim.js';
  * @property {boolean} [autoIdle]             the lesson takes the thrust off at 20 ft
  * @property {number} [goAroundFt]            height at which a go-around ends the run
  * @property {string[]} uses                  actions to remember (ids of content/controls.js)
- * @property {boolean} [keys]                 needs controls that the touch screen does not have yet
  * @property {L10n} name
  * @property {L10n} task
  * @property {L10n} why
@@ -157,7 +156,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'rollout', level: 1, scenario: 'final15', start: { nm: 1 }, uses: ['reverse', 'throttleIdle', 'pitch'], keys: true, pilot: 'land',
+    id: 'rollout', level: 1, scenario: 'final15', start: { nm: 1 }, uses: ['reverse', 'throttleIdle', 'pitch'], pilot: 'land',
     name: { es: 'Frenar en la pista', en: 'Stop on the runway' },
     task: { es: 'Aterriza, usa la reversa, quítala antes de bajar de 50 kt y deja el avión parado en la pista.', en: 'Land, use reverse, take it off before you slow below 50 kt and stop the aircraft on the runway.' },
     why: { es: 'La reversa ayuda más cuanto más rápido vas, por eso se pone nada más tocar. A baja velocidad apenas frena y puede levantar suciedad hacia los motores. Solo funciona en tierra y con el empuje a ralentí.', en: 'Reverse helps most at high speed, so it goes on right after touchdown. At low speed it hardly brakes and can throw dirt into the engines. It only works on the ground with the thrust at idle.' },
@@ -177,7 +176,7 @@ export const LESSONS = [
   },
   // ---- level 3: decisions and wind
   {
-    id: 'goAround', level: 2, scenario: 'unstable', goAroundFt: 3000, uses: ['toga', 'pitch', 'flapsUp', 'gearToggle'], keys: true, pilot: 'goAround',
+    id: 'goAround', level: 2, scenario: 'unstable', goAroundFt: 3000, uses: ['toga', 'pitch', 'flapsUp', 'gearToggle'], pilot: 'goAround',
     name: { es: 'Irse al aire', en: 'Go around' },
     task: { es: 'Llegas alto y rápido. Cuando el aviso lo diga, empuje máximo, morro arriba, un punto menos de flaps y tren arriba.', en: 'You arrive high and fast. When the prompt says so: full thrust, nose up, one step less flap and gear up.' },
     why: { es: 'Si a 500 ft la velocidad, la senda o el centro no están en su sitio, no se intenta arreglar: se vuelve a subir y se repite. Es una maniobra normal, no un fracaso. Primero se sube y después se recoge el tren.', en: 'If the speed, the glide path or the centre line is not right at 500 ft, you do not try to save it: you climb away and try again. It is a normal manoeuvre, not a failure. You climb first and raise the gear after that.' },
@@ -199,7 +198,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'crosswind', level: 2, scenario: 'xwind10', start: { nm: 1.5, wind: [160, 15, 0] }, rudderAssist: false, uses: ['yaw', 'roll', 'throttleIdle', 'pitch'], keys: true, pilot: 'land',
+    id: 'crosswind', level: 2, scenario: 'xwind10', start: { nm: 1.5, wind: [160, 15, 0] }, rudderAssist: false, uses: ['yaw', 'roll', 'throttleIdle', 'pitch'], pilot: 'land',
     name: { es: 'Viento cruzado', en: 'Crosswind' },
     task: { es: 'Con 15 kt desde la derecha y sin ayuda de timón, toca con el morro a menos de 3° de tu trayectoria.', en: 'With 15 kt from the right and no rudder assist, touch down with the nose within 3° of your track.' },
     why: { es: 'Durante la bajada el morro apunta hacia el viento para no salirse del centro. Justo antes de tocar se alinea con los pedales, y se inclina un poco el ala hacia el viento para que no te empuje.', en: 'On the way down the nose points into the wind so that you stay on the centre line. Just before touchdown you line it up with the pedals, and lower the wing a little into the wind so that it does not push you.' },

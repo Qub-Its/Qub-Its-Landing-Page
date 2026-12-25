@@ -2,7 +2,7 @@
 // The simulation runs on a plain object (`live`): stepping a $state proxy 120 times per second would cost most of the
 // simulation budget. `flight` is its reactive mirror, refreshed once per rendered frame.
 import { createInitialState } from './schema.js';
-import { DT, step } from './sim.js';
+import { DT, setAutobrake, step } from './sim.js';
 import { PILOTS } from './pilot.js';
 import { applyInput, createApplied } from './apply-input.js';
 import { createEvents } from './events.js';
@@ -24,7 +24,7 @@ const SHOWN = new Set(FIELDS);
 export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type {string} */ (k)) ? shown[/** @type {string} */ (k)] : t[k]) });
 
 /** Which device acted last, which usable controller there is, whether there is one without bindings, how many runs have been loaded, and whether the reference pilot flies. */
-export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), otherPad: false, runs: 0, pilot: false });
+export const control = $state({ device: /** @type {'keyboard'|'gamepad'|'pointer'} */ ('keyboard'), pad: /** @type {string|null} */ (null), otherPad: false, /** its controls have been changed */ custom: false, runs: 0, pilot: false });
 
 /** @type {Set<(s: typeof live, dt: number) => void>} */
 const tickers = new Set();
@@ -102,10 +102,11 @@ export function stop() {
 /** Restarts the timing and the blend after the state has been replaced. */
 export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(live, cur); publish(); }
 /** Puts the aircraft at the start of a scenario. @param {string} [id] @param {number} [seed] of the gusts
- *  @param {{ start?: Partial<import('./scenarios.js').Start>, goAroundFt?: number }} [lesson] what a lesson changes */
-export function loadScenario(id = 'final15', seed = 1, { start: change, goAroundFt } = {}) {
+ *  @param {{ start?: Partial<import('./scenarios.js').Start>, goAroundFt?: number, autobrake?: 'OFF'|'LO'|'MED' }} [lesson] what a lesson or the settings change */
+export function loadScenario(id = 'final15', seed = 1, { start: change, goAroundFt, autobrake } = {}) {
   applyScenario(live, id, seed, change);
   if (goAroundFt) live.goAroundFt = goAroundFt;
+  if (autobrake) setAutobrake(live, autobrake);
   Object.assign(flight.wind, live.wind);
   releaseKeys(); applied = createApplied(); events.reset(); tape.begin(live); control.runs++;
   resync();

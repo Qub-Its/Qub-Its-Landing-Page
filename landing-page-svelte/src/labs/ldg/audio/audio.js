@@ -108,11 +108,11 @@ export function createAudio(ctx) {
 
   const m = mix({ ias: 0, n1: 20, gs: 0, gear: 1, flaps: 4, spoilers: 0, rev: 0, onGround: false }, /** @type {any} */ ({}));
   const to = (param, v, tau = 0.08) => param.setTargetAtTime(v, ctx.currentTime, tau);
-  let audible = false, playing = false, muted = false;
+  let audible = false, playing = false, muted = false, volume = 1;
   const apply = () => {
     const on = playing && !muted;
     if (on === audible) return;
-    audible = on; to(out.gain, on ? 0.8 : 0, on ? 0.12 : 0.03);
+    audible = on; to(out.gain, on ? 0.8 * volume : 0, on ? 0.12 : 0.03);
   };
   return {
     ready,
@@ -120,6 +120,8 @@ export function createAudio(ctx) {
     blocked: () => ctx.state !== 'running',
     resume: () => ctx.resume().catch(() => {}),
     setMuted(b) { muted = b; apply(); },
+    /** @param {number} v 0…1 */
+    setVolume(v) { if (v === volume) return; volume = v; if (audible) to(out.gain, 0.8 * v); },
     /** Sound only while the aircraft is flying (or rolling). */
     setPlaying(b) { playing = b; apply(); },
     /** Once per frame. @param {any} s */

@@ -12,6 +12,8 @@
   import Coach from './components/Coach.svelte';
   import LessonEnd from './components/LessonEnd.svelte';
   import CockpitHud from './components/CockpitHud.svelte';
+  import { prefs } from './lib/prefs.svelte.js';
+  import { createQuality, PIXELS } from './lib/quality.js';
   import { createPerf } from './lib/perf.js';
   import { RUNWAY } from './lib/sim.js';
   import Briefing from './components/Briefing.svelte';
@@ -28,7 +30,9 @@
 
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug'), autopilot = params.get('autopilot') === '1';
-  const quality = { low: 1, med: 1.5, high: 2 }[params.get('quality') ?? ''] ?? 2;
+  const fixedQuality = /** @type {keyof typeof PIXELS|null} */ (Object.hasOwn(PIXELS, params.get('quality') ?? '') ? params.get('quality') : null);
+  const quality = $derived(fixedQuality ?? prefs.quality);
+  let sharpness = createQuality();
   const feedbackKey = import.meta.env.VITE_WEB3FORMS_FEEDBACK_KEY;
   const coarse = matchMedia('(pointer: coarse)').matches;
 
@@ -37,7 +41,7 @@
   let status = $state(/** @type {'loading'|'ready'|'nowebgl'|'error'} */ ('loading'));
   let portrait = $state(false);
   let perfView = $state(/** @type {any} */ (null));
-  const mode = $derived(session.mode);
+  const mode = $derived(session.mode), touch = $derived(coarse || prefs.touch);
 
   /** @type {Awaited<ReturnType<typeof import('./view3d/world3d.js').createWorldView>> | null} */
   let view = null;
@@ -46,7 +50,7 @@
   const input = createInput({ target: window, profile: PROFILE });
   const perf = createPerf();
   const cockpit = createCockpit({ view: params.get('view'), captions: t.captions, lang });
-  const opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
+  const opts = { horizonLock: false }, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
   const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
   let pixelRatio = 1, frames = 0, lastT = 0, aspect = 1;
 
@@ -94,14 +98,20 @@
   function resize() {
     if (!stage) return;
     const w = stage.clientWidth, h = stage.clientHeight;
-    pixelRatio = Math.min(devicePixelRatio || 1, quality); aspect = w / h; portrait = h > w;
+    pixelRatio = Math.min(devicePixelRatio || 1, PIXELS[quality]) * (quality === 'auto' ? sharpness.scale : 1); aspect = w / h; portrait = h > w;
     view?.resize(w, h, pixelRatio);
   }
+
+  $effect(() => { void quality; untrack(() => { sharpness = createQuality(); resize(); }); });
+
+  // The settings load when they are first opened; the flight is already stopped there.
+  let Settings = $state.raw(/** @type {any} */ (null)), settings = $state(false);
+  function openSettings() { import('./components/Settings.svelte').then((m) => { Settings = m.default; if (session.mode !== 'flying' && session.mode !== 'replay') settings = true; }).catch(() => {}); }
 
   /** Mode in which the help was opened, or null while it is closed. The flight or the replay waits meanwhile. */
   let help = $state(/** @type {string|null} */ (null));
   function openHelp() {
-    if (help || status !== 'ready') return;
+    if (help || settings || status !== 'ready') return;
     help = session.mode;
     if (help === 'flying') pause(); else if (help === 'replay') film.replay.playing = false;
   }
@@ -118,7 +128,7 @@
     const f = inputFrame();
     if (!f || status !== 'ready') return;
     // Escape closes the dialog and nothing else; the pause button of a controller closes the help too.
-    const talking = !!help || !!document.querySelector('#fbDialog[open]');
+    const talking = !!help || settings || !!document.querySelector('#fbDialog[open]');
     if (help && dialog && f.pressed.includes('pause')) closeHelp();
     if (talking || dialog) { dialog = talking || f.pressed.length > 0; return; }
     if (session.mode === 'replay') { filmCommand(f.pressed); return; }
@@ -138,13 +148,14 @@
     if (session.mode === 'replay') { playback(); perf.add(cost.frame, performance.now() - cost.start, cost.sim); overlay(); return; }
     if (view && placed !== activeAirport()) view.place(placed = activeAirport());
     before = performance.now();
-    shot.fov = cockpit.update(s, session.mode === 'flying', aspect, true);
+    shot.fov = cockpit.update(s, session.mode === 'flying', aspect, true); opts.horizonLock = prefs.horizonLock;
     if (view) {
       const sample = frameSample();
       eyePose(/** @type {any} */ (sample), cockpit.look, opts, eye);
       view.render(/** @type {any} */ (sample), shot);
     }
     if (session.mode === 'flying') {
+      if (quality === 'auto' && sharpness.update(cost.frame)) resize();
       if (flight.t < lastT) perf.reset();
       lastT = flight.t;
       perf.add(cost.frame, performance.now() - cost.start, cost.sim);
@@ -170,7 +181,7 @@
     if (stage) ro.observe(stage);
     const lost = () => { pause(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
-    const offPads = input.onchange(() => { const pads = input.devices(); control.pad = pads.find((d) => d.kind === 'standard')?.id ?? null; control.otherPad = !control.pad && pads.length > 0; });
+    const offPads = input.onchange(() => { const pads = input.devices(), own = (/** @type {string} */ id) => { const b = input.bindings.devices[id]; return !!b && [...Object.values(b.axes), ...Object.values(b.buttons)].some(Boolean); }; control.pad = pads.find((d) => d.kind === 'standard' || own(d.id))?.id ?? null; control.otherPad = !control.pad && pads.length > 0; control.custom = !!control.pad && own(control.pad); });
     const onFull = () => { if (!isFullscreen()) pause(); };
     document.addEventListener('fullscreenchange', onFull); document.addEventListener('visibilitychange', onVisible);
     start();
@@ -193,7 +204,7 @@
 <!-- Safari starts the sound only inside the click itself; the buttons have already acted when it gets here. -->
 <svelte:window onkeydown={onhelpkey} onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
-<main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
+<main class="stage" bind:this={stage} data-mode={mode} data-touch={touch || undefined} data-status={status}>
   <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
 
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
@@ -201,6 +212,7 @@
     <a href={t.backHref}>{t.back}</a><strong>{t.title}</strong>
     <nav aria-label={t.nav}><a href={t.pfdHref}>PFD →</a><a href={t.mcduHref}>MCDU →</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
     <button type="button" class="help-open" onclick={openHelp}><b aria-hidden="true">?</b> {t.help.open}</button>
+    {#if status === 'ready' && mode !== 'debrief'}<button type="button" class="help-open" onclick={openSettings}>{t.settings}</button>{/if}
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
   </header>
 
@@ -211,7 +223,7 @@
       <div><span>{t.readout.vs}</span><b>{int(Math.round(s.vs / 10) * 10)}</b><i>ft/min</i></div>
       <div class="thrust"><span>{t.readout.thrust}</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? t.readout.idle : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
     </section>
-    <Coach {t} {lang} {coarse} />
+    <Coach {t} {lang} coarse={touch} />
     <CockpitHud {cockpit} {t} onhelp={openHelp} />
   {/if}
 
@@ -224,19 +236,20 @@
   {:else if mode === 'replay'}
     {#if late}<late.ReplayBar {lang} {values} help={t.help.open} onhelp={openHelp} />{/if}
   {:else if mode === 'flying'}
-    {#if coarse}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
+    {#if touch}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
     <section class="card" class:wide={mode === 'debrief' || (mode === 'briefing' && session.lesson !== null)}>
-      {#if mode === 'briefing'}<Briefing {t} {lang} {coarse} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
+      {#if mode === 'briefing'}<Briefing {t} {lang} coarse={touch} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} onsettings={openSettings} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}
 
-  {#if coarse && portrait && !session.portraitOk && status === 'ready' && mode !== 'replay'}
+  {#if coarse && portrait && !session.portraitOk && status === 'ready' && mode !== 'replay' && mode !== 'flying'}
     <p class="rotate" role="status"><span>{t.rotate}</span><button type="button" onclick={dismissRotate}>{t.dismiss}</button></p>
   {/if}
 
-  {#if help}<HelpDialog {t} {lang} {coarse} from={help} onclose={closeHelp} />{/if}
+  {#if settings && Settings}<Settings {lang} {cockpit} {input} {coarse} onclose={() => (settings = false)} />{/if}
+  {#if help}<HelpDialog {t} {lang} coarse={touch} from={help} onclose={closeHelp} />{/if}
 
   {#if debug && perfView}
     <pre class="perf">{perfView.fps.toFixed(1)} fps de media · {perfView.seconds.toFixed(0)} s

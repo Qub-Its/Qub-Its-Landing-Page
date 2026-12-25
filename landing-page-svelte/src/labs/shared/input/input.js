@@ -1,7 +1,7 @@
 // Shared input for the flight labs: keyboard, controllers, flight sticks and on-screen controls as named actions.
 // Call poll() once per animation frame, before stepping the simulation.
 import { parseTarget } from './actions.js';
-import { createFrame, createMemory, DEFAULTS, loadStored, mergeBindings, releaseMemory, resolve, saveStored, validate, withProfile } from './bindings.js';
+import { createFrame, createMemory, DEFAULTS, loadStored, mergeBindings, padBindings, reassign, releaseMemory, resolve, saveStored, validate, withProfile } from './bindings.js';
 import { createPads } from './gamepad.js';
 import { createKeyboard } from './keyboard.js';
 
@@ -21,12 +21,13 @@ export function createInput({ target, profile = {}, getGamepads = () => navigato
   /** @type {Set<() => void>} */
   const listeners = new Set();
   const changed = () => { for (const fn of listeners) fn(); };
-  /** Written by the on-screen controls; `buttons` holds action ids. leverUp = the finger has left the lever, whose last
+  /** Written by the on-screen controls; `buttons` holds action ids while they are held; `taps`, those just pressed, which last until
+   *  they have been read. leverUp = the finger has left the lever, whose last
    *  position still has to be read: a quick flick can end before the next frame. */
-  const pointerState = { stickX: 0, stickY: 0, lookX: 0, lookY: 0, lever: /** @type {number|null} */ (null), leverUp: false, rudder: 0, buttons: /** @type {Set<string>} */ (new Set()) };
+  const pointerState = { stickX: 0, stickY: 0, lookX: 0, lookY: 0, lever: /** @type {number|null} */ (null), leverUp: false, rudder: 0, buttons: /** @type {Set<string>} */ (new Set()), taps: /** @type {Set<string>} */ (new Set()) };
   const release = () => {
     keyboard.clear(); releaseMemory(memory);
-    pointerState.stickX = pointerState.stickY = pointerState.lookX = pointerState.lookY = pointerState.rudder = 0; pointerState.buttons.clear();
+    pointerState.stickX = pointerState.stickY = pointerState.lookX = pointerState.lookY = pointerState.rudder = 0; pointerState.buttons.clear(); pointerState.taps.clear();
   };
   const input = {
     /** While true, the page does not react to the keys that are bound (scrolling with the arrows, for example). */
@@ -38,6 +39,7 @@ export function createInput({ target, profile = {}, getGamepads = () => navigato
       if (pads.read()) changed();
       const keys = keyboard.read();
       resolve(bindings, { keys, pads: pads.pads, pointer: pointerState, t: nowMs }, memory, frame);
+      pointerState.taps.clear();
       if (pointerState.leverUp) { pointerState.lever = null; pointerState.leverUp = false; }
       if (listening) { listen(keys); return idle; }
       if (waiting) { if (isDown(waiting, keys)) return idle; waiting = null; }
@@ -66,6 +68,16 @@ export function createInput({ target, profile = {}, getGamepads = () => navigato
         const d = (next.devices[control.device] ??= { preset: pad?.mapping === 'standard' ? 'standard' : 'custom', axes: {}, buttons: {} });
         d[isAxis ? 'axes' : 'buttons'][control.index] = to;
       }
+      apply(next);
+    },
+    /** What each control of a connected controller does now. @param {string} id */
+    padBindings: (id) => padBindings(base, stored, id, pads.pads.find((p) => p.id === id)?.mapping ?? ''),
+    /** Moves actions to a control of that controller and takes them off the one they had. @param {string} id @param {string[]} actions
+     *  @param {{ type: 'axis'|'button', index: number }|null} control @param {Parameters<typeof reassign>[3]} [travel] */
+    assign(id, actions, control, travel) {
+      const change = reassign(input.padBindings(id), actions, control, travel), next = structuredClone(stored);
+      const d = (next.devices[id] ??= { preset: pads.pads.find((p) => p.id === id)?.mapping === 'standard' ? 'standard' : 'custom', axes: {}, buttons: {} });
+      Object.assign(d.axes, change.axes); Object.assign(d.buttons, change.buttons);
       apply(next);
     },
     resetBindings() { apply(null); },

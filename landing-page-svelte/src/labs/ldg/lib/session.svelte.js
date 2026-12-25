@@ -2,6 +2,7 @@
 // flight.svelte.js; this store starts, stops and restarts it.
 import { control, displayed, flight, loadScenario, onTick, recorder, setPilot, setSlow, pause as freeze, setAssist } from './flight.svelte.js';
 import { enterFullscreen, leaveFullscreen, setAwake } from './immersive.js';
+import { prefs } from './prefs.svelte.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { SCENARIO_LIST } from './scenarios.js';
 import { scoreLanding } from './scoring.js';
@@ -85,7 +86,7 @@ function load() {
   const lesson = lessonById(session.lesson);
   setRunway(activeAirport().runway);
   setAssist({ rudder: lesson ? lesson.rudderAssist !== false : session.rudderAssist });
-  loadScenario(lesson?.scenario ?? session.scenario, session.seed, lesson ?? undefined);
+  loadScenario(lesson?.scenario ?? session.scenario, session.seed, lesson ?? (session.demo || forced ? undefined : { start: prefs.athr ? {} : { athr: false }, autobrake: prefs.autobrake }));
 }
 
 // ---- lessons ----

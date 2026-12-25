@@ -42,6 +42,9 @@ export const CONTROLS = [
   ] },
 ];
 
+/** Actions with a button on the touch screen; the stick, the lever and the pedals are apart. */
+export const TOUCH_KEYS = /** @type {const} */ (['athrToggle', 'autobrakeCycle', 'spoilersArm', 'gearToggle', 'flapsUp', 'flapsDown', 'toga', 'brake', 'reverse', 'pause']);
+
 const KEY = { ArrowDown: '↓', ArrowUp: '↑', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Escape: 'Esc' };
 const NAMES = {
   es: { shift: 'Mayús', Space: 'Espacio', Enter: 'Intro', stick: 'Palanca izq.', twice: 'dos veces', dpad: 'Cruceta' },

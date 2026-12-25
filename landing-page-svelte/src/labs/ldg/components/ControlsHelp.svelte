@@ -11,4 +11,4 @@
   <section><h2>{t.gamepad}</h2>{@render rows(t.pad)}</section>
 </div>
 <div class="actions"><button type="button" onclick={onhelp}>{t.more}</button></div>
-<p class="hint">{control.pad ? t.padFound : control.otherPad ? t.padOther : t.padHint}</p>
+<p class="hint">{control.custom ? t.padCustom : control.pad ? t.padFound : control.otherPad ? t.padOther : t.padHint}</p>

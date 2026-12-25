@@ -16,6 +16,9 @@ import { DT, RUNWAY, setFlaps, setGear, setLever, setReverse, setStick, step, wh
 import { createTape, LDG_FIELDS } from '../src/labs/ldg/lib/tape.js';
 import { AC } from '../src/labs/ldg/lib/aircraft-a320.js';
 import { papiState } from '../src/labs/shared/world/runway.js';
+import { cleanPrefs } from '../src/labs/ldg/lib/settings.js';
+import { createQuality } from '../src/labs/ldg/lib/quality.js';
+import { TOUCH_KEYS } from '../src/labs/ldg/content/controls.js';
 import { createRecorder } from '../src/labs/shared/replay/recorder.js';
 import { DEFAULT_KEYS, STANDARD_GAMEPAD } from '../src/labs/shared/input/bindings.js';
 
@@ -58,6 +61,23 @@ check('both languages are complete and every label has a name', () => {
   }
   const shape = (o) => (Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, shape(v)])) : typeof o);
   assert.deepEqual(shape(UI.es), shape(UI.en));
+});
+
+check('a phone can do everything that the lessons ask for', () => {
+  const screen = new Set([...TOUCH_KEYS, 'pitch', 'roll', 'yaw', 'throttleUp', 'throttleDown', 'throttleIdle']);
+  for (const l of LESSONS) { for (const a of l.uses) assert.ok(screen.has(a), `${l.id}: ${a}`); for (const c of l.cues) if (c.use) { const r = rows.find((x) => x.keys?.includes(USES[c.use].key)); assert.ok(does(r).some((a) => screen.has(a)), `${l.id}: ${c.use}`); } }
+});
+console.log('Settings');
+check('preferences: rubbish becomes the default, what is valid stays', () => {
+  const d = cleanPrefs({}); assert.deepEqual(d, { athr: true, autobrake: 'MED', quality: 'auto', fov: 0, horizonLock: false, volume: 1, touch: false });
+  assert.deepEqual(cleanPrefs({ assists: { athr: false, autobrake: 'LO' }, quality: 'low', fov: 12, horizonLock: true, volume: 0.4, touch: true }), { athr: false, autobrake: 'LO', quality: 'low', fov: 12, horizonLock: true, volume: 0.4, touch: true });
+  assert.deepEqual(cleanPrefs({ assists: 3, quality: 'ultra', fov: 900, horizonLock: 1, volume: 'x', touch: 'on' }), { ...d, fov: 20 });
+});
+check('automatic quality: lowers the sharpness only while that makes the picture faster', () => {
+  const run = (msAt, s = 30) => { const q = createQuality(); let t = 0; while (t < s * 1000) { const ms = msAt(q.scale); q.update(ms); t += ms; } return q.scale; };
+  assert.equal(run(() => 16.7), 1, 'fast enough'); const slow = run((k) => 8 + 32 * k * k); assert.ok(slow < 0.75 && slow >= 0.4, `${slow}`);
+  assert.equal(run(() => 33.3), 1, 'a phone held at 30 frames gains nothing: it stays sharp'); assert.ok(run((k) => 200 * k * k) >= 0.4);
+  const q = createQuality(); for (let i = 0; i < 40; i++) q.update(i % 2 ? 900 : 16); assert.equal(q.scale, 1, 'loading hiccups do not count');
 });
 
 console.log('Lessons');

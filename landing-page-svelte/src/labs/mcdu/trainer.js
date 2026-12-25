@@ -1147,7 +1147,7 @@ const STATIC_EN={
  subtitle:'Interactive Multipurpose Control & Display Unit simulator · fictional navigation data',
  explain:'? Explain mode',explainTitle:'When on, pressing a key explains it instead of running it',
  reset:'Reset MCDU',guide:'Guide',exercises:'Exercises',back:'← Qub-its',
- glossary:'Glossary',intro:'Intro',introTitle:'Watch cockpit intro',glSearch:'Search terms',glEmpty:'No results.',close:'Close',
+ glossary:'Glossary',landing:'Landing →',intro:'Intro',introTitle:'Watch cockpit intro',glSearch:'Search terms',glEmpty:'No results.',close:'Close',
  simLabel:'Simulator',screenLabel:'MCDU screen',panelLabel:'Guide and exercises',closePanel:'Close panel',
  kbdNote:'Physical keyboard: letters, numbers, <kbd>/</kbd> <kbd>.</kbd> <kbd>space</kbd> · <kbd>⌫</kbd> = CLR · <kbd>Delete</kbd> = clear all · arrows = ← → ↑ ↓',
  colors:'Screen colors',
@@ -1386,6 +1386,7 @@ function applyLanguage(){
   document.querySelectorAll('[data-i18n-attr]').forEach(el=>{ const [attr,key]=el.dataset.i18nAttr.split(':'); el.setAttribute(attr,STATIC_EN[key]); });
   lang.href='/labs/mcdu-trainer/'; lang.lang='es'; lang.textContent='ES'; lang.setAttribute('aria-label','Cambiar a español');
   back.href='/en/#labs';
+  document.getElementById('ldgLink').href='/en/labs/landing-trainer/';
 }
 
 applyLanguage(); buildHardware(); idleInspector(); renderLevels(); after();
