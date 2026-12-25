@@ -12,24 +12,24 @@ void main() {
   c.xy += position.xy * length(instanceMatrix[0].xyz);
   gl_Position = projectionMatrix * c;
 }`;
-const FRAG = `
+const frag = (/** @type {number[]} */ color) => `
 varying vec2 vUv; varying float vAlpha;
 void main() {
   float r = 2.0 * length(vUv - 0.5);
-  gl_FragColor = vec4(vec3(0.72, 0.74, 0.76), vAlpha * smoothstep(1.0, 0.1, r));
+  gl_FragColor = vec4(vec3(${color.slice(0, 3).map((v) => v.toFixed(2)).join(', ')}), vAlpha * ${(color[3] ?? 1).toFixed(2)} * smoothstep(1.0, 0.1, r));
   #include <colorspace_fragment>
 }`;
 const hash = (/** @type {number} */ n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 /**
  * World: three.js axes with x east, y up, −z north.
- * @param {any} THREE @param {number} [max] puffs at the same time
+ * @param {any} THREE @param {number} [max] puffs at the same time @param {number[]} [color] red, green, blue and how solid, 0 to 1
  * @returns {any} InstancedMesh; userData.update(contacts, t, wind) with contacts = [{ t, x, y, vx, vy, strength }] in metres east and north
  */
-export function buildSmoke(THREE, max = 64) {
+export function buildSmoke(THREE, max = 64, color = [0.72, 0.74, 0.76]) {
   const geo = new THREE.PlaneGeometry(1, 1), alpha = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
   geo.setAttribute('aAlpha', alpha);
-  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }), max), m = new THREE.Matrix4();
+  const mesh = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag(color), transparent: true, depthWrite: false }), max), m = new THREE.Matrix4();
   mesh.name = 'smoke'; mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.count = 0;
   mesh.userData.update = (contacts, t, wind = { x: 0, y: 0 }) => {
     let n = 0;

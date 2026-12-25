@@ -4,13 +4,21 @@
   // the no-WebGL path.
   import { onMount, untrack } from 'svelte';
   import { displayed as flight } from '../lib/flight.svelte.js';
+  import { FT } from '../lib/aircraft.js';
   import { UI } from '../i18n.js';
+  import { towerPosition } from '../view3d/pose.js';
 
   /** @type {{ lang: 'es'|'en', open: boolean, camera: string, oncamera: (id: string) => void, onclose: () => void }} */
   let { lang, open, camera, oncamera, onclose } = $props();
 
   const t = $derived(UI[lang]);
   const CAMS = ['chase', 'side', 'tower'];
+  // From the tower there is often only sky behind the aeroplane: how far and how high it is goes in words.
+  const far = $derived.by(() => {
+    if (camera !== 'tower') return '';
+    const at = towerPosition(), m = Math.hypot(at.x - flight.x, at.y - flight.y, flight.agl * FT - at.z), n = (/** @type {number} */ v, d = 0) => v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+    return `${m < 1852 ? `${n(Math.round(m / 50) * 50)} m` : `${n(m / 1852, 1)} NM`} · ${n(Math.round(flight.agl / 10) * 10)} ft ${t.towerUp}`;
+  });
   const camLabel = { chase: 'camChase', side: 'camSide', tower: 'camTower' };
 
   let canvas = $state(/** @type {HTMLCanvasElement|undefined} */ (undefined));
@@ -99,6 +107,7 @@
   <div class="ext3d-stage" bind:this={stage}>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <canvas bind:this={canvas} class:turnable={camera !== 'tower'} hidden={status === 'nowebgl' || status === 'error'} onpointerdown={look} onpointermove={look} onpointerup={drop} onpointercancel={drop}></canvas>
+    {#if far && status === 'ready'}<p class="ext3d-far">{far}</p>{/if}
     {#if status !== 'ready'}
       <div class="ext3d-msg">
         <p>{status === 'loading' ? t.ext3dLoading : status === 'nowebgl' ? t.ext3dNoWebgl : t.ext3dError}</p>
@@ -114,9 +123,11 @@
   @container (max-width: 340px) { .ext3d-title { display: none; } .ext3d-cams { margin-right: auto; } }
   .ext3d[hidden] { display: none; }
   .ext3d-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
-  .ext3d-title { font-family: var(--f-ui); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
+  .ext3d-title { font-family: var(--f-ui); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: auto; }
   .ext3d-cams { display: flex; gap: 4px; }
-  .ext3d-cam { font-family: var(--f-ui); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); padding: 4px 8px; cursor: pointer; }
+  .ext3d-far { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 4px 8px; font: 500 13px var(--f-ui); color: #fff; background: #0b0f12cc; border-radius: 4px; pointer-events: none; }
+  @media (pointer: coarse) { .ext3d-cam { min-height: 40px; } .ext3d-close { min-width: 40px; min-height: 40px; } }
+  .ext3d-cam { font-family: var(--f-ui); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); padding: 4px 8px; cursor: pointer; }
   .ext3d-cam[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: #06222a; }
   .ext3d-close { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 6px; cursor: pointer; }
   .ext3d-stage { position: relative; height: 260px; background: #3d86c6; }
