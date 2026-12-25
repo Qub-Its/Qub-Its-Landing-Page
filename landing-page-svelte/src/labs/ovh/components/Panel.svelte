@@ -2,7 +2,7 @@
   // The whole panel, flat: moved and brought closer with fingers, mouse or keyboard. Everything is drawn from panel.js.
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { engraving, frameBox, guardBox, guardParts, lampShapes, movingParts, svg, titles } from '../../shared/overhead/engraving.js';
+  import { engraving, frameBox, guardBox, guardParts, isRound, lampShapes, movingParts, svg, titles } from '../../shared/overhead/engraving.js';
   import { createGestures } from '../../shared/overhead/gestures.js';
   import { damp } from '../../shared/three/motion.js';
   /** @type {{ store: import('../lib/store.svelte.js').Store, t: any, names: boolean, parts: Record<string, [string, string]>, marks?: { id: string, good: boolean }[], pick?: ((id: string) => void)|null, frame?: boolean }} names: labels in sight; marks: things pointed at; pick: takes the taps, and nothing moves */
@@ -103,7 +103,7 @@
         {/if}{/each}
       </g>
     {/each}
-    {#each [...(frame && ui.item && !pick ? [{ id: ui.item, good: true }] : []), ...marks] as m, n (n)}{@const i = BY_ID[m.id]}{@const [w, h] = frameBox(i)}<rect class="mark" class:bad={!m.good} x={i.x - w / 2} y={i.y - h / 2 + wrap(i)} width={w} height={h} rx="1.5" />{/each}
+    {#each [...(frame && ui.item && !pick ? [{ id: ui.item, good: true }] : []), ...marks] as m, n (n)}{@const i = BY_ID[m.id]}{@const [w, h] = frameBox(i)}<rect class="mark" class:bad={!m.good} x={i.x - w / 2} y={i.y - h / 2 + wrap(i)} width={w} height={h} rx={isRound(i) ? w / 2 : 1.5} />{/each}
   </svg>
 </div>
 

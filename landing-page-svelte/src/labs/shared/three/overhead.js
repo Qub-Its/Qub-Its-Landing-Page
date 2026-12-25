@@ -3,7 +3,7 @@
 // the view is opened. Takes THREE as a parameter (needs BufferAttribute, BufferGeometry, Color, DoubleSide,
 // Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial).
 import { isIn } from '../overhead/panel.js';
-import { dialAngles, engraving, guardBox, isCage, lampShapes, paint, roundGauge } from '../overhead/engraving.js';
+import { dialAngles, engraving, guardBox, isCage, isRound, lampShapes, paint, roundGauge } from '../overhead/engraving.js';
 import { buildDeckShape, COL } from './deck-shape.js';
 import { damp } from './motion.js';
 import * as PART from './overhead-parts.js';
@@ -186,11 +186,13 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   const shadow = (/** @type {any} */ i, /** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ wide, more = 0) => { const l = Math.hypot(x1 - x0, y1 - y0); shade.setMatrixAt(slot[i.id], place(i, 0, LIFT.shadow).multiply(T.makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, 0)).multiply(R.makeRotationZ(Math.atan2(y1 - y0, x1 - x0))).multiply(T.makeScale(l + wide + more, wide, 1))); shade.instanceMatrix.needsUpdate = true; };
 
   // ---- Frame around the chosen item ----
-  const ring = add(new THREE.Mesh(geometry(new Array(72).fill(0)), new THREE.MeshBasicMaterial({ color: 0x4fd8ff })), 'frame'); ring.visible = false;
+  const TURN = 40, ring = add(new THREE.Mesh(geometry(new Array(TURN * 18).fill(0)), new THREE.MeshBasicMaterial({ color: 0x4fd8ff, side: THREE.DoubleSide })), 'frame'); ring.visible = false;
   /** @param {string|null} id */
   function choose(id) {
     const i = ITEMS.find((q) => q.id === id); ring.visible = !!i; if (!i) return;
-    const e = i.kind === 'toggle' ? 0.2 : i.kind === 'light' ? 1 : i.kind === 'korry' ? (i.guard ? 1.7 : 0.4) : i.kind === 'button' ? 0.4 : 1.8, t = 0.9, w = i.w + 2 * e, h = i.h + 2 * e, x = i.x - w / 2, y = i.y - h / 2, a = ring.geometry.attributes.position;
+    const e = i.kind === 'toggle' ? -0.4 : i.kind === 'light' ? 1 : i.kind === 'korry' ? (i.guard ? 1.7 : 0.4) : i.kind === 'button' ? 0.4 : 1.8, t = 0.9, w = i.w + 2 * e, h = i.h + 2 * e, x = i.x - w / 2, y = i.y - h / 2, a = ring.geometry.attributes.position;
+    a.array.fill(0); a.needsUpdate = true;
+    if (isRound(i)) { const r = i.w / 2, at = (/** @type {number} */ k, /** @type {number} */ q) => { const s = (k / TURN) * 2 * Math.PI; return point(i.plate, i.x + Math.sin(s) * q, i.y - Math.cos(s) * q, LIFT.frame); }; a.array.set(Array.from({ length: TURN }, (_, k) => [at(k, r), at(k + 1, r), at(k + 1, r + t), at(k, r), at(k + 1, r + t), at(k, r + t)]).flat(2)); return; }
     a.array.set([[x - t, y - t, w + 2 * t, t], [x - t, y + h, w + 2 * t, t], [x - t, y, t, h], [x + w, y, t, h]].flatMap(([p, q, r, u]) => quad(i.plate, p, q, r, u, LIFT.frame))); a.needsUpdate = true;
   }
 

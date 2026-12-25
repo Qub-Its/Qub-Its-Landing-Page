@@ -45,7 +45,7 @@
       {#if item}<p class="eyebrow">{place} · {words.kinds[item.called ?? item.kind]} <b>{item.label.replace(/\n/g, ' ')}</b></p><ItemCard {kit} {item} {parts} pick={(id) => { select(id); panel?.find(id); }} ui={ui} {lang} {...card} />{:else}<h2>{t.title}</h2><p>{t.intro}</p><p class="note">{t.how}</p>{/if}
       <p class="note">{t.start}:</p><div class="row">{#each Object.entries(t.presets) as [k, name] (k)}<button type="button" onclick={() => reset(/** @type {any} */ (k))}>{name}</button>{/each}</div>
       <p class="row"><a class="note" href={t.simHref}>{t.sim}</a></p>
-    {:else if mode === 'learn' && late.learn}<late.learn {store} tours={late.tours} {t} {lang} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} />
+    {:else if mode === 'learn' && late.learn}<late.learn {store} tours={late.tours} {t} {lang} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} whole={() => panel?.whole('fwd')} />
     {:else if mode === 'quiz' && late.quiz}<late.quiz {store} skip={aircraft.skip} {t} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} whole={() => panel?.whole('all')} bind:live={hidden} bind:marks bind:pick />
     {:else if mode === 'print' && late.print}<late.print {kit} {t} {lang} {parts} bind:o={sheet} />
     {:else}<p>{t.loading}</p>{/if}
