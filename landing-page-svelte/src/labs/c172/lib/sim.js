@@ -4,7 +4,7 @@
 import { sigma } from '../../shared/flight/atmosphere.js';
 import { classifySink } from '../../shared/flight/touchdown.js';
 import {
-  ALPHA0, ALPHA_STALL, CD0, CD_FLAP, CD_IDLE_PROP, CD_SLIP, FLAP_TRIM, FLAPS, FT, G, K_INDUCED, KT, MASS_KG, MU_BRAKE, MU_ROLL, RHO0, RPM,
+  ALPHA0, ALPHA_STALL, BETA_MAX, CD0, CD_FLAP, CD_IDLE_PROP, CD_SLIP, FLAP_TRIM, FLAPS, FT, G, K_INDUCED, KT, MASS_KG, MU_BRAKE, MU_ROLL, RHO0, RPM,
   THRUST_FULL, TOUCHDOWN, TRIM_ALPHA, V, VS_BY_FLAP, WEIGHT_N, WING_M2, YOKE_ALPHA, YOKE_PULL_EXTRA,
 } from './aircraft.js';
 import { AIRPORT, onRunway, RUNWAY } from './world.js';
@@ -52,11 +52,12 @@ export const phys = {
 /** Stall speed at the present load factor, KIAS. */
 export const stallSpeed = (/** @type {C172State} */ s) => byFlap(VS_BY_FLAP, s.flaps) * Math.sqrt(Math.max(0, s.g));
 
-/** What the model remembers between steps and is not part of the state. @type {WeakMap<object, {rollRate: number, fpaRate: number, rolled: number}>} */
+/** What the model remembers between steps and is not part of the state. @type {WeakMap<object, {rollRate: number, fpaRate: number, rolled: number, betaRate: number, vx: number, vy: number, sx: number, sy: number}>}
+ *  vx, vy = velocity over the ground, m/s; sx, sy = the part of it left over from before a lift-off or a touchdown, fading away */
 const memory = new WeakMap();
 function mem(s) {
   let m = memory.get(s);
-  if (!m) memory.set(s, (m = { rollRate: 0, fpaRate: 0, rolled: 0 }));
+  if (!m) memory.set(s, (m = { rollRate: 0, fpaRate: 0, rolled: 0, betaRate: 0, vx: 0, vy: 0, sx: 0, sy: 0 }));
   return m;
 }
 /** Forgets the rates (after the state has been replaced). */
@@ -79,10 +80,12 @@ export function step(s, dt) {
   s.flaps += clamp(s.flapSel - s.flaps, -5 * dt, 5 * dt);
   const pf = powerFraction(s), thrust = phys.thrustN(s);
 
-  // Rudder and ball: power turns the nose left, and rolling swings it the other way.
-  const demand = 0.5 * pf * clamp(1.4 - s.ias / 70, 0, 1) + (s.onGround ? 0 : 0.012 * m.rollRate);
+  // Rudder and ball: power turns the nose left, rolling swings it the other way, and on the wheels it turns into the wind.
+  const demand = 0.5 * pf * clamp(1.4 - s.ias / 70, 0, 1) + (s.onGround ? 0.025 * windFromLeft(s) * clamp(s.ias / 30, 0, 1) : 0.012 * m.rollRate);
   if (s.autoRudder) s.rudder = clamp(demand, -1, 1);
+  const slip = s.slip;
   s.slip += (clamp(demand - s.rudder, -1, 1) - s.slip) * lag(dt, 0.5);
+  m.betaRate = (BETA_MAX * (s.slip - slip)) / dt;
 
   if (s.onGround) roll(s, m, dt, thrust); else fly(s, m, dt, thrust);
 
@@ -117,7 +120,8 @@ function fly(s, m, dt, thrust) {
   m.fpaRate = clamp(gamDot / RAD, -40, 40);
   s.fpa = clamp(s.fpa + m.fpaRate * dt, -80, 80);
   const tas = clamp(v + ((thrust - drag) / MASS_KG - G * Math.sin(gam)) * dt, 5, 200 * KT / sr);
-  s.turnRate = clamp((lift * Math.sin(phi)) / (MASS_KG * v * Math.max(0.2, Math.cos(gam))) / RAD, -60, 60) - 2.5 * s.slip;
+  // The path bends with the bank and, slowly, with the slip; the nose does the same plus the change of sideslip.
+  s.turnRate = clamp((lift * Math.sin(phi)) / (MASS_KG * v * Math.max(0.2, Math.cos(gam))) / RAD, -60, 60) - 2.5 * s.slip - m.betaRate;
   s.hdg = wrap360(s.hdg + s.turnRate * dt);
   s.g = lift / WEIGHT_N;
 
@@ -137,10 +141,15 @@ function fly(s, m, dt, thrust) {
   if (s.agl <= 0) touch(s, m);
 }
 
-/** Moves by the air speed along the heading plus the wind. */
+const windFromLeft = (s) => s.wind.kt * Math.sin((s.hdg - s.wind.dir) * RAD);
+const headwind = (s) => s.wind.kt * Math.cos((s.wind.dir - s.hdg) * RAD);
+
+/** Moves by the air speed along the nose, turned by the sideslip, plus the wind. */
 function moveOver(s, along, dt) {
-  const h = s.hdg * RAD, w = s.wind.dir * RAD, wv = s.wind.kt * KT;
-  const vx = along * Math.sin(h) - wv * Math.sin(w), vy = along * Math.cos(h) - wv * Math.cos(w);
+  const m = mem(s), h = (s.hdg + BETA_MAX * s.slip) * RAD, w = s.wind.dir * RAD, wv = s.wind.kt * KT, keep = Math.exp(-dt / 1.5);
+  m.sx *= keep; m.sy *= keep;
+  const vx = along * Math.sin(h) - wv * Math.sin(w) + m.sx, vy = along * Math.cos(h) - wv * Math.cos(w) + m.sy;
+  m.vx = vx; m.vy = vy;
   s.x += vx * dt; s.y += vy * dt;
   const v = Math.hypot(vx, vy);
   s.gs = v / KT;
@@ -149,13 +158,15 @@ function moveOver(s, along, dt) {
 
 function touch(s, m) {
   const sink = Math.max(0, -s.vs), hit = classifySink(sink, TOUCHDOWN), kind = hit === 'crash' || onRunway(s.x, s.y) ? hit : 'off';
-  s.touchdown = { t: s.t, vs: sink, ias: s.ias, pitch: s.pitch, bank: s.bank, crab: angleDiff(s.hdg, RUNWAY.hdg), cross: -s.y, along: s.x,
+  s.touchdown = { t: s.t, vs: sink, ias: s.ias, pitch: s.pitch, bank: s.bank, crab: angleDiff(s.hdg, RUNWAY.hdg), cross: -s.y, along: s.x, drift: angleDiff(s.track, s.hdg),
     kind: kind === 'smooth' || kind === 'firm' || kind === 'hard' ? (s.pitch < -1 ? 'nose' : kind) : kind };
   s.alt = AIRPORT.elevFt; s.agl = 0;
   if (s.touchdown.kind === 'crash') { s.crashed = s.stalled ? 'stallGround' : 'hard'; return; }
   if (s.touchdown.kind === 'nose' || s.touchdown.kind === 'off') { s.crashed = s.touchdown.kind; return; }
   if (s.touchdown.kind === 'hard' && s.ias > 1.15 * byFlap(VS_BY_FLAP, s.flaps)) { s.fpa = 2; s.alt += 0.1; s.agl = 0.1; return; }
   s.onGround = true; s.fpa = 0; s.vs = 0; s.g = 1; s.turnRate = 0; m.rollRate = 0; m.fpaRate = 0; m.rolled = 0;
+  const ground = Math.max(0, s.tas - headwind(s)) * KT;
+  m.sx = m.vx - ground * Math.sin(s.hdg * RAD); m.sy = m.vy - ground * Math.cos(s.hdg * RAD);
 }
 
 function roll(s, m, dt, thrust) {
@@ -166,19 +177,29 @@ function roll(s, m, dt, thrust) {
   s.pitch = clamp(s.pitch + (up > 0 ? up : Math.min(up, -4)) * dt, 0, 12);
   s.aoa = s.pitch;
   const lift = phys.liftN(s), drag = phys.dragN(s), n = Math.max(0, WEIGHT_N - lift);
-  const headwind = s.wind.kt * KT * Math.cos((s.wind.dir - s.hdg) * RAD);
+  const ahead = headwind(s) * KT;
   const a = (thrust - drag - (MU_ROLL + MU_BRAKE * s.brake) * n) / MASS_KG;
-  const tas = Math.max(headwind, 0, s.tas * KT + a * dt), ground = tas - headwind;
+  const tas = Math.max(ahead, 0, s.tas * KT + a * dt), ground = tas - ahead;
+  // What is left of a sideways touchdown: the tyres scrub it off, and it swings the nose towards the path.
+  const keep = Math.exp(-dt / 0.5), h0 = s.hdg * RAD; m.sx *= keep; m.sy *= keep;
+  const swing = ground > 5 ? (1.5 * (m.sx * Math.cos(h0) - m.sy * Math.sin(h0))) / ground / RAD : 0;
   // Steering: the ball turns the nose; with the automatic rudder, the yoke steers.
   const steer = s.autoRudder ? 14 * s.yoke.roll * clamp(20 / Math.max(20, s.ias), 0.25, 1) : 0;
-  s.turnRate = (steer - 8 * s.slip * clamp(s.ias / 40, 0.2, 1)) * Math.min(1, ground / 2);
+  s.turnRate = (steer - 8 * s.slip * clamp(s.ias / 40, 0.2, 1)) * Math.min(1, ground / 2) + swing;
   s.hdg = wrap360(s.hdg + s.turnRate * dt);
-  s.bank -= s.bank * lag(dt, 0.2); m.rollRate = 0;
-  s.tas = tas / KT; s.ias = s.tas * sr; s.gs = ground / KT; s.track = s.hdg; s.vs = 0; s.fpa = 0; s.g = 1;
-  s.x += ground * Math.sin(s.hdg * RAD) * dt; s.y += ground * Math.cos(s.hdg * RAD) * dt;
+  // The upwind wing wants to rise: aileron into the wind keeps it down. The automatic rudder takes care of that too.
+  const cross = windFromLeft(s), side = Math.sign(cross);
+  const rise = s.autoRudder ? 0 : side * Math.max(0, Math.abs(cross) * 0.3 + side * s.yoke.roll * 6) * Math.min(1, (s.ias / 50) ** 2);
+  s.bank += (rise - s.bank) * lag(dt, 0.3); m.rollRate = 0;
+  s.tas = tas / KT; s.ias = s.tas * sr; s.gs = ground / KT; s.vs = 0; s.fpa = 0; s.g = 1;
+  m.vx = ground * Math.sin(s.hdg * RAD) + m.sx; m.vy = ground * Math.cos(s.hdg * RAD) + m.sy;
+  s.track = ground > 0.5 ? wrap360(Math.atan2(m.vx, m.vy) / RAD) : s.hdg;
+  s.x += m.vx * dt; s.y += m.vy * dt;
   // The first moments after a touchdown need a clear excess of lift, or a good landing would skip.
   if (lift > WEIGHT_N * (s.touchdown && m.rolled < 1.5 ? 1.15 : 1) && s.pitch > 2) {
     s.onGround = false; s.touchdown = null; s.fpa = 0.2; s.alt += 0.05; s.agl += 0.05; m.fpaRate = 0;
+    // It leaves the ground moving as it rolled; the wind takes it over in a moment.
+    const vx = m.vx, vy = m.vy; m.sx = m.sy = 0; moveOver(s, tas, 0); m.sx = vx - m.vx; m.sy = vy - m.vy; moveOver(s, tas, 0);
   } else if (s.gs > 20 && !onRunway(s.x, s.y)) s.crashed = 'off';
 }
 
@@ -206,7 +227,7 @@ export function refresh(/** @type {C172State} */ s) {
     s.g = lift / WEIGHT_N; s.turnRate = v > 1 ? (lift * Math.sin(phi)) / (MASS_KG * v * Math.cos(gam)) / RAD : 0;
   } else { s.vs = 0; s.g = 1; s.turnRate = 0; s.aoa = s.pitch; }
   s.vsiShown = s.vs;
-  moveOver(s, s.onGround ? v : v * Math.cos(gam), 0);
+  if (s.onGround) { s.gs = Math.max(0, s.tas - headwind(s)); s.track = s.hdg; } else moveOver(s, v * Math.cos(gam), 0);
   warnings(s);
   return s;
 }

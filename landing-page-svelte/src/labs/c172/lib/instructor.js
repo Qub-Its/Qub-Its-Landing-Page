@@ -1,25 +1,26 @@
 // The instructor: flies a target with the same yoke, throttle, trim and flaps the visitor has. It flies the
 // demonstrations, and the checks use it to prove that every lesson and manoeuvre can be flown. Pure JS.
 import { FLAPS, V, VS_BY_FLAP } from './aircraft.js';
-import { setBrake, setFlaps, setThrottle, setTrim, setYoke } from './sim.js';
+import { setBrake, setFlaps, setRudder, setThrottle, setTrim, setYoke } from './sim.js';
 import { glidepathDev, RUNWAY, runwayFrame } from './world.js';
 
 /**
- * @typedef {{ alt?: number, vs?: number, ias?: number, hdg?: number, bank?: number, bankMax?: number, throttle?: number, flaps?: number, hands?: boolean, vr?: number, brake?: number,
+ * @typedef {{ alt?: number, vs?: number, ias?: number, hdg?: number, bank?: number, bankMax?: number, throttle?: number, flaps?: number, hands?: boolean, align?: boolean, slip?: number, vr?: number, brake?: number,
  *   law?: 'cruise'|'climb'|'approach'|'flare'|'takeoff'|'stall'|'recover' }} Target
  *   cruise = altitude or vertical speed with the yoke, speed with the throttle; climb = speed with the yoke, throttle as given;
- *   hands = the yoke and the trim are left alone;
+ *   vr = rotation speed of the takeoff; brake = held on the ground (the flare brakes by itself);
+ *   hands = the yoke and the trim are left alone; align = nose along the runway with the pedals, the upwind wing low against
+ *   the drift; slip = ball held there with the pedals (forward slip), the bank keeping the heading; otherwise it is centred;
  *   approach = speed and glidepath to the runway; flare = land, brake and stop; takeoff = from the roll to the climb;
- *   vr = speed at which takeoff raises the nose; brake = held on the ground;
  *   stall = idle and hold altitude until it stalls; recover = lower the nose, full power, flaps up in stages
  */
-/** @typedef {{ pitch: number, roll: number, throttle: number, trim: number, flaps: number, brake: number }} Command */
+/** @typedef {{ pitch: number, roll: number, throttle: number, trim: number, flaps: number, brake: number, rudder: number }} Command */
 
 const RAD = Math.PI / 180;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const angleDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 
-/** Integrals of the running law, per state. @type {WeakMap<object, { law: string, t: number, pitch: number, path: number, thr: number, unstalled: number, ias: number, accel: number, frame: {along: number, cross: number} }>} */
+/** Integrals of the running law, per state. @type {WeakMap<object, { law: string, t: number, pitch: number, path: number, thr: number, unstalled: number, ias: number, accel: number, rudder: number, lean: number, frame: {along: number, cross: number} }>} */
 const memory = new WeakMap();
 
 /** @param {import('./schema.js').C172State} s @param {Target} target @param {number} dt @returns {Command} */
@@ -27,24 +28,37 @@ export function instructor(s, target, dt) {
   const law = target.law ?? 'cruise';
   let m = memory.get(s);
   // A jump in time means that the state has been replaced.
-  if (!m || Math.abs(s.t - m.t) > 0.5) memory.set(s, (m = { law: '', t: s.t, pitch: 0, path: s.fpa, thr: s.throttle, unstalled: 0, ias: s.ias, accel: 0, frame: { along: 0, cross: 0 } }));
+  if (!m || Math.abs(s.t - m.t) > 0.5) memory.set(s, (m = { law: '', t: s.t, pitch: 0, path: s.fpa, thr: s.throttle, unstalled: 0, ias: s.ias, accel: 0, rudder: s.rudder, lean: 0, frame: { along: 0, cross: 0 } }));
   if (m.law !== law) { m.law = law; m.path = s.fpa; m.thr = s.throttle; m.unstalled = 0; m.pitch = s.yoke.pitch; }
   m.t = s.t;
   m.accel += ((s.ias - m.ias) / dt - m.accel) * Math.min(1, dt / 0.5); m.ias = s.ias; // kt/s
   runwayFrame(s.x, s.y, m.frame);
 
-  const cmd = { pitch: 0, roll: 0, throttle: s.throttle, trim: s.trim, flaps: target.flaps ?? s.flapSel, brake: s.onGround ? target.brake ?? 0 : 0 };
+  const cmd = { pitch: 0, roll: 0, throttle: s.throttle, trim: s.trim, flaps: target.flaps ?? s.flapSel, brake: s.onGround ? target.brake ?? 0 : 0, rudder: s.rudder };
   if (target.hands) { cmd.throttle = clamp(target.throttle ?? s.throttle, s.throttle - 0.4 * dt, s.throttle + 0.4 * dt); return cmd; }
   const toRunway = law === 'approach' || law === 'flare';
 
+  // Pedals (they do nothing while the automatic rudder is on): nose along the runway, or the ball where it is wanted.
+  const align = !s.onGround && !!target.align;
+  const yaw = s.onGround || align ? angleDiff((align ? RUNWAY.hdg : target.hdg ?? RUNWAY.hdg) - (align ? 0 : clamp(m.frame.cross * 1.5, -10, 10)), s.hdg) * 0.1 : s.slip - (target.slip ?? 0);
+  m.rudder = clamp(m.rudder + yaw * (s.onGround ? 0.4 : align ? 0.8 : 1.5) * dt, -1, 1);
+  cmd.rudder = clamp(m.rudder + yaw - (s.onGround ? 0.12 : align ? 0.06 : 0) * s.turnRate, -1, 1);
+
   // Wings: heading → bank → yoke
   let bank = target.bank;
+  if (bank == null && (align || target.slip)) {
+    // The bank that stops the drift is not zero: it is found little by little.
+    const e = clamp(angleDiff(align ? RUNWAY.hdg - clamp(m.frame.cross * 0.6, -10, 10) : target.hdg ?? s.hdg, align ? s.track : s.hdg), -10, 10);
+    m.lean = clamp(m.lean + e * 0.6 * dt, -15, 15);
+    bank = clamp(m.lean + e * 1.4, -15, 15);
+  } else m.lean = s.bank;
   if (bank == null) {
     const hdg = toRunway ? RUNWAY.hdg - clamp(m.frame.cross * 0.25, -25, 25) : target.hdg;
     const max = target.bankMax ?? (law === 'flare' ? 5 : law === 'takeoff' ? 15 : 25);
-    bank = hdg == null ? 0 : clamp(angleDiff(hdg, s.hdg) * 1.5, -max, max);
+    bank = hdg == null ? 0 : clamp(angleDiff(hdg, toRunway || law === 'takeoff' ? s.track : s.hdg) * 1.5, -max, max);
   }
-  cmd.roll = s.onGround ? clamp(angleDiff((target.hdg ?? RUNWAY.hdg) - clamp(m.frame.cross * 1.5, -10, 10), s.hdg) * 0.2, -1, 1) : clamp((bank - s.bank) * 0.045, -0.8, 0.8);
+  if (s.onGround && !s.autoRudder) cmd.roll = clamp(s.wind.kt * Math.sin((s.wind.dir - s.hdg) * RAD) * 0.05, -1, 1); // aileron into the wind
+  else cmd.roll = s.onGround ? clamp(angleDiff((target.hdg ?? RUNWAY.hdg) - clamp(m.frame.cross * 1.5, -10, 10), s.hdg) * 0.2, -1, 1) : clamp((bank - s.bank) * 0.045, -0.8, 0.8);
 
   /** Yoke that brings the flight path to an angle; the trim wheel slowly takes what the hand is holding. */
   const holdPath = (fpa, trims = true, limit = 1) => {
@@ -115,5 +129,5 @@ export function instructor(s, target, dt) {
 
 /** Moves the controls of the simulation. @param {import('./schema.js').C172State} s @param {Command} cmd */
 export function applyCommand(s, cmd) {
-  setYoke(s, cmd.pitch, cmd.roll); setThrottle(s, cmd.throttle); setTrim(s, cmd.trim); setFlaps(s, cmd.flaps); setBrake(s, cmd.brake);
+  setYoke(s, cmd.pitch, cmd.roll); setThrottle(s, cmd.throttle); setTrim(s, cmd.trim); setFlaps(s, cmd.flaps); setBrake(s, cmd.brake); setRudder(s, cmd.rudder);
 }

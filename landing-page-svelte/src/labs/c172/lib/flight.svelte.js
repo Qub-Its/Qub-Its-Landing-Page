@@ -3,12 +3,13 @@
 // aeroplane use the functions below, never the mirror.
 import { createInitialState } from './schema.js';
 import * as sim from './sim.js';
-import { applyScenario, SCENARIO_LIST } from './scenarios.js';
+import { applyScenario, SCENARIO_LIST, setCrosswind, windById, WINDS } from './scenarios.js';
 import { blend, FIELDS, snapshot } from './interp.js';
 import { applyInput, createApplied } from './input-profile.js';
 
 const DT = 1 / 60, MAX_STEPS = 4, SETTINGS_KEY = 'qubits.c172.settings.v1';
 export const SCENARIOS = SCENARIO_LIST;
+export { WINDS };
 
 const live = applyScenario(createInitialState(), 'cruise');
 /** Reactive mirror of the state. */
@@ -22,19 +23,23 @@ export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type
 /** auto = the instructor has the controls; padLost = the controller in use has been unplugged. */
 export const control = $state({ auto: false, padLost: false });
 
-/** @returns {{ autoRudder: boolean, readouts: boolean, baroUnit: 'inHg'|'hPa' }} */
+/** @returns {{ autoRudder: boolean, readouts: boolean, baroUnit: 'inHg'|'hPa', wind: string, sound: boolean }} */
 function loadSettings() {
   let o = /** @type {any} */ ({}); // the figures are shown by default where the dials are small
   try { o = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') ?? {}; } catch { /* storage unavailable or damaged: defaults */ }
-  return { autoRudder: o.autoRudder !== false, readouts: o.readouts ?? matchMedia('(max-width: 700px)').matches, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg' };
+  return { autoRudder: o.autoRudder !== false, readouts: o.readouts ?? matchMedia('(max-width: 700px)').matches, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg', wind: windById(o.wind).id, sound: o.sound === true };
 }
 export const settings = $state(loadSettings());
 live.autoRudder = flight.autoRudder = settings.autoRudder;
-/** Stores the settings and applies them. */
+/** Stores the settings. */
 export function saveSettings() {
-  live.autoRudder = settings.autoRudder; publish();
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage unavailable: they last for this visit */ }
 }
+
+/** The visitor's choice of rudder, applied at once. */
+export function setAutoRudder(/** @type {boolean} */ on) { settings.autoRudder = on; restoreRudder(); saveSettings(); }
+/** Back to that choice after a lesson or manoeuvre that is flown with the pedals. */
+export function restoreRudder() { live.autoRudder = settings.autoRudder; publish(); }
 
 /** @type {Set<(s: typeof live, dt: number) => void>} */
 const tickers = new Set();
@@ -88,9 +93,9 @@ export function stop() { running = false; cancelAnimationFrame(raf); document.re
 
 /** Restarts the timing and the blend after the state has been replaced. */
 export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(live, cur); publish(); }
-/** Replaces the state: `fn` writes on the simulation itself. @param {(s: typeof live) => void} fn */
-export function setUp(fn) { live.paused = false; fn(live); live.autoRudder = settings.autoRudder; input?.release(); applied = createApplied(); control.padLost = false; resync(); }
-export function loadScenario(/** @type {string} */ id) { setUp((s) => applyScenario(s, id)); }
+/** Replaces the state: `fn` writes on the simulation itself, and may turn the automatic rudder off. @param {(s: typeof live) => void} fn */
+export function setUp(fn) { live.paused = false; live.autoRudder = settings.autoRudder; fn(live); input?.release(); applied = createApplied(); control.padLost = false; resync(); }
+export function loadScenario(/** @type {string} */ id) { setUp((s) => { applyScenario(s, id); setCrosswind(s, windById(settings.wind).cross); }); }
 export function pause(/** @type {boolean} */ on) { live.paused = on; if (!on) control.padLost = false; input?.release(); last = 0; publish(); }
 export function togglePause() { pause(!live.paused); }
 /** Called after every step with the simulation itself. @param {(s: typeof live, dt: number) => void} fn @returns {() => void} */

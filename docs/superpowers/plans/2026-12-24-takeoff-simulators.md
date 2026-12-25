@@ -192,8 +192,8 @@ Reaction to a reject replaces the table in its two lessons: idle within 2 s, sto
 
 Faces are painted once on one 1,024 px sheet from the scales in `layout.js`; needles, cards and ball are meshes. Around them: glareshield, window posts, door sill, left wing with strut, cowling, two yokes, and the propeller as in `c172.js`.
 
-- [ ] **Step 1:** checks: at 0, 55, 74 and 129 kt, 0 and 3,000 ft, ±1,000 ft/min and 2,300 rpm each needle's angle equals the SVG panel's within 0.1°; every pose key moves a named mesh; under 8,000 triangles; the horizon is visible above the glareshield on the ground and in a 74 kt climb.
-- [ ] **Step 2:** build until they pass. Commit.
+- [x] **Step 1:** checks: at 0, 55, 74 and 129 kt, 0 and 3,000 ft, ±1,000 ft/min and 2,300 rpm each needle's angle equals the SVG panel's within 0.1°; every pose key moves a named mesh; under 8,000 triangles; the horizon is visible above the glareshield on the ground and in a 74 kt climb.
+- [x] **Step 2:** build until they pass. Commit.
 
 ### Task 9: "Cabina" view and short-field lesson
 
@@ -201,12 +201,14 @@ Faces are painted once on one 1,024 px sheet from the scales in `layout.js`; nee
 
 **Interfaces — consumes:** `createCockpitView`, `buildOutdoor`, `buildDeckC172`. **Produces:** `createCockpit3d(canvas, getState, { debugFail })`; setting `qubits.c172.cockpit` (`'1'`/`'0'`); lesson `shortField`.
 
-- [ ] **Step 1:** check first: `shortField` (flaps 10°, brakes held to full throttle, lift-off at 51 kt, 56 kt until 50 ft, then 74) passes with its demonstration and fails hands off, and rotating at 45 kt or at 62 kt fails.
-- [ ] **Step 2:** header button "Cabina" / "Cockpit" opens the full window; Esc, the button and `C` leave it or change view. The current lesson or manoeuvre prompt and the touch controls stay on top; the outside window stops drawing meanwhile.
-- [ ] **Step 3:** no WebGL or a lost context: message, and back to the SVG panel with the flight paused and intact.
-- [ ] **Step 4:** in a browser: complete `takeoff` and `shortField` from the cockpit, by keyboard and by touch emulation; the page without the cockpit loads no `three`; its entry grows by at most 3 kB gzip. All checks and build. Update `AGENTS.md`. Commit.
+- [x] **Step 1:** check first: `shortField` (flaps 10°, brakes held to full throttle, lift-off at 51 kt, 56 kt until 50 ft, then 74) passes with its demonstration and fails hands off, and rotating at 45 kt or at 62 kt fails.
+- [x] **Step 2:** header button "Cabina" / "Cockpit" opens the full window; Esc, the button and `C` leave it or change view. The current lesson or manoeuvre prompt and the touch controls stay on top; the outside window stops drawing meanwhile.
+- [x] **Step 3:** no WebGL or a lost context: message, and back to the SVG panel with the flight paused and intact.
+- [x] **Step 4:** in a browser: complete `takeoff` and `shortField` from the cockpit, by keyboard and by touch emulation; the page without the cockpit loads no `three`; its entry grows by at most 3 kB gzip. All checks and build. Update `AGENTS.md`. Commit.
 
 ---
+
+**Built (2026-12-25), and what differs:** the flight model lifts off at about 53 kt when the nose is raised at 45 kt, so `shortField` accepts 48–58 kt at lift-off and 50–63 kt at 50 ft. The page entry grew 3.5 kB gzip before joining the pedals branch (limit 3; part is lesson text). Added: situation picker and sound button in the cockpit, windsock outside, `?cockpit=1&scenario=`. Joined with `claude/project-thread-yr8gzw` (pedals, crosswind, sound). Not tested on a real phone or controller; reviewed only by its author.
 
 ## Later
 

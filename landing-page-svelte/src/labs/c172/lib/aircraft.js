@@ -22,6 +22,9 @@ export const CD_IDLE_PROP = 0.021;
 export const CD_FLAP = { 0: 0, 10: 0.010, 20: 0.025, 30: 0.045 };
 /** Full-throttle thrust at sea level: [KTAS, N]. */
 export const THRUST_FULL = [[0, 2300], [55, 2200], [74, 2100], [100, 1830], [126, 1560], [165, 1000]];
+/** Angle between the nose and the path through the air with the ball at the end of its tube, deg. Enough to hold the nose
+ *  straight in the demonstrated crosswind, 15 kt, at the final approach speed. */
+export const BETA_MAX = 13;
 export const MU_ROLL = 0.04, MU_BRAKE = 0.35;
 /** Angle of attack commanded by the trim wheel (from −1 to +1) and by the yoke: linear, plus a quadratic part when
  *  pulling, so that full aft yoke reaches the stall. */

@@ -50,7 +50,7 @@ check('stalls and recovers', () => { const s = fresh('cruise'); assert.ok(fly(s,
 console.log('manoeuvres');
 const both = (t, what) => assert.ok(t?.es?.trim() && t?.en?.trim(), `${what}: ES and EN needed`);
 check('content', () => {
-  assert.deepEqual(MANEUVERS.map((m) => m.id), ['level', 'climb', 'descent', 'turn', 'steep', 'slow', 'stall', 'takeoff', 'landing']);
+  assert.deepEqual(MANEUVERS.map((m) => m.id), ['level', 'climb', 'descent', 'turn', 'steep', 'slow', 'stall', 'takeoff', 'landing', 'xwindTakeoff', 'xwindLanding']);
   for (const m of MANEUVERS) {
     both(m.name, m.id); both(m.brief, m.id); both(m.why, m.id);
     assert.equal(new Set(m.phases.map((p) => p.id)).size, m.phases.length, `${m.id}: repeated phase`);

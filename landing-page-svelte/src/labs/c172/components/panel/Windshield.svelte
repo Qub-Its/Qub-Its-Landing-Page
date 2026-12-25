@@ -26,6 +26,12 @@
   {#if v.runway}<path d={poly(v.runway)} fill={C.runway} stroke="#c9d0d4" stroke-width="1" />{/if}
   <path d={v.dashes.map(poly).join('') + v.paint.map(poly).join('')} fill="#eef1f2" />
   {#if v.lights}{#each [0, 1, 2, 3] as i}<circle cx={v.lights.x + (i - 3) * v.lights.gap} cy={v.lights.y} r={Math.min(6, Math.max(2.4, v.lights.gap * 0.36))} fill="#fff" class:red={3 - i >= v.lights.white} stroke="#1b2429" stroke-width="0.8" />{/each}{/if}
+  {#if v.sock}
+    {@const [x, y] = v.sock.top}
+    {@const [tx, ty] = v.sock.tip}
+    <path d="M{n(v.sock.foot[0])} {n(v.sock.foot[1])}L{n(x)} {n(y)}" stroke="#e2e6e8" stroke-width={Math.max(1, v.sock.width * 0.18)} />
+    {#each [0, 1, 2, 3, 4] as i}<path d="M{n(x + ((tx - x) * i) / 5)} {n(y + ((ty - y) * i) / 5)}L{n(x + ((tx - x) * (i + 1)) / 5)} {n(y + ((ty - y) * (i + 1)) / 5)}" stroke={i % 2 ? '#f4f4f0' : '#ff6a1a'} stroke-width={v.sock.width * (1 - i * 0.11)} />{/each}
+  {/if}
   <!-- Frame of the windshield, cowling and glareshield -->
   <path d="M0 0H960V10H0Z" fill="#1a1e22" /><path d="M0 0H44L10 230H0Z M960 0H916L950 230H960Z" fill="#1a1e22" />
   <path d="M170 230Q300 196 480 193Q660 196 790 230Z" fill="#e9ecee" /><path d="M170 230Q300 196 480 193Q660 196 790 230L770 230Q640 203 480 201Q320 203 190 230Z" fill="#aeb7bd" />

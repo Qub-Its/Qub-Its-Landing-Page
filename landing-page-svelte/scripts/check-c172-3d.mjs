@@ -8,13 +8,14 @@ import { ANGLES, blend, FIELDS, LINEAR, snapshot } from '../src/labs/c172/lib/in
 import { altAngles, asiAngle, DIALS, outlineOf, REGIONS, tachAngle, VIEW, vsiAngle, WINDSHIELD as W } from '../src/labs/c172/lib/layout.js';
 import { eyeOf, project, sceneFor } from '../src/labs/c172/lib/outside.js';
 import { createInitialState } from '../src/labs/c172/lib/schema.js';
-import { applyScenario } from '../src/labs/c172/lib/scenarios.js';
+import { applyScenario, setCrosswind } from '../src/labs/c172/lib/scenarios.js';
 import { step } from '../src/labs/c172/lib/sim.js';
 import { RUNWAY } from '../src/labs/c172/lib/world.js';
 import { PARTS } from '../src/labs/c172/content/parts.js';
 import { cameraOffset, CAMERAS, groundDrop, poseFrom, rotate, towerFov } from '../src/labs/c172/view3d/pose.js';
 import { createMemory, createFrame, DEFAULTS, mergeBindings, resolve, withProfile } from '../src/labs/shared/input/bindings.js';
 import { buildC172, setC172Controls } from '../src/labs/shared/three/c172.js';
+import { buildWindsock } from '../src/labs/shared/three/windsock.js';
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -116,6 +117,11 @@ check('surfaces: roll right raises the right aileron, pull raises the elevator, 
   setC172Controls(model, {}); const rest = ['aileronR', 'aileronL', 'elevator', 'flapL'].map((n) => edge(n, 'y')), r0 = edge('rudder', 'x');
   setC172Controls(model, { aileron: 1, elevator: 1, flaps: 30, rudder: 1 }); const now = ['aileronR', 'aileronL', 'elevator', 'flapL'].map((n) => edge(n, 'y'));
   assert.ok(now[0] > rest[0] && now[1] < rest[1] && now[2] > rest[2] && now[3] < rest[3]); assert.ok(edge('rudder', 'x') > r0);
+});
+check('windsock: points downwind, hangs in calm air, and the windshield agrees', () => {
+  const w = buildWindsock(THREE), tip = () => { w.group.updateMatrixWorld(true); return new THREE.Vector3(0, 1, 0).applyQuaternion(w.group.getObjectByName('sock').quaternion); };
+  w.set({ dir: 0, kt: 15 }, 90); near(tip().x, 1, 1e-6, 'wind from the left of runway 09: to the right'); w.set({ dir: 90, kt: 0 }, 90); assert.ok(tip().y < -0.99);
+  const s = setCrosswind(applyScenario(createInitialState(), 'runway'), -12), a = sceneFor(s).sock; assert.ok(a && a.tip[0] > a.top[0] && a.top[1] < a.foot[1]); const b = sceneFor(setCrosswind(s, 12)).sock; assert.ok(b && b.tip[0] < b.top[0]);
 });
 check('60 s of flight keep every drawn value finite', () => { const s = applyScenario(createInitialState(), 'downwind'); for (let i = 0; i < 3600; i++) { s.yoke.pitch = Math.sin(i / 70) * 0.3; s.yoke.roll = Math.cos(i / 90) * 0.4; step(s, 1 / 60); } const v = sceneFor(s); for (const n of [...v.horizon, ...v.grid.flat()]) assert.ok(Number.isFinite(n)); });
 

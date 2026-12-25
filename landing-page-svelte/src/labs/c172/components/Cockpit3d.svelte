@@ -3,7 +3,8 @@
   // the aeroplane waits. Without WebGL, or if the picture is lost, onfail takes the pilot back to the flat panel, paused.
   // ?debug3d exposes a frame counter; ?debug3d=nowebgl forces the fallback.
   import { onMount } from 'svelte';
-  import { displayed, flight, pause, SCENARIOS, togglePause } from '../lib/flight.svelte.js';
+  import { displayed, flight, pause, SCENARIOS, settings, togglePause } from '../lib/flight.svelte.js';
+  import { toggleSound } from '../lib/sound.svelte.js';
   import { VIEW_IDS } from '../lib/deck-pose.js';
   import { UI } from '../i18n.js';
 
@@ -66,6 +67,7 @@
         {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{sc.name[lang]}</option>{/each}
       </select>
       <button type="button" class="btn" data-hands aria-pressed={hands} onclick={() => (hands = !hands)}>{t.controls}</button>
+      <button type="button" class="btn" data-sound aria-pressed={settings.sound} title={t.soundTitle} onclick={toggleSound}>{settings.sound ? t.soundOn : t.soundOff}</button>
       <button type="button" class="btn" aria-pressed={flight.paused && status === 'ready'} onclick={togglePause}>{t.pause}</button>
       <button type="button" class="btn" onclick={onreset}>{t.reset}</button>
       <button type="button" class="btn primary" data-cockpit-exit onclick={onclose}>{t.cockpitExit}</button>

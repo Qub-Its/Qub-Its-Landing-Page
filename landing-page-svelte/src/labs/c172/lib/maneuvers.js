@@ -2,7 +2,7 @@
 // grade come from the shared engine (src/labs/shared/maneuvers/run.js). Pure JS.
 import { createBestStore } from '../../shared/maneuvers/run.js';
 import { V } from './aircraft.js';
-import { applyScenario } from './scenarios.js';
+import { applyScenario, setCrosswind } from './scenarios.js';
 import { refresh, trimFor } from './sim.js';
 
 /** @typedef {{ es: string, en: string }} L10n */
@@ -14,7 +14,8 @@ import { refresh, trimFor } from './sim.js';
  * @property {L10n} name
  * @property {L10n} brief
  * @property {L10n} why
- * @property {{ scenario: string, alt?: number, ias?: number, hdg?: number, bank?: number, flaps?: number }} setup
+ * @property {{ scenario: string, alt?: number, ias?: number, hdg?: number, bank?: number, flaps?: number, wind?: number }} setup  wind = kt across the runway, + from the right
+ * @property {boolean} [pedals]  flown without the automatic rudder
  * @property {Partial<Record<Axis, Tol>>} [tol]
  * @property {number} maxTime
  * @property {(s: any, c: any, phase: any) => string|null} [rules]
@@ -204,6 +205,46 @@ export const MANEUVERS = [
         until: (s) => s.onGround && s.gs < 1.5 },
     ],
   },
+  {
+    id: 'xwindTakeoff', maxTime: 200, pedals: true, setup: { scenario: 'runway', wind: 12 },
+    name: { es: 'Despegue con viento cruzado', en: 'Crosswind takeoff' },
+    brief: { es: `Con 12 kt de viento por la derecha y sin timón automático, despega de la pista 09 y sube a ${V.y} kt hasta 1045 ft.`, en: `With 12 kt of wind from the right and no automatic rudder, take off from runway 09 and climb at ${V.y} kt to 1,045 ft.` },
+    why: { es: 'El viento gira el morro hacia él y levanta el ala de su lado. En el suelo mandan los pedales y el alerón; en el aire, basta con apuntar un poco hacia el viento.', en: 'The wind turns the nose into it and lifts the wing on its side. On the ground, pedals and aileron do the work; in the air, pointing slightly into the wind is enough.' },
+    rules: (s, c, phase) => (s.crashed ? s.crashed === 'off' ? 'off' : 'crash' : phase.id === 'roll' && !s.onGround && s.ias < 48 ? 'earlyLiftoff' : s.onGround && Math.abs(s.y) > 10 ? 'offCentreRoll' : overspeed(s)),
+    phases: [
+      { id: 'roll', score: ['hdg'], scan: ['windshield', 'asi', 'windshield', 'tcBall'], target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }),
+        say: { es: `Cuernos a la derecha, hacia el viento, y toda la potencia. Mantén el eje con los pedales. A ${V.r} kt tira con suavidad.`, en: `Yoke to the right, into the wind, and full power. Keep to the centre line with the pedals. At ${V.r} kt pull gently.` },
+        until: (s) => !s.onGround && s.agl > 20 },
+      { id: 'crab', score: [], scan: scan('asi', 'tcBall'), target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }),
+        say: { es: 'Nivela las alas y deja el morro unos 9° a la derecha, hacia el viento. Centra la bola.', en: 'Level the wings and let the nose sit about 9° to the right, into the wind. Centre the ball.' },
+        until: (s, c) => c.t > 25 || s.ias > V.y - 6 },
+      { id: 'climb', score: ['ias'], scan: scan('asi', 'tcBall', 'headingIndicator'), target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }),
+        say: { es: `Mantén ${V.y} kt con el cabeceo, rumbo cercano a 099 y la bola centrada con un poco de pedal derecho.`, en: `Hold ${V.y} kt with pitch, a heading near 099 and the ball centred with a little right pedal.` },
+        until: (s) => s.alt >= 1045 },
+    ],
+  },
+  {
+    id: 'xwindLanding', maxTime: 260, pedals: true, setup: { scenario: 'final', wind: 12 },
+    name: { es: 'Aterrizaje con viento cruzado', en: 'Crosswind landing' },
+    brief: { es: 'Desde 3 NM con 12 kt de viento por la derecha: final a 65 kt, morro alineado al tocar y toma en el eje.', en: 'From 3 NM with 12 kt of wind from the right: final at 65 kt, nose aligned at touchdown, on the centre line.' },
+    why: { es: 'Se baja con el morro hacia el viento y, antes de tocar, el pedal lo alinea con la pista mientras el ala del lado del viento, un poco baja, impide la deriva.', en: 'You come down with the nose into the wind and, before touching down, the pedal lines it up with the runway while the windward wing, held slightly low, stops the drift.' },
+    rules: (s) => (s.crashed ? (s.crashed === 'nose' || s.crashed === 'off' ? s.crashed : 'crash') : s.touchdown?.kind === 'hard' ? 'hard' : s.onGround && s.touchdown && Math.abs(s.touchdown.drift) > 5 ? 'sideLoad'
+      : s.onGround && s.touchdown && Math.abs(s.touchdown.cross) > 10 ? 'offCentre' : s.stalled && s.agl > 15 ? 'stalled' : overspeed(s)),
+    phases: [
+      { id: 'configure', score: [], scan: ['asi', 'windshield', 'flapIndicator', 'tcBall'], target: () => ({ law: 'approach', ias: 65, flaps: 30 }),
+        say: { es: 'Flaps 30° y reduce a 65 kt. El morro queda unos 10° a la derecha de la pista: es normal.', en: 'Flaps 30° and slow to 65 kt. The nose sits about 10° to the right of the runway: that is normal.' },
+        until: (s, c) => c.t > 25 || (s.flaps > 29 && near(s.ias, 65, 4)) },
+      { id: 'final', score: ['ias'], scan: ['windshield', 'asi', 'windshield', 'tcBall'], target: () => ({ law: 'approach', ias: 65, flaps: 30 }),
+        say: { es: 'Mantén el rumbo que deja la pista quieta en el parabrisas, con la bola centrada.', en: 'Hold the heading that keeps the runway still in the windshield, with the ball centred.' },
+        until: (s) => s.onGround || s.agl < 150 },
+      { id: 'align', score: ['hdg', 'ias'], scan: ['windshield', 'asi'], target: () => ({ law: 'approach', ias: 65, hdg: 90, flaps: 30, align: true }),
+        say: { es: 'Pedal izquierdo hasta que el morro mire al fondo de la pista, y ala derecha un poco baja para no derivar.', en: 'Left pedal until the nose looks at the far end of the runway, and right wing slightly low so as not to drift.' },
+        until: (s) => s.onGround || s.agl < 22 },
+      { id: 'flare', score: [], scan: ['windshield'], target: () => ({ law: 'flare', align: true }),
+        say: { es: 'Motor al ralentí y morro arriba poco a poco, sin soltar el pedal ni nivelar el ala. En el suelo, cuernos hacia el viento y frena.', en: 'Throttle to idle and nose up little by little, without releasing the pedal or levelling the wing. On the ground, yoke into the wind and brake.' },
+        until: (s) => s.onGround && s.gs < 1.5 },
+    ],
+  },
 ];
 
 export const maneuverById = (/** @type {string|null|undefined} */ id) => MANEUVERS.find((m) => m.id === id) ?? null;
@@ -211,12 +252,14 @@ export const maneuverById = (/** @type {string|null|undefined} */ id) => MANEUVE
 /** Puts the simulation at the start of a manoeuvre, trimmed. @param {import('./schema.js').C172State} s @param {C172Maneuver} man */
 export function setupManeuver(s, man) {
   const p = man.setup;
+  if (man.pedals) s.autoRudder = false;
   applyScenario(s, p.scenario);
   if (p.alt != null) s.alt = p.alt;
   if (p.flaps != null) s.flaps = s.flapSel = /** @type {0|10|20|30} */ (p.flaps);
   if (p.hdg != null) s.hdg = p.hdg;
   if (p.ias != null) trimFor(s, { ias: p.ias });
   if (p.bank != null) s.bank = p.bank;
+  if (p.wind) return setCrosswind(s, p.wind);
   return refresh(s);
 }
 
@@ -254,6 +297,8 @@ export const ERRORS = {
   nose: { es: 'Tocaste con la rueda de morro primero. En la recogida el morro tiene que quedar por encima del horizonte.', en: 'You touched down nose wheel first. In the flare the nose has to end up above the horizon.' },
   off: { es: 'Te saliste de la pista.', en: 'You left the runway.' },
   offCentre: { es: 'Tocaste a más de 10 m del eje. Corrige pronto y con poco alabeo: cerca del suelo ya es tarde.', en: 'You touched down more than 10 m from the centre line. Correct early and with little bank: near the ground it is too late.' },
+  offCentreRoll: { es: 'Te alejaste más de 10 m del eje en la carrera. Usa los pedales antes y con toques cortos.', en: 'You went more than 10 m from the centre line during the roll. Use the pedals earlier and in short touches.' },
+  sideLoad: { es: 'Tocaste cruzado: el morro no iba en la dirección de la trayectoria. Alinea con el pedal y mantén baja el ala del lado del viento hasta el suelo.', en: 'You touched down crooked: the nose was not pointing along your path. Align with the pedal and keep the windward wing low all the way to the ground.' },
 };
 
 export const best = createBestStore('qubits.c172.maneuvers.v1', (id) => !!maneuverById(id));

@@ -1,14 +1,16 @@
 // WebGL cockpit of the C172: loaded with a dynamic import() by Cockpit3d.svelte the first time it is opened. A pure view of
 // the state: it draws, it never flies.
 import {
-  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points,
+  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points,
   ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { eyePose } from '../../ldg/lib/camera.js';
 import { createCockpitView } from '../../shared/three/cockpit-view.js';
 import { buildDeckC172, buildPropC172 } from '../../shared/three/deck-c172.js';
+import { buildWindsock } from '../../shared/three/windsock.js';
 import { damp } from '../../shared/three/motion.js';
 import { runwayLayout } from '../../shared/world/runway.js';
+import { WINDSOCK } from '../../shared/world/windsock.js';
 import { createDeckPose, deckPose, EYE, fovFor, LOOK_LIMITS, sampleOf, VIEWS } from '../lib/deck-pose.js';
 import { clamp } from '../lib/layout.js';
 import { RUNWAY } from '../lib/world.js';
@@ -19,6 +21,8 @@ const THREE = {
   ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 };
 const RAD = Math.PI / 180;
+/** The world of the cockpit has no lamps: what is built for a lit scene is painted flat. */
+class Flat extends MeshBasicMaterial { constructor(/** @type {any} */ { color, side = 0 }) { super({ color, side }); } }
 
 /**
  * @param {HTMLCanvasElement} canvas @param {() => import('../lib/schema.js').C172State} getState
@@ -34,6 +38,8 @@ export async function createCockpit3d(canvas, getState, { debugFail = false, sma
     return { group, update: () => setPose(pose) };
   } });
   prop.group.rotation.order = 'YXZ'; view.outdoor.add(prop.group);
+  const field = new Group(), sock = buildWindsock({ ...THREE, CylinderGeometry, MeshStandardMaterial: Flat });
+  sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.rotation.y = -RUNWAY.hdg * RAD; field.add(sock.group); view.outdoor.add(field);
 
   let raf = 0, last = 0, frames = 0, aspect = 1, id = /** @type {keyof typeof VIEWS} */ ('cabin');
   const sample = sampleOf(getState()), eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 }, drag = { yaw: 0, pitch: 0 }, now = { yaw: VIEWS.cabin.yaw, pitch: VIEWS.cabin.pitch, fov: VIEWS.cabin.fov };
@@ -45,6 +51,7 @@ export async function createCockpit3d(canvas, getState, { debugFail = false, sma
     sampleOf(s, sample); deckPose(s, pose); eyePose(sample, now, {}, eye, EYE);
     const [x, y, h] = eye.pos;
     prop.group.position.set(x, h, -y); prop.group.rotation.set(sample.pitch * RAD, -sample.hdg * RAD, -sample.bank * RAD); prop.turn(s.rpm, s.paused || s.crashed ? 0 : dt);
+    sock.set(s.wind, RUNWAY.hdg);
     view.render(sample, { eye, fov: fovFor(aspect, now.fov) });
     frames++;
   }
