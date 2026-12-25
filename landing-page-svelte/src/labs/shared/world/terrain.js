@@ -28,3 +28,11 @@ export function createTerrain(px, step = 4) {
     water: (/** @type {number} */ x, /** @type {number} */ y) => (Math.max(Math.abs(x), Math.abs(y)) < NEAR_M * 0.95 ? read(px, step, 0, NEAR_M, x, y) : read(px, step, 1, FAR_M, x, y)) > 127,
   };
 }
+
+/** Pixels and picture of an airport's terrain. The pixels are null where the browser does not hand them over unchanged. @param {string} url */
+export async function loadPicture(url) {
+  const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement('canvas'); c.width = c.height = SIZE;
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })); g.drawImage(img, 0, 0);
+  return { img, px: g.getImageData(0, 0, SIZE, SIZE).data };
+}

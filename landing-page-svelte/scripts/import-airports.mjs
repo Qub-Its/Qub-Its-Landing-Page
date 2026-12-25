@@ -1,4 +1,4 @@
-// Writes src/labs/shared/world/airports.data.js from the FAA's Coded Instrument Flight Procedures (public domain).
+// Writes src/labs/shared/world/airports.data.js and departures.data.js from the FAA's Coded Instrument Flight Procedures (public domain).
 // Run by hand when the data has to be renewed; the build does not use it. The cycles (28 days) are at
 // https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/cifp/download/
 //   node scripts/import-airports.mjs <path to FAACIFP18>
@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 /** Landing runway of each airport of the catalogue. */
 const WANTED = { KSFO: '28R', KJFK: '31L', KSAN: '27' };
+/** Published departure of each airport, with the transition flown after its common part (null = none), as coded in the file. */
+const DEPARTURES = { KSFO: { id: 'TRUKN2', coded: 'RW28B', transition: null }, KJFK: { id: 'SKORR6', coded: 'RW31B', transition: 'YNKEE' }, KSAN: { id: 'ZZOOO4', coded: 'RW27', transition: 'CENZA' } };
 const round = (v, n) => Number(v.toFixed(n));
 
 const file = process.argv[2];
@@ -46,6 +48,43 @@ export const CYCLE = '${cycle}';
  *   ends: Record<string, { lat: number, lon: number, magnetic: number, lengthFt: number, elevFt: number, displacedFt: number, tchFt: number, widthFt: number }> }>} */
 export const AIRPORT_DATA = {
 ${Object.entries(out).map(([k, v]) => { const { ends, ...a } = v; return `  ${k}: {\n    ${JSON.stringify(a).slice(1, -1)}, "ends": {\n${Object.entries(ends).map(([id, e]) => `      "${id}": ${JSON.stringify(e)},`).join('\n')}\n    },\n  },`; }).join('\n')}
+};
+`);
+
+// Departures: ARINC 424 legs (VA = heading to an altitude, DF = direct to a fix, TF = track between fixes).
+const feet = (s) => { const v = s.trim(); return v === '' ? null : v.startsWith('FL') ? Number(v.slice(2)) * 100 : Number(v); };
+const departures = {};
+for (const [icao, { id, coded, transition }] of Object.entries(DEPARTURES)) {
+  // The name in the file is the fix and the number: TRUKN2.
+  const own = lines.filter((l) => l.startsWith(`SUSAP ${icao}`)), rows = own.filter((l) => l[12] === 'D' && l.slice(13, 19).trim() === id);
+  const part = (name) => rows.filter((l) => l.slice(20, 25).trim() === name && (l[38] === '0' || l[38] === '1')).sort((a, b) => Number(a.slice(26, 29)) - Number(b.slice(26, 29)));
+  const legs = [];
+  for (const [i, l] of [...part(coded), ...(transition ? part(transition) : [])].entries()) {
+    const type = l.slice(47, 49), fix = l.slice(29, 34).trim(), alt = l[82], a1 = feet(l.slice(84, 89)), a2 = feet(l.slice(89, 94)), kt = Number(l.slice(99, 102)) || null;
+    if (type === 'IF' && legs.at(-1)?.fix === fix) continue; // the transition starts where the common part ended
+    if (!['VA', 'DF', 'TF'].includes(type)) throw new Error(`${icao} ${id}: leg ${i} is of type ${type}`);
+    if (![' ', '+', 'B'].includes(alt)) throw new Error(`${icao} ${id}: altitude rule ${alt}`);
+    if (kt && l[117] !== '-') throw new Error(`${icao} ${id}: speed rule ${l[117]}`);
+    legs.push({ type, ...(fix && { fix }), ...(type === 'VA' && { magnetic: Number(l.slice(70, 74)) / 10 }), ...('LR'.includes(l[43]) && { turn: l[43] }), ...(l[40] === 'Y' && { flyOver: true }),
+      ...(alt === '+' && { minFt: a1 }), ...(alt === 'B' && { maxFt: a1, minFt: a2 }), ...(kt && { maxKt: kt }) });
+  }
+  if (!legs.length) throw new Error(`${icao}: no ${id}`);
+  const fixes = {};
+  for (const { fix } of legs) if (fix) {
+    const l = own.find((x) => x[12] === 'C' && x.slice(13, 18).trim() === fix) ?? lines.find((x) => x.startsWith('SUSAEAENRT') && x.slice(13, 18).trim() === fix);
+    if (!l) throw new Error(`${icao}: no position for ${fix}`);
+    fixes[fix] = { lat: angle(l.slice(32, 41)), lon: angle(l.slice(41, 51)) };
+  }
+  departures[icao] = { id, runway: WANTED[icao], transition, legs, fixes };
+}
+writeFileSync(new URL('../src/labs/shared/world/departures.data.js', import.meta.url), `// Written by scripts/import-airports.mjs from the FAA CIFP, cycle ${cycle}. Do not edit by hand.
+// Legs as published: VA = heading until an altitude, DF = direct to a fix, TF = track to a fix. magnetic: heading, deg. minFt, maxFt, maxKt: limits at the
+// end of the leg, above sea level and indicated. flyOver: pass over the fix before turning.
+export const DEPARTURE_CYCLE = '${cycle}';
+/** @typedef {{ type: 'VA'|'DF'|'TF', fix?: string, magnetic?: number, turn?: 'L'|'R', flyOver?: boolean, minFt?: number, maxFt?: number, maxKt?: number }} CodedLeg */
+/** @type {Record<string, { id: string, runway: string, transition: string|null, legs: CodedLeg[], fixes: Record<string, { lat: number, lon: number }> }>} */
+export const DEPARTURE_DATA = {
+${Object.entries(departures).map(([k, d]) => `  ${k}: { id: '${d.id}', runway: '${d.runway}', transition: ${d.transition ? `'${d.transition}'` : 'null'},\n    legs: [\n${d.legs.map((l) => `      ${JSON.stringify(l)},`).join('\n')}\n    ],\n    fixes: ${JSON.stringify(d.fixes)} },`).join('\n')}
 };
 `);
 console.log(`cycle ${cycle}: ${Object.entries(out).map(([k, v]) => `${k} ${v.landing} ${v.gpDeg}° ${v.ils?.ident ?? 'RNAV'}`).join(', ')}`);

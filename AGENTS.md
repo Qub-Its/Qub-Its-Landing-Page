@@ -115,6 +115,16 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - The page's legal note must keep the FAA date, the USGS credit and "not for navigation".
 - Check: `node scripts/check-airports.mjs`.
 
+## Published Departures (737 MAX takeoff)
+
+The takeoff page can fly three FAA departures instead of the straight climb: KSFO 28R TRUKN TWO, KJFK 31L SKORR SIX (YNKEE), KSAN 27 ZZOOO FOUR (CENZA). Test URL: `/labs/takeoff-trainer/?departure=KJFK` (with `?autopilot=1&rate=8`, `?debug`).
+
+- Data: `src/labs/shared/world/departures.data.js`, written by `scripts/import-airports.mjs` together with the airports, from the same FAA CIFP file; do not edit by hand. Names, top altitudes and texts are in `departures.js`, read from the charts: compare them again when the data is renewed.
+- `src/labs/shared/flight/route.js` (pure) draws the line to follow and says which track, height and speed apply; the line is laid again from the aircraft's position when the first turn begins. KSAN has no coded height for the first turn: the general 400 ft rule is added (`added: true`). `departure-run.js` records and grades: one letter less for each fault.
+- Views in `src/labs/shared/departures/` know nothing of the 737. The link to the simulator is `src/labs/tko/lib/departure.svelte.js` (`choose`, `begin`, `target`, `tick`, `publish`), called from `flight.svelte.js`; a departure never ends at 3,000 ft but at its last fix, 6 NM off the route, or in a hill.
+- The chart must keep the cycle and "not for navigation". Best grades: `localStorage` `qubits.tko.departures.v1`.
+- Check: `node scripts/check-departures.mjs`.
+
 ## C172 Simulator
 
 `/labs/c172-trainer/` is a Svelte 5 page (Vite entry `labs/c172-trainer/index.html` → `src/labs/c172/`): a hand-flown Cessna 172S with the analogue panel, lessons and graded manoeuvres. Docs: spec `docs/superpowers/specs/2026-12-24-c172-simulator-design.md`, plan `docs/superpowers/plans/2026-12-24-c172-simulator.md`.

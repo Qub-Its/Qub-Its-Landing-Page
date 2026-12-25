@@ -5,7 +5,7 @@
 import { buildRunway } from './runway.js';
 import { offset } from '../world/airports.js';
 import { fromRunway, runwayFrame, runwayLayout } from '../world/runway.js';
-import { createTerrain, FAR_M, NEAR_M, SIZE, terrainUrl } from '../world/terrain.js';
+import { createTerrain, FAR_M, loadPicture, NEAR_M, terrainUrl } from '../world/terrain.js';
 
 const RAD = Math.PI / 180, STRIPS = 4;
 /** Clear air of a real airport: the hills are part of the view. */
@@ -185,14 +185,6 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.name = 'city'; m.frustumCulled = false;
   return m;
-}
-
-/** Pixels and picture of an airport's terrain. The pixels are null where the browser does not hand them over unchanged. @param {string} url */
-async function loadPicture(url) {
-  const img = new Image(); img.src = url; await img.decode();
-  const c = document.createElement('canvas'); c.width = c.height = SIZE;
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d', { willReadFrequently: true })); g.drawImage(img, 0, 0);
-  return { img, px: g.getImageData(0, 0, SIZE, SIZE).data };
 }
 
 /**

@@ -2,11 +2,16 @@
   // Takeoff simulator, rotation test: a full-window cockpit view with the readouts, and the start, pause and result screens.
   import { onMount, untrack } from 'svelte';
   import { createInput } from '../shared/input/input.js';
-  import { runwayLayout } from '../shared/world/runway.js';
   import { eyePose } from '../ldg/lib/camera.js';
   import { createCockpit } from '../ldg/lib/cockpit.svelte.js';
   import { AC737, FLAPS, TAIL_DEG, V } from './lib/aircraft-737.js';
-  import { debugState, displayed, flight, inputFrame, load, pause, restart, resume, setRudderAid, shown, start, toBriefing, togglePause } from './lib/flight.svelte.js';
+  import DepartureBar from '../shared/departures/DepartureBar.svelte';
+  import DeparturePicker from '../shared/departures/DeparturePicker.svelte';
+  import DepartureResult from '../shared/departures/DepartureResult.svelte';
+  import { fill, TEXT } from '../shared/departures/i18n.js';
+  import { DEPARTURE_CYCLE } from '../shared/world/departures.js';
+  import { airport, chosen, keepBest, sid } from './lib/departure.svelte.js';
+  import { chooseDeparture, debugState, displayed, flight, inputFrame, load, pause, restart, resume, setRudderAid, shown, start, toBriefing, togglePause } from './lib/flight.svelte.js';
   import { SCENARIO_LIST } from './lib/scenarios.js';
   import { RUNWAY } from './lib/sim.js';
   import { detectLang, UI } from './i18n.js';
@@ -26,12 +31,14 @@
   // The stand-in deck has five flap positions; its display shows the name of the real one.
   const screens = new Proxy(displayed, { get: (s, k) => (k === 'flapSel' ? FLAPS[s.flapSel] : k === 'flaps' ? s.flaps / 2 : s[k]) });
   const shot = { eye, fov: 60, state: screens, pose: cockpit.pose };
-  let aspect = 1;
+  let aspect = 1, placed = /** @type {import('../shared/world/airports.js').Airport|null} */ (null); // airport that the view has built
 
   const mode = $derived(flight.mode), r = $derived(flight.result);
   const recent = $derived(flight.call.id && now - flight.call.at < 2200 ? t.calls[/** @type {keyof typeof t.calls} */ (flight.call.id)] ?? '' : '');
   const call = $derived(flight.warn.pitchLimit && flight.onGround ? t.tail : recent || (flight.phase === 'set' ? t.prompt : ''));
 
+  const dep = $derived(sid.icao ? chosen() : undefined), td = TEXT[lang];
+  $effect(() => { if (mode === 'result' && !flight.demo && !autopilot) untrack(keepBest); });
   $effect(() => { input.exclusive = mode === 'flying'; });
   $effect(() => { if (mode === 'flying') untrack(() => { cockpit.wakeSound(); cockpit.begin(0); /** @type {HTMLElement|null} */ (document.activeElement)?.blur(); }); });
 
@@ -51,21 +58,22 @@
     command(); now = performance.now();
     shot.fov = cockpit.update(displayed, flight.mode === 'flying', aspect); cockpit.pose.flaps = flight.flapSel / 2;
     eyePose(displayed, cockpit.look, {}, eye, AC737.eye);
+    if (view && placed !== airport()) view.place(placed = airport());
     view?.render(displayed, shot);
   }
 
   onMount(() => {
     let gone = false;
-    toBriefing();
+    toBriefing(); chooseDeparture(params.get('departure'));
     const stop = start({ input, onframe, pilot: autopilot, rate: Number(params.get('rate') ?? 1) });
     import('./view3d/world3d.js')
-      .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, layout: runwayLayout(RUNWAY), debugFail: params.get('debug3d') === 'nowebgl' }))
+      .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, airport: (placed = airport()), debugFail: params.get('debug3d') === 'nowebgl' }))
       .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) restart(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
     const ro = new ResizeObserver(resize); if (stage) ro.observe(stage);
     const lost = () => { pause(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
-    if (params.has('debug')) /** @type {any} */ (window).__tko = () => ({ mode: flight.mode, state: debugState(), view: view?.info(), cockpit: cockpit.debug() });
+    if (params.has('debug')) /** @type {any} */ (window).__tko = () => ({ mode: flight.mode, state: debugState(), departure: $state.snapshot({ guide: sid.guide, result: sid.result }), view: view?.info(), cockpit: cockpit.debug() });
     return () => { gone = true; stop(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost); cockpit.dispose(); input.destroy(); view?.dispose(); view = null; };
   });
 
@@ -103,6 +111,7 @@
       <div class="ra"><span>{t.height}</span><b>{n(shown.radioAlt)}</b><i>ft</i></div>
     </section>
     <p class="bugs" aria-label={t.speeds}>{#each [['V1', V.v1], ['VR', V.vr], ['V2', V.v2]] as [name, kt] (name)}<span class:past={shown.ias >= Number(kt)}>{name} <b>{kt}</b></span>{/each}</p>
+    {#if dep && sid.guide}<DepartureBar {dep} {lang} guide={sid.guide} now={sid.now} plane={sid.plane} trace={sid.trace} line={sid.line} demo={flight.demo} open={sid.mapOpen} ontoggle={() => { sid.mapOpen = !sid.mapOpen; }} />{/if}
     <p class="call" class:warn={call === t.tail} aria-live="polite">{call}</p>
     <div class="yoke" aria-hidden="true"><i style:top="{50 + flight.stickPitch * 44}%"></i></div>
     <aside class="side">
@@ -113,27 +122,29 @@
       <p>{t.trim} <b>{n(flight.trim)} kt</b></p>
     </aside>
   {:else}
-    <section class="card">
+    <section class="card" class:wide={dep && mode !== 'paused'}>
       {#if mode === 'briefing'}
         <h1>{t.heading}</h1><p class="hint">{t.standIn}</p>
         {#if coarse}<p role="alert">{t.coarse}</p>{/if}
+        <DeparturePicker {lang} icao={sid.icao} best={sid.best} onchoose={chooseDeparture} onwatch={() => restart(true)} />
         <fieldset class="scenarios"><legend>{t.situation}</legend>{#each SCENARIO_LIST as s (s.id)}<label><input type="radio" name="scenario" checked={flight.scenario === s.id} onchange={() => load(s.id)} /><span>{s.name[lang]}</span></label>{/each}</fieldset>
         <ol>{#each t.steps as step}<li>{@html step}</li>{/each}</ol><p>{t.warnTail}</p>
         <label class="switch"><input type="checkbox" checked={rudder} onchange={(e) => { rudder = e.currentTarget.checked; setRudderAid(rudder); }} /><span><b>{t.rudder}</b> {t.rudderText}</span></label>
-        <button type="button" class="go" onclick={restart}>{t.fly}</button>
+        <button type="button" class="go" onclick={() => restart()}>{t.fly}</button>
       {:else if mode === 'paused'}
         <h1>{t.paused}</h1>{#if flight.padLost}<p role="alert">{t.padLost}</p>{/if}
         <button type="button" class="go" onclick={resume}>{t.resume}</button>
-        <div class="actions"><button type="button" onclick={restart}>{t.again}</button><button type="button" onclick={toBriefing}>{t.change}</button></div>
+        <div class="actions"><button type="button" onclick={() => restart(flight.demo)}>{t.again}</button><button type="button" onclick={toBriefing}>{t.change}</button></div>
       {:else if r}
-        <h1>{t.outcomes[/** @type {keyof typeof t.outcomes} */ (r.outcome)]}</h1>
+        <h1>{!dep || !sid.result ? t.outcomes[/** @type {keyof typeof t.outcomes} */ (r.outcome)] : sid.result.hit ? td.terrain : sid.result.lost ? td.lost : sid.result.complete ? td.done : t.outcomes[/** @type {keyof typeof t.outcomes} */ (r.outcome)]}</h1>
+        {#if dep && sid.result && r.liftoff}<DepartureResult {dep} {lang} result={sid.result} trace={sid.trace} line={sid.line} demo={flight.demo} />{/if}
         {#if !r.rotation && r.outcome !== 'stopped'}<p>{t.noRotation}</p>{/if}
         <table class="results"><tbody>{#each rows as [what, value, ok, goal] (what)}<tr><th scope="row">{what}</th><td class:ok={ok === true} class:bad={ok === false}><b>{value}</b></td><td>{goal && `${t.target}: ${goal}`}</td></tr>{/each}</tbody></table>
-        <button type="button" class="go" onclick={restart}>{t.again}</button>
+        <button type="button" class="go" onclick={() => restart()}>{flight.demo ? t.fly : t.again}</button>
         <div class="actions"><button type="button" onclick={toBriefing}>{t.change}</button></div>
       {/if}
       <details open={mode === 'paused'}><summary>{t.controls}</summary><div class="help"><dl>{#each t.keys as [key, what] (key)}<div><dt><kbd>{key}</kbd></dt><dd>{what}</dd></div>{/each}</dl></div><p class="hint">{t.pad}</p></details>
-      <p class="legal">{t.legal}</p>
+      <p class="legal">{t.legal}{#if dep} {fill(td.legal, { cycle: DEPARTURE_CYCLE })}{/if}</p>
     </section>
   {/if}
 </main>

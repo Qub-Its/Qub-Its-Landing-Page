@@ -2,10 +2,13 @@
 
 Date: 2026-12-24
 Status: **approved by the owner on 2026-12-24, starting with the runways. Stage 1 (KSFO 28R, KJFK 31L, KSAN 27 for the A320 landing) is built on
-`claude/project-thread-4ua53x`, not published. Stages 2 to 4 are not started.**
+`claude/project-thread-4ua53x`, not published. Stage 2 (the three FAA departures) is built on
+`claude/project-thread-hl5zsz`, not published. Stages 3 and 4 are not started.**
 
 Differences from the proposal below: relief is already in stage 1, from USGS elevation data; the data lives in `shared/world/airports.data.js` and
 `shared/world/terrain/*.png`; the surroundings are drawn by `shared/three/site.js`. How it works is in `AGENTS.md`, "Real airports".
+Stage 2: the values marked (V) were confirmed with the CIFP file and the charts of cycle 2613; JETTI is a fly-over fix, so its turn starts after it and needs no cap.
+The data is in `shared/world/departures.data.js`, not in one module per airport; `guide` is the output of `route.update()`. How it works: `AGENTS.md`, "Published Departures".
 Known limits: the radio altitude ignores the hills, buildings are approximate, and KSAN shows an RNAV path because its localizer has no glide slope.
 Owner's request: let the visitor choose well-known runways, and fly the manoeuvre that public charts publish for
 leaving a runway. Reader's version (Spanish): https://claude.ai/artifact/EYfC1dv7drpgVAnE8fCauF
@@ -150,9 +153,9 @@ for the owner. No merge to `main` without the owner's request.
    - [ ] `scripts/check-airports.mjs`: length and course computed from coordinates against published values (30 m, 1°),
      displaced thresholds, fields present in ES and EN, source and cycle present, the reference pilot lands on each.
 2. **Departures.** Needs the take-off simulator.
-   - [ ] `route.js` with tests first: leg changes, turn direction, early turns, limits, true and magnetic courses.
-   - [ ] The three FAA departures; map; next instruction; debrief; texts in ES and EN.
-   - [ ] `scripts/check-departures.mjs`: the instructor flies every departure within its limits and within 1 NM.
+   - [x] `route.js` with tests first: leg changes, turn direction, early turns, limits, true and magnetic courses.
+   - [x] The three FAA departures; map; next instruction; debrief; texts in ES and EN.
+   - [x] `scripts/check-departures.mjs`: the instructor flies every departure within its limits and within 1 NM.
 3. **Costa Rica and relief.** MROC and MRPV after the owner decides on rights.
    - [ ] Relief for the Central Valley and the US airports as a small height grid per airport, loaded only with it.
    - [ ] Runway slope in ground contact, height and PAPI (needed by MROC).
