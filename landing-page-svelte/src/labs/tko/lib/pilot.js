@@ -2,7 +2,8 @@
 // the caller. Used by the Node checks and by ?autopilot=1.
 import { AC737 as AC, FLAPS_TAKEOFF, G, KT, V } from './aircraft-737.js';
 import { pathRate, trimmedAoa } from './laws.js';
-import { phys, rudderAssist, setFlaps, setGear, setLever, setRudder, setStick, setTrim } from './sim.js';
+import { ACCEL_FT, CLEAN_KT, CLIMB_KT } from './director.js';
+import { phys, rudderAssist, setBrakes, setFlaps, setGear, setLever, setReverse, setRudder, setStick, setTrim } from './sim.js';
 
 const DEG = 180 / Math.PI, W = AC.massKg * G;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -52,3 +53,14 @@ export function fly(s, target, dt) {
   const q = start ? clamp((CLIMB_PITCH - s.pitch) * 0.8, -2, ROTATE_RATE) : clamp((path - s.fpa) * 0.5, -2, 2);
   setStick(s, yokeFor(s, q), s.stick.roll);
 }
+
+/** Whole takeoffs, for the demonstrations: call one before every step. @type {Record<string, (s: import('./schema.js').TkoState, dt: number, o?: { warnKt?: number }) => void>} */
+export const PILOTS = {
+  /** Straight ahead: takeoff speed up to 1,000 ft, then clean up. */
+  takeoff: (s, dt) => fly(s, { alt: 9000, ias: s.radioAlt < ACCEL_FT ? CLIMB_KT : CLEAN_KT }, dt),
+  /** Gives up a moment after the warning at `warnKt`. */
+  reject(s, dt, { warnKt = 70 } = {}) {
+    if (s.phase !== 'reject' && s.ias < warnKt + 4) { PILOTS.takeoff(s, dt); return; }
+    setLever(s, 0); setReverse(s, true); setBrakes(s, 1, 1); setStick(s, 0, 0); setRudder(s, rudderAssist(s));
+  },
+};

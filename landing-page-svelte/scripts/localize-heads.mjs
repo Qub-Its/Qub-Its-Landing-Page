@@ -125,6 +125,16 @@ write('en/labs/landing-trainer/index.html', localizeHead(readSpanish('labs/landi
   Object.assign(page, { name: 'A320 Landing Simulator', item: ldg.url });
 }));
 
+const tko = seo.tko.en;
+write('en/labs/takeoff-trainer/index.html', localizeHead(readSpanish('labs/takeoff-trainer/index.html', seo.tko.es), tko, (graph) => {
+  const app = byType(graph, 'WebApplication');
+  Object.assign(app, { '@id': `${tko.url}#app`, name: '737 MAX Takeoff Simulator', url: tko.url, description: tko.description, inLanguage: 'en' });
+  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  labs.item = `${seo.home.en.url}#labs`;
+  Object.assign(page, { name: '737 MAX Takeoff Simulator', item: tko.url });
+}));
+
 const c172 = seo.c172.en;
 write('en/labs/c172-trainer/index.html', localizeHead(readSpanish('labs/c172-trainer/index.html', seo.c172.es), c172, (graph) => {
   const app = byType(graph, 'WebApplication');

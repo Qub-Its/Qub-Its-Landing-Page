@@ -120,10 +120,10 @@ check('garbage from a device never reaches the aircraft', () => { const s = read
 console.log('Calls and inputs');
 check('80 knots, V1, rotate, positive rate: once each and in order', () => {
   const ids = [], e = createEvents((x) => ids.push(x.id)), s = ready(); run(s, (x) => { pilot()(x); e.update(x); }); e.update(s);
-  assert.deepEqual(ids, ['kt80', 'v1', 'rotate', 'liftoff', 'positiveRate', 'gearUp', 'complete']);
+  assert.deepEqual(ids, ['kt80', 'v1', 'rotate', 'liftoff', 'ft35', 'positiveRate', 'gearLever', 'gearUp', 'end:complete']);
 });
 check('no calls during a reject, except the reject', () => {
-  const ids = [], e = createEvents((x) => ids.push(x.id)), s = ready(); let cut = false; run(s, (x) => { cut ||= x.ias > 100; S.setLever(x, cut ? 0 : 1); e.update(x); }); e.update(s); assert.deepEqual(ids, ['kt80', 'reject', 'stopped']);
+  const ids = [], e = createEvents((x) => ids.push(x.id)), s = ready(); let cut = false; run(s, (x) => { cut ||= x.ias > 100; S.setLever(x, cut ? 0 : 1); e.update(x); }); e.update(s); assert.deepEqual(ids, ['kt80', 'reject', 'end:stopped']);
 });
 /** Flies with the arrow key as a person does: held between two speeds or attitudes. */
 const byKeys = (hold) => {

@@ -44,6 +44,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/takeoff-trainer",
+      "destination": "/labs/takeoff-trainer/",
+      "permanent": true
+    },
+    {
       "source": "/labs/c172-trainer",
       "destination": "/labs/c172-trainer/",
       "permanent": true
@@ -71,6 +76,11 @@
     {
       "source": "/en/labs/landing-trainer",
       "destination": "/en/labs/landing-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/takeoff-trainer",
+      "destination": "/en/labs/takeoff-trainer/",
       "permanent": true
     },
     {

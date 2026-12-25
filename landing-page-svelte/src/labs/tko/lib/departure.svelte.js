@@ -1,15 +1,18 @@
 // The published departure being flown in the takeoff simulator (Svelte 5 runes): what to fly, the route follower and what the
-// page shows of it. The flight store calls begin(), tick() and publish(); the simulation knows nothing of routes.
+// page shows of it. session.svelte.js calls begin(), tick() and finish(), and the page publish(); the simulation knows nothing of routes.
 import { airportById, AIRPORTS, offset } from '../../shared/world/airports.js';
 import { departureOf } from '../../shared/world/departures.js';
 import { createTerrain, loadPicture, terrainUrl } from '../../shared/world/terrain.js';
 import { createDepartureRun } from '../../shared/flight/departure-run.js';
 import { createBestStore } from '../../shared/maneuvers/run.js';
+import { fly } from './pilot.js';
 
 const store = createBestStore('qubits.tko.departures.v1', (id) => !!departureOf(id));
 
 export const sid = $state({
-  icao: /** @type {string|null} */ (null), best: store.load(), mapOpen: typeof innerWidth === 'undefined' || (innerWidth > 900 && innerHeight > 560),
+  icao: /** @type {string|null} */ (null), best: store.load(),
+  /** The run in progress follows a departure (never in a lesson). */
+  on: false, mapOpen: typeof innerWidth === 'undefined' || (innerWidth > 900 && innerHeight > 560),
   /** Refreshed every frame. */
   guide: /** @type {import('../../shared/flight/route.js').Guide|null} */ (null), plane: { x: 0, y: 0, hdg: 0 }, now: { onGround: true, ias: 0, alt: 0, vs: 0, track: 0 },
   /** Replaced when they grow. */
@@ -23,7 +26,7 @@ const grounds = new Map();
 
 export const chosen = () => departureOf(sid.icao);
 /** The airport to draw. */
-export const airport = () => airportById(sid.icao) ?? AIRPORTS[0];
+export const airport = () => (sid.on && airportById(sid.icao)) || AIRPORTS[0];
 /** @param {string|null} icao null or unknown: the straight climb */
 export function choose(icao) {
   const dep = departureOf(icao); sid.icao = dep?.icao ?? null;
@@ -38,13 +41,16 @@ export function choose(icao) {
     grounds.set(dep.icao, height); if (run?.dep === dep) run.setGround(height);
   }).catch(() => {});
 }
-export function begin() {
-  const dep = chosen();
+/** A new run. @param {boolean} on false in a lesson */
+export function begin(on) {
+  const dep = on ? chosen() : undefined; sid.on = !!dep;
   run = dep ? createDepartureRun(dep, { height: grounds.get(dep.icao) }) : null;
   sid.trace = []; sid.line = run?.route.line ?? null; sid.result = null; sid.guide = run ? { ...run.guide } : null;
 }
-/** What the reference pilot has to fly, or null without a departure. @param {import('./schema.js').TkoState} s */
-export const target = (s) => (run ? { ...(s.liftoff && { track: run.guide.targetTrack }), alt: run.guide.targetFt, ias: run.guide.targetKt } : null);
+/** The reference pilot along the route. @param {import('./schema.js').TkoState} s @param {number} dt */
+export function pilot(s, dt) { if (run) fly(s, { ...(s.liftoff && { track: run.guide.targetTrack }), alt: run.guide.targetFt, ias: run.guide.targetKt }, dt); }
+/** What the displays draw of the route, or null without a departure. @param {boolean} [live] false in the replay, where only the line is known */
+export const nav = (live = true) => (run ? { dep: run.dep, line: run.route.line, guide: live ? run.guide : null } : null);
 /** After every step: follows the route and ends the run with it. @param {import('./schema.js').TkoState} s @param {number} dt */
 export function tick(s, dt) {
   if (!run || s.outcome) return;
@@ -59,5 +65,5 @@ export function publish(s) {
   if (sid.line !== run.route.line) sid.line = run.route.line;
   if (s.outcome && !sid.result) sid.result = { ...run.result(), hit: run.hit };
 }
-/** Keeps the grade of a departure flown by hand. */
-export function keepBest() { if (sid.icao && sid.result?.complete) sid.best = store.save($state.snapshot(sid.best), sid.icao, sid.result.grade); }
+/** The run is over: keeps the grade, if it was flown by hand. @param {boolean} demo */
+export function finish(demo) { if (!demo && sid.icao && sid.result?.complete) sid.best = store.save($state.snapshot(sid.best), sid.icao, sid.result.grade); }

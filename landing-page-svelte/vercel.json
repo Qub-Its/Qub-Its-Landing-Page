@@ -53,12 +53,24 @@
       "destination": "/labs/landing-trainer/index.html"
     },
     {
+      "source": "/labs/takeoff-trainer",
+      "destination": "/labs/takeoff-trainer/index.html"
+    },
+    {
       "source": "/en/labs/landing-trainer",
       "destination": "/en/labs/landing-trainer/index.html"
     },
     {
+      "source": "/en/labs/takeoff-trainer",
+      "destination": "/en/labs/takeoff-trainer/index.html"
+    },
+    {
       "source": "/en/labs/landing-trainer/",
       "destination": "/en/labs/landing-trainer/index.html"
+    },
+    {
+      "source": "/en/labs/takeoff-trainer/",
+      "destination": "/en/labs/takeoff-trainer/index.html"
     },
     {
       "source": "/labs/c172-trainer",

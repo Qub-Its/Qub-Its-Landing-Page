@@ -50,6 +50,56 @@ export function buildDeckShape() {
 /** Rotation about x through a point: positive leans the top towards the pilot. */
 export const lean = (deg, [, y0, z0]) => { const s = Math.sin(deg * DEG), c = Math.cos(deg * DEG); return ([x, y, z]) => [x, y0 + (y - y0) * c - (z - z0) * s, z0 + (y - y0) * s + (z - z0) * c]; };
 
+/** Point seen from the eye at an azimuth and an elevation, deg, `dist` metres ahead. */
+export const seen = (az, el, dist) => { const a = az * DEG; return [Math.sin(a) * dist, Math.tan(el * DEG) * dist, -Math.cos(a) * dist]; };
+/**
+ * Post of the windscreen, padded towards the cabin, between two directions [azimuth, elevation], deg.
+ * @param {ReturnType<typeof buildDeckShape>} s @param {number[]} a @param {number[]} b @param {number} w0 half width at a, deg @param {number} w1 half width at b
+ */
+export function windowPost(s, a, b, w0, w1, dist, gasket = 1) {
+  const N = 8, prof = [[-1, 0.02, 0.55], [-0.75, -0.015, 0.8], [0.1, -0.035, 1.25], [0.75, -0.02, 1.5], [1, 0.02, 0.9]];
+  const at = (i, [k, dz]) => { const t = i / N, w = w0 + (w1 - w0) * t; return seen(a[0] + (b[0] - a[0]) * t + k * w, a[1] + (b[1] - a[1]) * t, dist + dz); };
+  for (let i = 0; i < N; i++) for (let j = 0; j + 1 < prof.length; j++) s.face([at(i, prof[j]), at(i, prof[j + 1]), at(i + 1, prof[j + 1]), at(i + 1, prof[j])], COL.wall, [prof[j][2], prof[j + 1][2], prof[j + 1][2], prof[j][2]].map((x) => x * gasket));
+}
+/** Upper edge of the windows and the ceiling behind it. @param {ReturnType<typeof buildDeckShape>} s */
+export function ceiling(s) {
+  const az0 = -100, az1 = 100, M = 40;
+  for (let i = 0; i < M; i++) {
+    const e = [i, i + 1].map((k) => az0 + ((az1 - az0) * k) / M), up = e.map((a) => 18.6 - 0.0011 * (a - 10) ** 2);
+    s.face([seen(e[0], up[0], 0.95), seen(e[1], up[1], 0.95), seen(e[1], up[1] + 1.4, 0.9), seen(e[0], up[0] + 1.4, 0.9)], COL.wall, [1.5, 1.5, 1.05, 1.05]);
+    s.face([seen(e[0], up[0] + 1.4, 0.9), seen(e[1], up[1] + 1.4, 0.9), seen(e[1], 72, 0.35), seen(e[0], 72, 0.35)], COL.wall, [1, 1, 0.55, 0.55]);
+  }
+}
+/** Glareshield from X0 to X1 with rounded ends. @param {ReturnType<typeof buildDeckShape>} s @param {number} CL centre line of the aircraft */
+export function glareshield(s, CL, X0, X1) {
+  const K = 50, gx = (i) => X0 + ((X1 - X0) * i) / K;
+  const edge = (x) => Math.max(0, Math.abs(x - CL) - 0.98) / 0.27; // rounded ends
+  const lip = (x) => -0.245 - 0.05 * edge(x) ** 2 - 0.006 * ((x - CL) / 1.2) ** 2, lz = (x) => -0.8 + 0.06 * edge(x) ** 2;
+  for (let i = 0; i < K; i++) {
+    const a = gx(i), b = gx(i + 1), row = (f) => [f(a), f(b)];
+    const [ya, yb] = row(lip), [za, zb] = row(lz);
+    const strip = (y0, z0, y1, z1, c, k0, k1) => s.face([[a, ya + y0, za + z0], [b, yb + y0, zb + z0], [b, yb + y1, zb + z1], [a, ya + y1, za + z1]], c, [k0, k0, k1, k1]);
+    strip(0.006, -0.03, -0.2, -0.62, COL.shield, 0.85, 0.5); // top, falling away towards the windscreen along the line of sight
+    strip(-0.002, -0.006, 0.006, -0.03, COL.shield, 1, 0.85); strip(-0.012, 0.006, -0.002, -0.006, COL.shield, 1.25, 1.1); // padded edge
+    strip(-0.024, 0.008, -0.012, 0.006, COL.shield, 0.8, 1.25); strip(-0.086, 0.01, -0.024, 0.008, COL.trim, 0.85, 1.05); strip(-0.092, -0.1, -0.086, 0.01, COL.black, 0.3, 0.8);
+  }
+}
+/** Plain panel behind the displays, and the dark space under it. @param {ReturnType<typeof buildDeckShape>} s */
+export function mainPanel(s, X0, X1) {
+  const rows = [-0.33, -0.36, -0.40, -0.46, -0.6, -0.7, -0.8], glow = [0.25, 0.4, 0.75, 1, 1.05, 1, 0.85];
+  for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 10; k++) { const a = X0 - 0.2 + k * 0.29, b = a + 0.29; s.face([[a, rows[i + 1], -0.905], [b, rows[i + 1], -0.905], [b, rows[i], -0.905], [a, rows[i], -0.905]], COL.panel, [glow[i + 1], glow[i + 1], glow[i], glow[i]]); }
+  s.face([[X0 - 0.2, -0.8, -0.905], [X1 + 0.2, -0.8, -0.905], [X1 + 0.2, -0.86, -1.1], [X0 - 0.2, -0.86, -1.1]], COL.black);
+  s.face([[X0 - 0.4, -1.35, -1.1], [X1 + 0.4, -1.35, -1.1], [X1 + 0.4, -0.86, -1.1], [X0 - 0.4, -0.86, -1.1]], COL.black);
+}
+/** Frame of a display: outer edge, sloped inner edge and dark glass behind the picture. */
+export function bezel(s, { x, y, z, w, h, tilt = 0 }) {
+  s.within(tilt ? lean(tilt, [x, y, z]) : (p) => p, () => {
+    const o = 0.017, d = 0.012, q = (e, dz) => [[x - w / 2 - e, y - h / 2 - e, z + dz], [x + w / 2 + e, y - h / 2 - e, z + dz], [x + w / 2 + e, y + h / 2 + e, z + dz], [x - w / 2 - e, y + h / 2 + e, z + dz]];
+    const back = q(o, -0.02), out = q(o, d), mid = q(0.008, d), inn = q(0.001, 0.001);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.face([back[i], back[j], out[j], out[i]], COL.trim); s.face([out[i], out[j], mid[j], mid[i]], COL.trim, [1.15, 1.15, 1.15, 1.15]); s.face([mid[i], mid[j], inn[j], inn[i]], COL.black); }
+    s.face(inn, COL.black);
+  });
+}
 
 /** Texture sheet of the engraved text, px. */
 const SHEET = 512;

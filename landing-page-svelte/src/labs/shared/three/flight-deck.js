@@ -5,7 +5,7 @@
 // Body frame of the 3D views (x right, y up, −z forward), origin at the pilot's eye, metres. Proportions are eased: the
 // displays are a little larger and the levers a little closer than the real ones, so that they show on a flat screen.
 
-import { buildDeckShape, COL, deckKit, lean, lin } from './deck-shape.js';
+import { bezel, buildDeckShape, ceiling, COL, deckKit, glareshield, lean, lin, mainPanel, windowPost } from './deck-shape.js';
 
 const DEG = Math.PI / 180;
 /** Aircraft centre line, right of the left seat. */
@@ -47,23 +47,12 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape();
 
   // ---- Windscreen frame: directions seen from the eye (azimuth, elevation, deg) at a distance ahead ----
-  const dir = (az, el, dist) => { const a = az * DEG; return [Math.sin(a) * dist, Math.tan(el * DEG) * dist, -Math.cos(a) * dist]; };
-  const post = (a, b, w0, w1, dist, gasket = 1) => {
-    const N = 8, prof = [[-1, 0.02, 0.55], [-0.75, -0.015, 0.8], [0.1, -0.035, 1.25], [0.75, -0.02, 1.5], [1, 0.02, 0.9]];
-    const at = (i, [k, dz]) => { const t = i / N, w = w0 + (w1 - w0) * t; return dir(a[0] + (b[0] - a[0]) * t + k * w, a[1] + (b[1] - a[1]) * t, dist + dz); };
-    for (let i = 0; i < N; i++) for (let j = 0; j + 1 < prof.length; j++) s.face([at(i, prof[j]), at(i, prof[j + 1]), at(i + 1, prof[j + 1]), at(i + 1, prof[j])], COL.wall, [prof[j][2], prof[j + 1][2], prof[j + 1][2], prof[j][2]].map((x) => x * gasket));
-  };
+  const post = (a, b, w0, w1, dist, gasket = 1) => windowPost(s, a, b, w0, w1, dist, gasket);
   post([26, -32], [21, 40], 2.0, 2.5, 1.5);
   post([-41, -34], [-34, 40], 2.6, 3.2, 1.3);
   post([62, -30], [55, 40], 2.0, 2.6, 2.1, 0.9);
   post([-88, -30], [-82, 40], 3, 3.4, 1.1, 0.85);
-  // Upper edge of the windows and the ceiling behind it.
-  const az0 = -100, az1 = 100, M = 40;
-  for (let i = 0; i < M; i++) {
-    const e = [i, i + 1].map((k) => az0 + ((az1 - az0) * k) / M), up = e.map((a) => 18.6 - 0.0011 * (a - 10) ** 2);
-    s.face([dir(e[0], up[0], 0.95), dir(e[1], up[1], 0.95), dir(e[1], up[1] + 1.4, 0.9), dir(e[0], up[0] + 1.4, 0.9)], COL.wall, [1.5, 1.5, 1.05, 1.05]);
-    s.face([dir(e[0], up[0] + 1.4, 0.9), dir(e[1], up[1] + 1.4, 0.9), dir(e[1], 72, 0.35), dir(e[0], 72, 0.35)], COL.wall, [1, 1, 0.55, 0.55]);
-  }
+  ceiling(s);
   // Overhead panel: rows of keys, a few of them lit.
   s.within(lean(-58, [CL, 0.42, -0.55]), () => {
     s.box(CL, 0.60, -0.55, 0.62, 0.52, 0.03, COL.trim);
@@ -75,17 +64,8 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   });
 
   // ---- Glareshield ----
-  const X0 = -0.72, X1 = 1.78, K = 50, gx = (i) => X0 + ((X1 - X0) * i) / K;
-  const edge = (x) => Math.max(0, Math.abs(x - CL) - 0.98) / 0.27; // rounded ends
-  const lip = (x) => -0.245 - 0.05 * edge(x) ** 2 - 0.006 * ((x - CL) / 1.2) ** 2, lz = (x) => -0.8 + 0.06 * edge(x) ** 2;
-  for (let i = 0; i < K; i++) {
-    const a = gx(i), b = gx(i + 1), row = (f) => [f(a), f(b)];
-    const [ya, yb] = row(lip), [za, zb] = row(lz);
-    const strip = (y0, z0, y1, z1, c, k0, k1) => s.face([[a, ya + y0, za + z0], [b, yb + y0, zb + z0], [b, yb + y1, zb + z1], [a, ya + y1, za + z1]], c, [k0, k0, k1, k1]);
-    strip(0.006, -0.03, -0.2, -0.62, COL.shield, 0.85, 0.5); // top, falling away towards the windscreen along the line of sight
-    strip(-0.002, -0.006, 0.006, -0.03, COL.shield, 1, 0.85); strip(-0.012, 0.006, -0.002, -0.006, COL.shield, 1.25, 1.1); // padded edge
-    strip(-0.024, 0.008, -0.012, 0.006, COL.shield, 0.8, 1.25); strip(-0.086, 0.01, -0.024, 0.008, COL.trim, 0.85, 1.05); strip(-0.092, -0.1, -0.086, 0.01, COL.black, 0.3, 0.8);
-  }
+  const X0 = -0.72, X1 = 1.78;
+  glareshield(s, CL, X0, X1);
   // FCU in the middle, EFIS control panels at both sides, warning lights in front of each pilot.
   s.box(CL, -0.292, -0.80, 0.46, 0.098, 0.04, COL.trim);
   for (const x of [-0.17, -0.055, 0.055, 0.17]) { s.within(lean(90, [0, -0.323, -0.782]), () => s.turn(CL + x, -0.323, -0.782, [[0.014, 0], [0.014, 0.012], [0.010, 0.014], [0.010, 0.026]], COL.metal, 14)); }
@@ -99,21 +79,9 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   }
 
   // ---- Main panel ----
-  const rows = [-0.33, -0.36, -0.40, -0.46, -0.6, -0.7, -0.8], glow = [0.25, 0.4, 0.75, 1, 1.05, 1, 0.85];
-  for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 10; k++) { const a = X0 - 0.2 + k * 0.29, b = a + 0.29; s.face([[a, rows[i + 1], -0.905], [b, rows[i + 1], -0.905], [b, rows[i], -0.905], [a, rows[i], -0.905]], COL.panel, [glow[i + 1], glow[i + 1], glow[i], glow[i]]); }
-  s.face([[X0 - 0.2, -0.8, -0.905], [X1 + 0.2, -0.8, -0.905], [X1 + 0.2, -0.86, -1.1], [X0 - 0.2, -0.86, -1.1]], COL.black);
-  s.face([[X0 - 0.4, -1.35, -1.1], [X1 + 0.4, -1.35, -1.1], [X1 + 0.4, -0.86, -1.1], [X0 - 0.4, -0.86, -1.1]], COL.black);
-  const screen = ({ x, y, z, w, h, tilt = 0 }) => {
-    s.within(tilt ? lean(tilt, [x, y, z]) : (p) => p, () => {
-      // Bezel: outer edge, sloped inner edge and dark glass behind the picture.
-      const o = 0.017, d = 0.012, q = (e, dz) => [[x - w / 2 - e, y - h / 2 - e, z + dz], [x + w / 2 + e, y - h / 2 - e, z + dz], [x + w / 2 + e, y + h / 2 + e, z + dz], [x - w / 2 - e, y + h / 2 + e, z + dz]];
-      const back = q(o, -0.02), out = q(o, d), mid = q(0.008, d), inn = q(0.001, 0.001);
-      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.face([back[i], back[j], out[j], out[i]], COL.trim); s.face([out[i], out[j], mid[j], mid[i]], COL.trim, [1.15, 1.15, 1.15, 1.15]); s.face([mid[i], mid[j], inn[j], inn[i]], COL.black); }
-      s.face(inn, COL.black);
-    });
-  };
-  for (const d of SCREENS) screen(d);
-  screen(STANDBY); s.box(0.327, -0.585, -0.897, 0.092, 0.085, 0.014, COL.trim); s.box(0.327, -0.58, -0.889, 0.07, 0.03, 0.004, COL.black); s.box(0.327, -0.58, -0.8865, 0.05, 0.012, 0.001, COL.amber);
+  mainPanel(s, X0, X1);
+  for (const d of SCREENS) bezel(s, d);
+  bezel(s, STANDBY); s.box(0.327, -0.585, -0.897, 0.092, 0.085, 0.014, COL.trim); s.box(0.327, -0.58, -0.889, 0.07, 0.03, 0.004, COL.black); s.box(0.327, -0.58, -0.8865, 0.05, 0.012, 0.001, COL.amber);
   // Gear panel: lights, autobrake keys, slot of the lever.
   s.box(0.772, -0.538, -0.899, 0.118, 0.28, 0.016, COL.trim);
   for (let i = 0; i < 3; i++) { const x = 0.74 + i * 0.032; poly3(x, -0.437); s.box(x, -0.485, -0.888, 0.026, 0.026, 0.012, COL.key); s.box(x, -0.497, -0.882, 0.028, 0.012, 0.003, COL.black); }

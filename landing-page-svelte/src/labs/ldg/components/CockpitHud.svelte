@@ -16,6 +16,7 @@
 <svelte:window {onkeydown} />
 
 <p class="caption" aria-live="polite">{ui.caption}</p>
+<p class="message" aria-live="polite">{#if ui.message}<b>{t.radioLabel}</b> {ui.message}{/if}</p>
 <div class="tools">
   <div role="group" aria-label={t.viewLabel}>
     {#each VIEW_IDS as id (id)}<button type="button" aria-pressed={ui.view === id} onclick={act(() => cockpit.setView(id))}>{t.views[id]}</button>{/each}
@@ -29,6 +30,10 @@
 <style>
   .caption { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + clamp(62px, 8vw, 88px)); transform: translateX(-50%); margin: 0; padding: 0 14px; border-radius: 8px; background: #0b0f12b8; font: 700 clamp(20px, 3vw, 34px)/1.35 'IBM Plex Sans', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
   .caption:empty { visibility: hidden; }
+  /* Between the touch stick and the lever, below everything the pilot reads. */
+  .message { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(620px, calc(100vw - 2 * clamp(110px, 34vmin, 180px) - 60px)); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 15px; line-height: 1.35; text-align: center; pointer-events: none; }
+  .message:empty { visibility: hidden; }
+  .message b { color: var(--green); font-weight: 600; }
   .tools { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
   .tools div { display: flex; }
   .tools .pair { gap: 8px; }
@@ -39,7 +44,7 @@
   .tools [role='group'] button:last-child { border-radius: 0 8px 8px 0; }
   button[aria-pressed='true'] { background: var(--cyan); color: #06222a; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-  @media (max-width: 760px) and (orientation: portrait) { .tools { top: calc(max(12px, env(safe-area-inset-top)) + 84px); left: 12px; right: 12px; flex-direction: row; justify-content: space-between; } .caption { top: 160px; } }
+  @media (max-width: 760px) and (orientation: portrait) { .tools { top: calc(max(12px, env(safe-area-inset-top)) + 84px); left: 12px; right: 12px; flex-direction: row; justify-content: space-between; } .caption { top: 160px; } .message { max-width: calc(100vw - 24px); padding: 4px 10px; font-size: 13px; } }
   @media (max-width: 460px) { .help-open span { display: none; } .help-open { min-width: 36px; } .tools .pair { gap: 5px; } }
   @media (max-height: 460px) { button { min-height: 34px; padding: 4px 10px; } .caption { top: 60px; } }
 </style>

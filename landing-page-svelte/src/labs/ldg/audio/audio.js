@@ -1,6 +1,8 @@
 // Cockpit sound (lazy, Web Audio): engines, air, gear, rollout and effects are synthesised; the callouts are short clips.
 // The caller creates the AudioContext inside the user's gesture and passes it in.
 const clips = /** @type {Record<string, string>} */ (import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' }));
+/** Tower frequency (content/atc.js): each clip is downloaded only when its turn is near. */
+const radioClips = /** @type {Record<string, string>} */ (import.meta.glob('./radio/*.mp3', { eager: true, query: '?url', import: 'default' }));
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** Loudness of every continuous source from the flight state (pure). */
@@ -14,8 +16,8 @@ export function mix(s, out) {
   return out;
 }
 
-/** @param {AudioContext} ctx */
-export function createAudio(ctx) {
+/** @param {AudioContext} ctx @param {{ clips?: Record<string, string> }} [o] clips: the callouts of another aircraft, address by path */
+export function createAudio(ctx, { clips: voices = clips } = {}) {
   const out = ctx.createGain(), limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -10; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.2;
   out.gain.value = 0; out.connect(limit).connect(ctx.destination);
@@ -47,7 +49,7 @@ export function createAudio(ctx) {
   // Callouts: decoded once; one at a time, and a late one is dropped instead of piling up.
   /** @type {Record<string, AudioBuffer>} */
   const voice = {};
-  const ready = Promise.all(Object.entries(clips).map(async ([path, url]) => {
+  const ready = Promise.all(Object.entries(voices).map(async ([path, url]) => {
     try { voice[/([^/]+)\.mp3$/.exec(path)?.[1] ?? path] = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); } catch { /* captions remain */ }
   }));
   const voiceGain = ctx.createGain(); voiceGain.gain.value = 1.15; voiceGain.connect(out);
@@ -57,6 +59,33 @@ export function createAudio(ctx) {
     if (!buf || voiceEnd - now > 0.5) return;
     const src = ctx.createBufferSource(), at = Math.max(now, voiceEnd + 0.02);
     src.buffer = buf; src.connect(voiceGain); src.start(at); voiceEnd = at + buf.duration;
+    // The aircraft's own voice comes first: the radio steps back while it speaks.
+    radioGain.gain.cancelScheduledValues(now); radioGain.gain.setTargetAtTime(RADIO * 0.25, now, 0.02); radioGain.gain.setTargetAtTime(RADIO, voiceEnd, 0.08);
+  }
+
+  // Radio: one transmission at a time; a new one, or null, cuts the current one.
+  const RADIO = 0.7, radioGain = ctx.createGain(); radioGain.gain.value = RADIO; radioGain.connect(out);
+  /** @type {Map<string, Promise<AudioBuffer|null>>} */
+  const received = new Map();
+  /** @param {string} id */
+  function receive(id) {
+    let p = received.get(id);
+    if (!p) {
+      p = fetch(radioClips[`./radio/${id}.mp3`]).then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch(() => { received.delete(id); return null; });
+      received.set(id, p);
+    }
+    return p;
+  }
+  let onAir = /** @type {AudioBufferSourceNode|null} */ (null), turn = 0;
+  /** @param {string|null} id */
+  async function transmit(id) {
+    const mine = ++turn, asked = ctx.currentTime;
+    if (onAir) { onAir.stop(); onAir = null; }
+    if (!id) return;
+    const buf = await receive(id);
+    // On a slow connection a message that arrives late is dropped, so it does not run into the next one.
+    if (!buf || mine !== turn || ctx.currentTime - asked > 1.5) return;
+    onAir = ctx.createBufferSource(); onAir.buffer = buf; onAir.connect(radioGain); onAir.start();
   }
   /** A burst of filtered noise. */
   function burst(f, level, attack, decay, delay = 0) {
@@ -101,6 +130,9 @@ export function createAudio(ctx) {
       for (const { o, ratio } of fans) to(o.frequency, m.fanHz * ratio, 0.12);
     },
     event(id, strength = 1) { if (!audible) return; if (effects[id]) effects[id](strength); else say(id); },
+    transmit,
+    /** Downloads clips ahead of their turn. @param {string[]} ids */
+    prepare(ids) { for (const id of ids) receive(id); },
     /** For the debug hook: taps the output. */
     tap() { const a = ctx.createAnalyser(); a.fftSize = 8192; limit.connect(a); return a; },
     voices: () => Object.keys(voice),

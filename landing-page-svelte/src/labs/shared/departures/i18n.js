@@ -7,7 +7,7 @@ const NM = 1852;
 export const TEXT = {
   es: {
     choose: 'Qué volar tras el despegue', straight: 'Ascenso recto', practice: 'Pista de práctica', runway: 'pista', map: 'Carta', mapLabel: 'Mapa simplificado de la salida', close: 'Cerrar la carta',
-    note: 'Simplificada, ciclo FAA {cycle}. No sirve para navegar.', source: 'Cartas oficiales de la FAA', demo: 'Ver cómo se vuela', demoOn: 'Demostración', top: 'Altitud máxima', length: 'unos {min} minutos de vuelo',
+    note: 'Simplificada, ciclo FAA {cycle}. No sirve para navegar.', source: 'Cartas oficiales de la FAA', demoOn: 'Demostración', top: 'Altitud máxima', length: 'unos {min} minutos de vuelo',
     course: 'Rumbo', altitude: 'Altitud', speed: 'Velocidad', max: 'máx.', offRoute: 'Desvío', onRoute: 'En la ruta', left: 'a la izquierda', right: 'a la derecha',
     takeoff: 'Despega y sigue recto', ahead: 'Sigue recto hasta {ft} ft', turnR: 'Gira a la derecha a {fix}', turnL: 'Gira a la izquierda a {fix}', to: 'Sigue a {fix}', slow: 'Reduce: máximo {kt} nudos', level: 'Nivela a {ft} ft', back: 'Vuelve a la ruta: está {nm} NM {side}',
     done: 'Salida completada', lost: 'Te has alejado demasiado de la ruta', terrain: 'Has chocado con el terreno', stopped: 'No llegaste al final de la salida', grade: 'Nota', worst: 'Mayor desvío', firstTurn: 'Primer giro a', bank: 'Inclinación máxima', cross: 'Cruce de {fix}', target: 'objetivo', noTurn: 'sin girar',
@@ -16,7 +16,7 @@ export const TEXT = {
   },
   en: {
     choose: 'What to fly after takeoff', straight: 'Straight climb', practice: 'Practice runway', runway: 'runway', map: 'Chart', mapLabel: 'Simplified map of the departure', close: 'Close the chart',
-    note: 'Simplified, FAA cycle {cycle}. Not for navigation.', source: 'Official FAA charts', demo: 'Watch it flown', demoOn: 'Demonstration', top: 'Top altitude', length: 'about {min} minutes of flight',
+    note: 'Simplified, FAA cycle {cycle}. Not for navigation.', source: 'Official FAA charts', demoOn: 'Demonstration', top: 'Top altitude', length: 'about {min} minutes of flight',
     course: 'Heading', altitude: 'Altitude', speed: 'Speed', max: 'max.', offRoute: 'Off route', onRoute: 'On the route', left: 'to the left', right: 'to the right',
     takeoff: 'Take off and keep straight', ahead: 'Straight ahead to {ft} ft', turnR: 'Turn right to {fix}', turnL: 'Turn left to {fix}', to: 'Continue to {fix}', slow: 'Slow down: maximum {kt} knots', level: 'Level off at {ft} ft', back: 'Return to the route: it is {nm} NM {side}',
     done: 'Departure complete', lost: 'You went too far from the route', terrain: 'You flew into the ground', stopped: 'You did not reach the end of the departure', grade: 'Grade', worst: 'Largest deviation', firstTurn: 'First turn at', bank: 'Largest bank', cross: 'Crossing {fix}', target: 'target', noTurn: 'no turn',

@@ -11,7 +11,7 @@
   const limit = $derived(guide.minFt && now.alt < guide.minFt ? `≥ ${height(guide.minFt, lang)}` : `${t.max} ${height(guide.maxFt, lang)}`);
 </script>
 
-<aside class="dep-bar" class:open>
+<aside class="dep-bar">
   <header><strong>{dep.name}{#if demo}<small>{t.demoOn}</small>{/if}</strong><button type="button" aria-expanded={open} onclick={(e) => { ontoggle(); e.currentTarget.blur(); }}>{t.map}</button></header>
   <p class="what" aria-live="polite">{what}</p>
   <dl>
@@ -20,7 +20,7 @@
     <div><dt>{t.speed}</dt><dd>{num(now.ias, lang)}<i class:near={now.ias > guide.maxKt}>{t.max} {guide.maxKt} kt</i></dd></div>
   </dl>
   {#if guide.leg > 0}<p class="off" class:near={off > 0.5}>{off < 0.1 ? t.onRoute : `${t.offRoute}: ${num(off, lang, 1)} NM ${guide.crossM > 0 ? t.right : t.left}`}</p>{/if}
-  {#if open}<DepartureMap {dep} {lang} {plane} {trace} {line} leg={guide.leg} size={300} />{/if}
+  {#if open}<div class="chart"><DepartureMap {dep} {lang} {plane} {trace} {line} leg={guide.leg} size={300} /></div>{/if}
 </aside>
 
 <style>
@@ -33,11 +33,10 @@
   dl { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; margin: 0; } dt { color: var(--muted); font-size: 12px; }
   dd { margin: 0; font: 700 16px/1.3 'B612 Mono', ui-monospace, monospace; } dd i { display: block; font: 500 12px/1.4 'IBM Plex Sans', system-ui, sans-serif; color: var(--muted); white-space: nowrap; }
   .off { margin: 6px 0 4px; color: var(--green); } .near, dd i.near { color: var(--amber); }
-  @media (max-width: 900px), (max-height: 560px) {
-    .dep-bar { width: 230px; padding: 6px 10px; --map-h: calc(100dvh - 190px); } .what { font-size: 15px; margin: 2px 0; min-height: 0; } dl { gap: 6px; } dd { font-size: 13px; } dd i { font-size: 11px; } .off { margin: 2px 0; font-size: 12px; }
-    .open dl, .open .off { display: none; }
-  }
-  /* On a low window the readouts are in the corner. */
-  @media (max-height: 460px) { .dep-bar { top: 66px; --map-h: calc(100dvh - 206px); } }
-  @media (max-width: 760px) and (orientation: portrait) { .dep-bar { left: 8px; right: 8px; width: auto; top: calc(max(12px, env(safe-area-inset-top)) + 118px); --map-h: 32dvh; } }
+  /* Without room beside the instruments it goes under them. */
+  @media (max-width: 1160px) { .dep-bar { top: calc(max(12px, env(safe-area-inset-top)) + 84px); width: 250px; --map-h: calc(100dvh - 440px); } .what { font-size: 16px; min-height: 0; } }
+  /* On a low window the chart opens beside the bar, so the touch controls stay free. */
+  @media (max-height: 560px) { .dep-bar { top: 64px; width: 230px; padding: 5px 10px; --map-h: calc(100dvh - 130px); } .what { font-size: 15px; margin: 2px 0; min-height: 0; } dl { gap: 6px; } dd { font-size: 13px; } dd i { font-size: 11px; } .off { margin: 2px 0 0; font-size: 12px; }
+    .chart { position: absolute; z-index: 1; left: calc(100% + 8px); top: 0; width: 270px; padding: 6px 10px; background: #0b0f12e6; border: 1px solid var(--line); border-radius: 10px; } }
+  @media (max-width: 760px) and (orientation: portrait) { .dep-bar { left: 12px; right: 12px; width: auto; top: calc(max(12px, env(safe-area-inset-top)) + 200px); --map-h: 26dvh; } }
 </style>

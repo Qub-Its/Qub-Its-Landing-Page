@@ -1,8 +1,8 @@
 # Takeoff Simulators Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to 3 built; waiting for the owner to fly the rotation test (`/labs/takeoff-trainer/`, not indexed, not linked).**
+Status: **approved by the owner on 2026-12-24; go-ahead for the rest on 2026-12-25. Tasks 1 to 7 (the 737 MAX) built, not published: `noindex` and out of the sitemap until the owner asks. Tasks 8 and 9 (Cessna) are built in their own thread.**
 
 **Goal:** a hand-flown Boeing 737 MAX 8 takeoff from a 3D cockpit, and a 3D cockpit for the existing Cessna 172 simulator.
 
@@ -117,7 +117,7 @@ Status: **approved by the owner on 2026-12-24, starting with the 737. Tasks 1 to
 - [x] **Step 2:** run it: fails, modules missing. Implement; tune only coefficients in `aircraft-737.js`. Run until it passes.
 - [x] **Step 3:** minimal page: SQ07, the A320 deck as a stand-in with the speed, pitch and height read-outs, TOGA, yoke, brakes, restart, and a result line (rotation speed and rate, lift-off attitude, tail margin).
 - [x] **Step 4:** in a browser, fly it with real key presses: a normal takeoff, a tail strike, a reject. No console errors. Commit, push, send the owner the preview link.
-- [ ] **Step 5: STOP.** The owner flies it with the keyboard. Go-ahead question: does the rotation feel controllable? If not, adjust the key ramp and `laws.js` before continuing.
+- [x] **Step 5: STOP.** The owner flies it with the keyboard. Go-ahead question: does the rotation feel controllable? If not, adjust the key ramp and `laws.js` before continuing.
 
 **Built differently from the text above:** the per-run memory, brakes, autothrust and rudder aid are in `shared/flight/jet-systems.js`; `createCockpitView` creates the outside world itself and takes
 `deck: (sheet) => ({ group, update })`; `outdoor.place(runway, layout)` rebuilds the airport; a brake hold below 0.05 m/s stops a parked aircraft from creeping; a held key moves the yoke 60 %.
@@ -133,8 +133,8 @@ The test page borrows the A320's displays, `cockpit.svelte.js` (and its stored v
 Contents: two yokes, four landscape displays (flight and navigation outboard, engines and flaps inboard), mode panel on the glareshield, gear lever and three lights, thrust levers with reversers, speedbrake, flap lever, trim wheels, window posts.
 The flight display shows V1, VR and V2 on the speed tape, flap marks, pitch limit and flight director. Original drawing; no logos or type names.
 
-- [ ] **Step 1:** checks: every `pose` key moves a named mesh; engraved flap marks match `FLAPS`; under 9,000 triangles and 16 meshes; the eye sees the runway horizon above the glareshield at 0° and at 8° of pitch; each display draws without throwing at 0 kt, at VR and at 10,000 ft (stub canvas).
-- [ ] **Step 2:** build until they pass; look at the three views at 1280×800 and 844×390 (speed legible without zoom). Commit.
+- [x] **Step 1:** checks: every `pose` key moves a named mesh; engraved flap marks match `FLAPS`; under 9,000 triangles and 16 meshes; the eye sees the runway horizon above the glareshield at 0° and at 8° of pitch; each display draws without throwing at 0 kt, at VR and at 10,000 ft (stub canvas).
+- [x] **Step 2:** build until they pass; look at the three views at 1280×800 and 844×390 (speed legible without zoom). Commit.
 
 ### Task 5: Complete page, controls and sound
 
@@ -142,10 +142,10 @@ The flight display shows V1, VR and V2 on the speed tape, flap marks, pitch limi
 
 **Interfaces — consumes:** `createAudio` from `ldg/audio/audio.js`, given an optional second argument `{ clips }`. **Produces:** `createCallouts(emit)` with ids `kt80, v1, rotate, positiveRate, gearUp, flapsUp`.
 
-- [ ] **Step 1:** checks: a normal takeoff emits `kt80, v1, rotate, positiveRate` once each and in order; a reject emits nothing after the thrust is cut; every id has a caption in both languages and a clip.
-- [ ] **Step 2:** briefing, pause, help, HUD, captions. Clips made with the A320's method (SVOX Pico, Apache-2.0), under 25 kB together. Mute as in the A320.
-- [ ] **Step 3:** touch: yoke pad and thrust lever, plus one contextual button (TOGA → gear up → flaps up; "Abortar" on the roll).
-- [ ] **Step 4:** in a browser: losing the controller, hiding the tab and `webglcontextlost` during the roll pause or show the message; a full takeoff by touch emulation. Commit.
+- [x] **Step 1:** checks: a normal takeoff emits `kt80, v1, rotate, positiveRate` once each and in order; a reject emits nothing after the thrust is cut; every id has a caption in both languages and a clip.
+- [x] **Step 2:** briefing, pause, help, HUD, captions. Clips made with the A320's method (SVOX Pico, Apache-2.0), under 25 kB together. Mute as in the A320.
+- [x] **Step 3:** touch: yoke pad and thrust lever, plus one contextual button (TOGA → gear up → flaps up; "Abortar" on the roll).
+- [x] **Step 4:** in a browser: losing the controller, hiding the tab and `webglcontextlost` during the roll pause or show the message; a full takeoff by touch emulation. Commit.
 
 ### Task 6: Lessons and grade
 
@@ -166,8 +166,8 @@ The flight display shows V1, VR and V2 on the speed tape, flap marks, pitch limi
 
 Reaction to a reject replaces the table in its two lessons: idle within 2 s, stopped on the runway, within 7 m of the centre line.
 
-- [ ] **Step 1:** checks: each lesson passes with its own demonstration and fails hands off; the reference pilot gets A; rotating 10 kt early, rotating at 5°/s, forgetting the gear, and retracting flaps on the ground each lower the expected category; tail strike gives no grade; ES and EN complete.
-- [ ] **Step 2:** implement until they pass; fly `rotate` and `exam` in a browser. Commit.
+- [x] **Step 1:** checks: each lesson passes with its own demonstration and fails hands off; the reference pilot gets A; rotating 10 kt early, rotating at 5°/s, forgetting the gear, and retracting flaps on the ground each lower the expected category; tail strike gives no grade; ES and EN complete.
+- [x] **Step 2:** implement until they pass; fly `rotate` and `exam` in a browser. Commit.
 
 ### Task 7: Replay, exterior and publication pieces
 
@@ -175,14 +175,22 @@ Reaction to a reject replaces the table in its two lessons: idle within 2 s, sto
 
 **Interfaces — consumes:** `createRecorder`, `replayRig`, `createCockpitView().renderExterior`. **Produces:** `build737(THREE)`, `set737Controls(model, { flaps, gear, spoilers, reverse, elevator, aileron })`.
 
-- [ ] **Step 1:** checks: a recorded takeoff plays back to within 0.1 m and 0.1°; the model's wheels touch the ground at rest and its tail touches at 11° ± 0.3°; gear nodes disappear when retracted.
-- [ ] **Step 2:** replay with cameras behind, side, tower, tail and cockpit; events VR, lift-off, 35 ft, gear. Generic livery with a pointed tail cone and split winglets.
-- [ ] **Step 3:** links, metadata, English page, card on the home page. `noindex` stays until the owner asks to publish.
-- [ ] **Step 4:** measure: 737-only lazy 3D at most 25 kB gzip; home page JavaScript grows only by its card. Full build, all checks, three screen sizes, both languages. Commit.
+- [x] **Step 1:** checks: a recorded takeoff plays back to within 0.1 m and 0.1°; the model's wheels touch the ground at rest and its tail touches at 11° ± 0.3°; gear nodes disappear when retracted.
+- [x] **Step 2:** replay with cameras behind, side, tower, tail and cockpit; events VR, lift-off, 35 ft, gear. Generic livery with a pointed tail cone and split winglets.
+- [x] **Step 3:** links, metadata, English page, card on the home page. `noindex` stays until the owner asks to publish.
+- [x] **Step 4:** measure: 737-only lazy 3D at most 25 kB gzip; home page JavaScript grows only by its card. Full build, all checks, three screen sizes, both languages. Commit.
 
 ---
 
 ## Part B — Cessna cockpit (needs Task 2 only)
+
+### As built (Tasks 4 to 7)
+
+- The 737 has its own cockpit store, session and copies of the page components; the A320's are edited by other threads and depend on its session. The HUD, cameras, sound engine and replay scene are shared.
+- The rotation band for an A is VR −1 to +7 kt: the nose is measured when it passes +1°, about 3 kt after the pull.
+- One extra spoken call, "reject", for the lesson before V1. A rejected takeoff and a tail strike have no grade. Never raising the flaps is a C in that row.
+- On the touch screen the yoke also steers on the ground, since there are no pedals.
+- Lazy 3D: 10.9 kB gzip for the 737, plus 13 kB of the replay and drawing shared with the A320.
 
 ### Task 8: Cessna deck
 

@@ -5,8 +5,8 @@
   import DepartureMap from './DepartureMap.svelte';
   import { fill, height, TEXT } from './i18n.js';
 
-  /** @type {{ lang: 'es'|'en', icao: string|null, best: Record<string, string>, onchoose: (icao: string|null) => void, onwatch: () => void }} */
-  let { lang, icao, best, onchoose, onwatch } = $props();
+  /** @type {{ lang: 'es'|'en', icao: string|null, best: Record<string, string>, onchoose: (icao: string|null) => void }} */
+  let { lang, icao, best, onchoose } = $props();
   const t = $derived(TEXT[lang]), dep = $derived(departureOf(icao));
   /** Flown at about 4.1 nautical miles a minute. */
   const min = $derived(dep ? Math.round(createRoute(dep).line[createRoute(dep).line.length - 1].d / 1852 / 4.1) : 0);
@@ -24,7 +24,6 @@
       <p>{dep.text[lang]}</p>
       <p class="hint">{t.top}: {height(dep.topFt, lang)} · {fill(t.length, { min })}</p>
       <p><a href={CHARTS_URL} target="_blank" rel="noopener">{t.source}</a></p>
-      <button type="button" onclick={onwatch}>{t.demo}</button>
     </div>
   </section>
 {/if}
@@ -33,7 +32,5 @@
   .dep { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 20px; align-items: center; margin: 0 0 14px; --map-h: 340px; }
   h2 { margin: 0 0 6px; font-size: 18px; }
   a { color: var(--cyan); }
-  button { width: 100%; min-height: 44px; padding: 10px 14px; color: var(--fg); background: #ffffff14; border: 1px solid #ffffff40; border-radius: 8px; font: inherit; cursor: pointer; }
-  button:hover { background: #ffffff26; }
   @media (max-width: 560px) { .dep { grid-template-columns: 1fr; --map-h: 300px; } }
 </style>

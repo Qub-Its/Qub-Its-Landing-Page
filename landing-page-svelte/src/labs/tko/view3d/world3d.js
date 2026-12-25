@@ -1,35 +1,58 @@
 // WebGL world of the takeoff simulator: the only module of this lab that imports three.js, loaded with a dynamic import().
-// For the rotation test the A320's flight deck stands in for the 737's.
+// The drawing is shared (shared/three/cockpit-view.js and outdoor.js); here are the 737's deck and its displays.
 import {
-  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points,
-  ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
-import { createCockpitView, createPainter } from '../../shared/three/cockpit-view.js';
-import { buildFlightDeck } from '../../shared/three/flight-deck.js';
 import { runwayLayout } from '../../shared/world/runway.js';
-import { SIZE, STANDBY_CROP, drawEngines, drawFcu, drawNd, drawPfd, drawWheels } from '../../ldg/view3d/displays.js';
+import { createCockpitView, createPainter } from '../../shared/three/cockpit-view.js';
+import { buildDeck737 } from '../../shared/three/deck-737.js';
+import { FLAP_DEG_737, build737, OUTLINE_737, set737Controls } from '../../shared/three/aircraft-737.js';
+import { SUN } from '../../shared/three/outdoor.js';
+import { createReplayScene } from '../../ldg/view3d/replay-scene.js';
+import { drawEngines, drawModePanel, drawPfdNd, H, LIGHTS_CROP, MODES_CROP, PANEL_H, PANEL_W, RTO_CROP, STANDBY_CROP, W } from './displays.js';
 
 const THREE = {
-  AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, EqualStencilFunc, Fog, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Points,
-  ReplaceStencilOp, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 };
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{ runway: import('../../shared/world/runway.js').Runway, airport: import('../../shared/world/airports.js').Airport, debugFail?: boolean }} o runway: the one in use, whose content the simulation replaces
+ * @param {{ runway: import('../../shared/world/runway.js').Runway, airport: import('../../shared/world/airports.js').Airport, debugFail?: boolean }} o
+ *   runway: the one in use, whose content the simulation replaces; airport: what surrounds it
  */
-export async function createWorldView(canvas, { runway, airport, debugFail }) {
-  const view = await createCockpitView(THREE, canvas, { runway: airport.runway, layout: runwayLayout(airport.runway), airport, debugFail, deck(sheet) {
-  const pfd = sheet(SIZE, SIZE), nd = sheet(SIZE, SIZE), ewd = sheet(SIZE, SIZE), sd = sheet(SIZE, SIZE), fcu = sheet(512, 64);
-  const onRunway = (/** @type {(g: any, s: any, rw: any) => void} */ draw) => (/** @type {any} */ g, /** @type {any} */ s) => draw(g, s, runway);
-  const paint = createPainter([{ sheet: pfd, draw: onRunway(drawPfd) }], [{ sheet: ewd, draw: drawEngines }, { sheet: nd, draw: onRunway(drawNd) }, { sheet: sd, draw: drawWheels }, { sheet: fcu, draw: onRunway(drawFcu) }]);
-  const { group, setPose } = buildFlightDeck(THREE, {
-    textures: { pfd: pfd.map, nd: nd.map, ewd: ewd.map, sd: sd.map, fcu: fcu.map }, standbyCrop: STANDBY_CROP,
-    textTexture: (draw, size) => { const t = sheet(size, size); draw(t.g); return t.map; },
-  });
-  return { group, update(v, now) { setPose(v.pose); paint(now, v.state); } };
+export async function createWorldView(canvas, o) {
+  /** The departure of the frame being drawn. */
+  let route = /** @type {import('./displays.js').Nav|null} */ (null);
+  const view = await createCockpitView(THREE, canvas, { ...o, runway: o.airport.runway, layout: runwayLayout(o.airport.runway), deck(sheet) {
+    const { runway } = o, pfdnd = sheet(W, H), eng = sheet(W, H), modes = sheet(PANEL_W, PANEL_H);
+    const onRunway = (/** @type {(g: any, s: any, rw: any, nav: any) => void} */ draw) => (/** @type {any} */ g, /** @type {any} */ s) => draw(g, s, runway, route);
+    const paint = createPainter([{ sheet: pfdnd, draw: onRunway(drawPfdNd) }], [{ sheet: eng, draw: drawEngines }, { sheet: modes, draw: onRunway(drawModePanel) }]);
+    const { group, setPose } = buildDeck737(THREE, {
+      textures: { pfdnd: pfdnd.map, eng: eng.map, modes: modes.map }, crops: { standby: STANDBY_CROP, modes: MODES_CROP, lights: LIGHTS_CROP, rto: RTO_CROP },
+      textTexture: (draw, size) => { const t = sheet(size, size); draw(t.g); return t.map; },
+    });
+    return { group, update(v, now) { setPose(v.pose); route = v.nav ?? null; paint(now, v.state); } };
   } });
-  return { ...view,
+  /** Built the first time a replay is opened. */
+  let replay = /** @type {ReturnType<typeof createReplayScene>|null} */ (null);
+  return {
+    ...view,
     /** Changes what surrounds the runway. @param {import('../../shared/world/airports.js').Airport} next */
-    place(next) { view.outdoor.place(next.runway, runwayLayout(next.runway), next); } };
+    place(next) { view.outdoor.place(next.runway, runwayLayout(next.runway), next); },
+    /** Prepares the replay of a recording (lib/replay.svelte.js). @param {Parameters<ReturnType<typeof createReplayScene>['load']>[0]} data */
+    loadReplay(data) {
+      if (!replay) { replay = createReplayScene(THREE, o.runway, /** @type {any} */ (SUN), { build: build737, set: set737Controls, rise: 0, flaps: FLAP_DEG_737, half: OUTLINE_737 }); view.outdoor.add(replay.group); }
+      replay.load(data);
+    },
+    /** The aircraft from outside. @param {any} s @param {{ pos: number[], target: number[], fov: number }} rig @param {boolean} path */
+    renderExterior(s, rig, path) {
+      if (!replay) return;
+      const r = replay;
+      r.group.visible = true;
+      view.renderExterior(rig, () => r.update(s, path));
+      r.group.visible = false;
+    },
+  };
 }

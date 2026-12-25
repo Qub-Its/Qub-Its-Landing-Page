@@ -121,7 +121,7 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 
 - Data: `src/labs/shared/world/departures.data.js`, written by `scripts/import-airports.mjs` together with the airports, from the same FAA CIFP file; do not edit by hand. Names, top altitudes and texts are in `departures.js`, read from the charts: compare them again when the data is renewed.
 - `src/labs/shared/flight/route.js` (pure) draws the line to follow and says which track, height and speed apply; the line is laid again from the aircraft's position when the first turn begins. KSAN has no coded height for the first turn: the general 400 ft rule is added (`added: true`). `departure-run.js` records and grades: one letter less for each fault.
-- Views in `src/labs/shared/departures/` know nothing of the 737. The link to the simulator is `src/labs/tko/lib/departure.svelte.js` (`choose`, `begin`, `target`, `tick`, `publish`), called from `flight.svelte.js`; a departure never ends at 3,000 ft but at its last fix, 6 NM off the route, or in a hill.
+- Views in `src/labs/shared/departures/` know nothing of the 737. The link to the simulator is `src/labs/tko/lib/departure.svelte.js` (`choose`, `begin`, `pilot`, `tick`, `publish`, `finish`, `nav`), called from `session.svelte.js` and `App.svelte`. Free flight only: lessons and the takeoff grade stay on the practice runway. The 737's displays draw the route and its director follows it (`nav`). A departure never ends at 3,000 ft but at its last fix, 6 NM off the route, or in a hill.
 - The chart must keep the cycle and "not for navigation". Best grades: `localStorage` `qubits.tko.departures.v1`.
 - Check: `node scripts/check-departures.mjs`.
 
@@ -138,9 +138,16 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
 
-## Takeoff Test (737 MAX)
+## Takeoff Simulator (737 MAX)
 
-`labs/takeoff-trainer/` (`src/labs/tko/`): takeoff roll and rotation test, `noindex`, not linked. Plan and status: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
-- Shared with the A320 landing simulator: flight model `src/labs/shared/flight/{jet,jet-systems}.js` (`createJet({ aircraft, runway, laws, outcomes })`), cockpit and outside view `src/labs/shared/three/{cockpit-view,outdoor,deck-shape}.js`. After changing them run `check-jet.mjs`, which compares ten A320 flights with a recording (`scripts/record-ldg-trace.mjs` redoes it, only for an intended A320 change).
-- For now it borrows the A320's cockpit, displays, view and sound settings, and styles.
-- V speeds are derived, not book values. `?lang=en`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`. Check: `node scripts/check-tko.mjs`.
+`labs/takeoff-trainer/` (`src/labs/tko/`): 737 MAX takeoff from the 3D cockpit, with eight lessons, grade and replay. Still `noindex`: to publish it for search engines, set `index, follow…` in its `index.html` and add its two entries to `public/sitemap.xml`. Plan and status: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
+- Shared with the A320 landing simulator: flight model `src/labs/shared/flight/{jet,jet-systems}.js` (`createJet({ aircraft, runway, laws, outcomes })`), cockpit and outside view `src/labs/shared/three/{cockpit-view,outdoor,deck-shape}.js`, replay scene `src/labs/ldg/view3d/replay-scene.js` (its 4th parameter is the aircraft), cameras, sound engine, styles and the HUD. After changing the flight model run `check-jet.mjs`, which compares ten A320 flights with a recording (`scripts/record-ldg-trace.mjs` redoes it, only for an intended A320 change).
+- Stores: `lib/flight.svelte.js` (state, loop, events, recording), `lib/session.svelte.js` (what the visitor is doing), `lib/replay.svelte.js`, `lib/cockpit.svelte.js` (head, sound, captions). The moments of a run (80 kt, V1, lift-off, gear up…) come from `lib/events.js`; calls, grade, lessons and replay marks all use them.
+- 737 only: `lib/aircraft-737.js` (every number), `shared/three/deck-737.js` (cockpit), `view3d/displays.js`, `shared/three/aircraft-737.js` (outside), `audio/voice/` (synthetic voice). The tail of the model must touch the runway at the angle of the simulation: a check covers it.
+- V speeds are derived, not book values. Lessons and grade only use the fictional runway. On the touch screen one button does what comes next (`lib/touch-action.js`) and the yoke also steers on the ground.
+- `localStorage`: `qubits.tko.settings.v1`, `.progress.v1`, `.lessons.v1`. Address options: `?scenario=`, `?lesson=`, `?view=`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`.
+- Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
+
+## Landing Simulator: tower radio
+
+`/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson, or a new airport, needs new clips. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.

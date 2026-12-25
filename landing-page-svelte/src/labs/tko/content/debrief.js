@@ -1,0 +1,33 @@
+// Texts of the result screen and the replay. They are loaded with those screens, not with the page.
+export const TEXT = {
+  es: {
+    outcome: { complete: 'Despegue completado', stopped: 'Despegue abortado: avión detenido', crash: 'Impacto contra el suelo', tailStrike: 'La cola ha tocado la pista', offRunway: 'Te has salido de la pista', overrun: 'Se ha acabado la pista', gearUp: 'Contacto con el tren arriba' },
+    demo: 'Demostración del piloto automático', grade: 'Nota', points: 'puntos de 100', best: 'Tu mejor nota aquí', record: 'Es tu mejor resultado en esta situación.', full: 'El vuelo fue tan largo que falta el final en la repetición.',
+    ungraded: { stopped: 'Un despegue abortado no lleva nota.', tailStrike: 'Un golpe de cola no lleva nota: hay que repetirlo.' },
+    verdict: { A: 'Muy buen despegue.', B: 'Buen despegue, con algo que pulir.', C: 'Despegue aceptable, con cosas que corregir.', D: 'Hay que mejorarlo antes de darlo por bueno.' },
+    replay: 'Ver repetición', again: 'Repetir', show: 'Ver demostración', change: 'Elegir otra situación',
+    improve: 'Qué mejorar', more: 'Ver más', nothing: 'Nada que corregir en este despegue.',
+    table: 'Tu despegue, dato a dato', columns: ['', 'Valor', 'Para una A', 'Nota'],
+    cat: { start: 'Rotación, respecto a VR', rate: 'Ritmo del morro', attitude: 'Morro al dejar la pista', centre: 'Mayor distancia al centro', speed35: 'Velocidad a 35 ft, respecto a V2', climb: 'Tiempo a la velocidad de subida', gear: 'Tren, tras el ascenso positivo', flaps: 'Primera subida de flaps' },
+    upTo: 'hasta', from: 'desde', to: 'a', never: 'No lo subiste', neverFlaps: 'No los subiste', before: 'antes', liftoff: 'Dejaste la pista a', stop: 'Terminaste a', ofStart: 'm del inicio', rudder: (/** @type {boolean} */ on) => `Ayuda con el timón: ${on ? 'activada' : 'desactivada'}.`,
+    bar: { label: 'Repetición', timeline: 'Momento de la repetición', play: 'Reproducir', pause: 'Pausar', prev: 'Momento anterior', next: 'Momento siguiente', back: 'Un fotograma atrás', forward: 'Un fotograma adelante', speed: 'Velocidad', slow: 'cámara lenta', camera: 'Cámara', path: 'Trayectoria', exit: 'Volver al resultado',
+      values: 'Instrumentos', height: 'Altura', vertical: 'Vertical', ias: 'Velocidad', pitch: 'Morro', tail: 'Cola', controls: 'Mandos', yoke: 'Volante', lever: 'Empuje', pedals: 'Pedales', hint: 'Arrastra para girar alrededor del avión.' },
+    cameras: { director: 'Automática', chase: 'Detrás', side: 'Lateral', tower: 'Torre', tail: 'Cola', orbit: 'Libre', top: 'Desde arriba', cockpit: 'Cabina' },
+    events: { kt80: '80 nudos', v1: 'V1', rotate: 'VR: rota', liftoff: 'Deja la pista', ft35: '35 ft', gearUp: 'Tren arriba', flapsUp: 'Flaps arriba', reject: 'Empuje cortado', warning: 'Orden de abortar', 'end:complete': 'Fin de la subida', 'end:stopped': 'Avión parado', 'end:crash': 'Impacto', 'end:tailStrike': 'Golpe de cola', 'end:offRunway': 'Fuera de la pista', 'end:overrun': 'Final de la pista', 'end:gearUp': 'Contacto sin tren' },
+  },
+  en: {
+    outcome: { complete: 'Takeoff complete', stopped: 'Takeoff rejected: aircraft stopped', crash: 'Impact with the ground', tailStrike: 'The tail touched the runway', offRunway: 'You left the runway', overrun: 'You ran out of runway', gearUp: 'Contact with the gear up' },
+    demo: 'Autopilot demonstration', grade: 'Grade', points: 'points out of 100', best: 'Your best grade here', record: 'This is your best result in this situation.', full: 'The flight was so long that the end is missing from the replay.',
+    ungraded: { stopped: 'A rejected takeoff is not graded.', tailStrike: 'A tail strike is not graded: it has to be flown again.' },
+    verdict: { A: 'Very good takeoff.', B: 'Good takeoff, with something to polish.', C: 'Acceptable takeoff, with things to correct.', D: 'This one needs work before it counts as good.' },
+    replay: 'Watch replay', again: 'Try again', show: 'Show me', change: 'Choose another situation',
+    improve: 'What to improve', more: 'See more', nothing: 'Nothing to correct in this takeoff.',
+    table: 'Your takeoff in numbers', columns: ['', 'Value', 'For an A', 'Grade'],
+    cat: { start: 'Rotation, against VR', rate: 'Rate of the nose', attitude: 'Nose leaving the runway', centre: 'Farthest from the centre', speed35: 'Speed at 35 ft, against V2', climb: 'Time at the climb speed', gear: 'Gear, after the positive rate', flaps: 'First flap retraction' },
+    upTo: 'up to', from: 'from', to: 'to', never: 'Not raised', neverFlaps: 'Not raised', before: 'before', liftoff: 'You left the runway at', stop: 'You finished at', ofStart: 'm from the start', rudder: (/** @type {boolean} */ on) => `Rudder aid: ${on ? 'on' : 'off'}.`,
+    bar: { label: 'Replay', timeline: 'Moment of the replay', play: 'Play', pause: 'Pause', prev: 'Previous moment', next: 'Next moment', back: 'One frame back', forward: 'One frame forward', speed: 'Speed', slow: 'slow motion', camera: 'Camera', path: 'Flight path', exit: 'Back to the result',
+      values: 'Instruments', height: 'Height', vertical: 'Vertical', ias: 'Speed', pitch: 'Nose', tail: 'Tail', controls: 'Controls', yoke: 'Yoke', lever: 'Thrust', pedals: 'Pedals', hint: 'Drag to turn around the aircraft.' },
+    cameras: { director: 'Automatic', chase: 'Behind', side: 'Side', tower: 'Tower', tail: 'Tail', orbit: 'Free', top: 'From above', cockpit: 'Cockpit' },
+    events: { kt80: '80 knots', v1: 'V1', rotate: 'VR: rotate', liftoff: 'Lift-off', ft35: '35 ft', gearUp: 'Gear up', flapsUp: 'Flaps up', reject: 'Thrust closed', warning: 'Order to reject', 'end:complete': 'End of the climb', 'end:stopped': 'Stopped', 'end:crash': 'Impact', 'end:tailStrike': 'Tail strike', 'end:offRunway': 'Off the runway', 'end:overrun': 'End of the runway', 'end:gearUp': 'Contact without gear' },
+  },
+};
