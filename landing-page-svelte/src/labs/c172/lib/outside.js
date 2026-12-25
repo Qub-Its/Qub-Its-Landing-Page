@@ -2,6 +2,7 @@
 // World: x east, y north, z up, metres, z = 0 on the ground. Camera axes: right, up, forward.
 import { EYE_HEIGHT_M, FT, GEAR_M } from './aircraft.js';
 import { WINDSHIELD } from './layout.js';
+import { sockVector, WINDSOCK } from '../../shared/world/windsock.js';
 import { papi, RUNWAY } from './world.js';
 
 const RAD = Math.PI / 180, NEAR = 1, NEAR_LINE = 10;
@@ -57,7 +58,8 @@ const hill = (/** @type {number} */ az) => { const a = az * RAD; return Math.max
 /**
  * Everything the windshield draws, in its pixels.
  * @returns {{ horizon: [number, number, number, number], ground: P2[], hills: P2[], runway: P2[]|null, dashes: P2[][], paint: P2[][],
- *   grid: [number, number, number, number][], lights: { x: number, y: number, white: number, gap: number }|null }}
+ *   grid: [number, number, number, number][], lights: { x: number, y: number, white: number, gap: number }|null,
+ *   sock: { foot: P2, top: P2, tip: P2, width: number }|null }}
  *   lights: glidepath aid left of the aiming point; white = 0 (low) … 2 (on the path) … 4 (high), gap = pixels between lights
  */
 export function sceneFor(s, box = WINDSHIELD) {
@@ -94,5 +96,12 @@ export function sceneFor(s, box = WINDSHIELD) {
     const at = c.see([RUNWAY.aimM, W + 28, 0.5]);
     if (at[2] > 20) { const [x, y] = c.flat(at); lights = { x, y, white: papi(s), gap: Math.max(6, (c.k * 9) / at[2]) }; }
   }
-  return { horizon, ground, hills, runway, dashes, paint, grid, lights };
+  // Windsock on the right of the runway.
+  let sock = null;
+  const at = /** @type {P3} */ ([WINDSOCK.along, -WINDSOCK.cross, 0]), top = /** @type {P3} */ ([at[0], at[1], WINDSOCK.pole]), p0 = c.see(at), p1 = c.see(top);
+  if (p0[2] > 5 && p1[2] > 5 && p1[2] < 4000) {
+    const v = sockVector(s.wind), p2 = c.see([top[0] + v[0] * WINDSOCK.length, top[1] + v[1] * WINDSOCK.length, top[2] + v[2] * WINDSOCK.length]);
+    if (p2[2] > 5) sock = { foot: c.flat(p0), top: c.flat(p1), tip: c.flat(p2), width: Math.max(1.5, (c.k * 1.6) / p1[2]) };
+  }
+  return { horizon, ground, hills, runway, dashes, paint, grid, lights, sock };
 }

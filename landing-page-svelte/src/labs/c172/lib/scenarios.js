@@ -13,6 +13,26 @@ export const SCENARIO_LIST = [
   { id: 'final', name: { es: 'Final a 3 NM de la pista', en: 'Final, 3 NM from the runway' } },
 ];
 
+/** Winds of the picker: `cross` = kt from the right (+) or the left (−) of the runway. Always straight across it.
+ *  @type {{ id: string, cross: number, name: { es: string, en: string } }[]} */
+export const WINDS = [
+  { id: 'calm', cross: 0, name: { es: 'Calma', en: 'Calm' } },
+  { id: 'left8', cross: -8, name: { es: 'Cruzado de la izquierda, 8 kt', en: 'Crosswind from the left, 8 kt' } },
+  { id: 'right8', cross: 8, name: { es: 'Cruzado de la derecha, 8 kt', en: 'Crosswind from the right, 8 kt' } },
+  { id: 'left12', cross: -12, name: { es: 'Cruzado de la izquierda, 12 kt', en: 'Crosswind from the left, 12 kt' } },
+  { id: 'right12', cross: 12, name: { es: 'Cruzado de la derecha, 12 kt', en: 'Crosswind from the right, 12 kt' } },
+];
+export const windById = (/** @type {string} */ id) => WINDS.find((w) => w.id === id) ?? WINDS[0];
+/** Sets a crosswind; in the air, the nose is turned into it so that the path over the ground stays the same.
+ *  @param {C172State} s @param {number} cross kt, + from the right */
+export function setCrosswind(s, cross) {
+  const track = s.track;
+  s.wind = { dir: (RUNWAY.hdg + (cross < 0 ? 270 : 90)) % 360, kt: Math.abs(cross) };
+  if (!s.onGround && s.tas > 1) s.hdg = (track + (Math.asin((s.wind.kt * Math.sin(((s.wind.dir - track) * Math.PI) / 180)) / s.tas) * 180) / Math.PI + 360) % 360;
+  resetMemory(s);
+  return refresh(s);
+}
+
 /** @type {Record<string, (s: C172State) => void>} */
 const SETUP = {
   runway(s) {

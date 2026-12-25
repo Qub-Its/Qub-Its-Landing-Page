@@ -3,7 +3,7 @@
 import { createRun, scoreRun } from '../../shared/maneuvers/run.js';
 import { AXES, best, maneuverById, setupManeuver, tolOf } from './maneuvers.js';
 import { applyCommand, instructor } from './instructor.js';
-import { control, onTick, pause, setHdgBug, setUp } from './flight.svelte.js';
+import { control, onTick, pause, restoreRudder, setHdgBug, setUp } from './flight.svelte.js';
 
 const SCAN_S = 1.2; // seconds on each instrument of the scan
 
@@ -72,7 +72,7 @@ export function startManeuver(id, mode) {
 export function endManeuver() {
   run = null; off?.(); off = null; control.auto = false;
   Object.assign(mv, { id: null, status: 'idle', result: null, scanPart: null });
-  pause(false);
+  restoreRudder(); pause(false);
 }
 
 /** Tolerance bands of the axes graded right now, for the dials. @returns {Record<string, { target: number, tol: import('../../shared/maneuvers/run.js').Tol }>|null} */

@@ -8,7 +8,9 @@ import { buildGroundGrid } from '../../shared/three/ground-grid.js';
 import { angleDelta, damp } from '../../shared/three/motion.js';
 import { buildRunway } from '../../shared/three/runway.js';
 import { buildScenery } from '../../shared/three/scenery.js';
+import { buildWindsock } from '../../shared/three/windsock.js';
 import { runwayLayout } from '../../shared/world/runway.js';
+import { WINDSOCK } from '../../shared/world/windsock.js';
 import { papi, RUNWAY } from '../lib/world.js';
 import { cameraOffset, CAMERAS, groundDrop, poseFrom, towerFov, towerPosition } from './pose.js';
 
@@ -38,6 +40,8 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   const layout = runwayLayout(RUNWAY), field = new Group(); field.rotation.y = (-RUNWAY.hdg * Math.PI) / 180; scene.add(field);
   field.add(buildRunway(THREE, layout, { fog: HAZE, fogNear: 1500, fogFar: 17000 }), buildScenery(THREE, layout, { haze: HAZE }));
   const lamps = layout.papi.map((p) => { const m = new Mesh(new SphereGeometry(1.1, 10, 8), new MeshBasicMaterial({ color: 0xffffff, fog: false })); m.position.set(p.cross, 1, -p.along); field.add(m); return m; });
+
+  const sock = buildWindsock(THREE); sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.add(sock.group);
 
   const shadow = new Mesh(new CircleGeometry(1, 32), new MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
   shadow.rotation.set(-Math.PI / 2, 0, 0); shadow.scale.set(4.6, 3.2, 1); scene.add(shadow);
@@ -74,6 +78,7 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
     if (!s.paused && !s.crashed) spin = (spin + (s.rpm * 2 * Math.PI * dt) / 60) % (2 * Math.PI);
     setC172Controls(model, { aileron: s.yoke.roll, elevator: s.yoke.pitch, rudder: s.rudder, flaps: s.flaps, rpm: s.rpm, spin });
     shadow.visible = drop < 200; shadow.position.y = 0.08 - drop; shadow.rotation.z = p.yaw; shadow.material.opacity = 0.32 * Math.max(0, 1 - drop / 200);
+    sock.set(s.wind, RUNWAY.hdg);
     const w = papi(s);
     if (w !== whites) { whites = w; lamps.forEach((m, i) => m.material.color.setHex(i >= 4 - w ? 0xffffff : 0xff2412)); }
     place(s, dt);

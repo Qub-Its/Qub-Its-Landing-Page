@@ -2,16 +2,18 @@
   // Controls of the aeroplane: yoke pad, throttle, trim, flaps, brakes and pedals, plus the situation picker and settings.
   // The pad and the hold buttons write the shared input layer's pointer state; the keyboard and controllers never pass here.
   import { onDestroy } from 'svelte';
-  import { control, flight, SCENARIOS, saveSettings, setFlaps, setThrottle, settings, togglePause } from '../lib/flight.svelte.js';
+  import { control, flight, SCENARIOS, saveSettings, setAutoRudder, setFlaps, setThrottle, settings, togglePause, WINDS } from '../lib/flight.svelte.js';
   import { FLAPS } from '../lib/aircraft.js';
   import { outlineOf } from '../lib/layout.js';
   import { PARTS } from '../content/parts.js';
   import { UI } from '../i18n.js';
 
   /** @type {{ lang: 'es'|'en', pointer: ReturnType<typeof import('../../shared/input/input.js').createInput>['pointerState'], explain: boolean, highlight: string|null,
-   *   onpart: (id: string) => void, onscenario: (id: string) => void, onreset: () => void }} */
-  let { lang, pointer, explain, highlight, onpart, onscenario, onreset } = $props();
+   *   onpart: (id: string) => void, pedals: boolean, onscenario: (id: string) => void, onwind: (id: string) => void, onreset: () => void }} */
+  let { lang, pointer, explain, highlight, onpart, pedals, onscenario, onwind, onreset } = $props();
   const t = $derived(UI[lang]);
+  /** The wind that blows now, which a lesson may have set. */
+  const wind = $derived(WINDS.find((w) => Math.abs(w.cross) === flight.wind.kt && (w.cross === 0 || w.cross < 0 === (flight.wind.dir === 0)))?.id ?? 'calm');
   const off = $derived(control.auto || !!flight.crashed);
 
   // ---- yoke
@@ -87,11 +89,12 @@
     <div class="group" class:lit={lit('brakes')} data-part="brakes">
       <button type="button" class="btn wide" class:held={held === 'brake'} disabled={off} aria-pressed={held === 'brake'} {...hold('brake')}>{t.brake}</button>
     </div>
-    {#if !settings.autoRudder}
+    {#if !flight.autoRudder}
       <div class="group" class:lit={lit('rudderPedals')} data-part="rudderPedals">
         {@render name('rudderPedals', t.rudder)}
-        <input class="pedals" type="range" min="-100" max="100" step="5" value={Math.round(flight.rudder * 100)} disabled={off} aria-label={t.rudder}
-          oninput={(e) => rudder(+e.currentTarget.value / 100)} onchange={() => rudder(0)} onblur={() => rudder(0)} />
+        <input class="pedals" type="range" min="-100" max="100" step="5" value={Math.round(flight.rudder * 100)} aria-valuetext={t.rudderValue(Math.round(flight.rudder * 100))} disabled={off} aria-label={t.rudder}
+          oninput={(e) => rudder(+e.currentTarget.value / 100)} onchange={() => rudder(0)} onpointerup={() => rudder(0)} onpointercancel={() => rudder(0)} onblur={() => rudder(0)} />
+        <span class="ends" aria-hidden="true"><span>Q · {t.rudderL}</span><span>{t.rudderR} · E</span></span>
       </div>
     {/if}
   </div>
@@ -101,6 +104,10 @@
       <select value={flight.scenario} onchange={(e) => { onscenario(e.currentTarget.value); e.currentTarget.blur(); }}>
         {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{sc.name[lang]}</option>{/each}
       </select></label>
+    <label class="sel"><span class="lbl">{t.wind}</span>
+      <select data-wind value={wind} onchange={(e) => { onwind(e.currentTarget.value); e.currentTarget.blur(); }}>
+        {#each WINDS as w (w.id)}<option value={w.id}>{w.name[lang]}</option>{/each}
+      </select></label>
     <div class="btns">
       <button type="button" class="btn" data-pause aria-pressed={flight.paused} onclick={togglePause}>{flight.paused ? t.resume : t.pause}</button>
       <button type="button" class="btn" data-reset onclick={onreset}>{t.reset}</button>
@@ -108,7 +115,7 @@
     <details class="set">
       <summary>{t.settings}</summary>
       <div>
-        <label data-part="rudderPedals"><input type="checkbox" bind:checked={settings.autoRudder} onchange={saveSettings} /> {t.autoRudder}</label>
+        <label data-part="rudderPedals"><input type="checkbox" checked={flight.autoRudder} disabled={pedals} onchange={(e) => setAutoRudder(e.currentTarget.checked)} /> {t.autoRudder}{#if pedals}<span class="small">{t.rudderLocked}</span>{/if}</label>
         <label><input type="checkbox" bind:checked={settings.readouts} onchange={saveSettings} /> {t.readouts}</label>
         <label><input type="checkbox" checked={settings.baroUnit === 'hPa'} onchange={(e) => { settings.baroUnit = e.currentTarget.checked ? 'hPa' : 'inHg'; saveSettings(); }} /> {t.baroUnit}</label>
       </div>

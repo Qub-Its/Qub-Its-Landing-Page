@@ -124,8 +124,8 @@ export const PARTS = {
     en: t('Trim wheel', 'It takes away the force you have to hold on the yoke.', 'Up is nose down; down is nose up. First set the attitude with the yoke, then trim.', 'It sets a speed: every time you change speed you have to trim again.'),
   },
   rudderPedals: {
-    es: t('Pedales', 'Mueven el timón de dirección y, en el suelo, la rueda de morro.', 'Con el timón automático no hacen falta. Si lo desactivas, usa Q y E y mantén la bola centrada.', 'Con mucha potencia y poca velocidad la hélice tira del morro a la izquierda: en el despegue hace falta pedal derecho.'),
-    en: t('Rudder pedals', 'They move the rudder and, on the ground, the nose wheel.', 'With the automatic rudder you do not need them. If you turn it off, use Q and E and keep the ball centred.', 'At high power and low speed the propeller pulls the nose to the left: takeoff needs right pedal.'),
+    es: t('Pedales', 'Mueven el timón de dirección y, en el suelo, la rueda de morro.', 'Con el timón automático no hacen falta. En las lecciones de pedales, o si lo apagas en Ajustes, usa Q y E y mantén la bola centrada.', 'Con mucha potencia y poca velocidad la hélice tira del morro a la izquierda: en el despegue hace falta pedal derecho.'),
+    en: t('Rudder pedals', 'They move the rudder and, on the ground, the nose wheel.', 'With the automatic rudder you do not need them. In the pedal lessons, or if you turn it off in Settings, use Q and E and keep the ball centred.', 'At high power and low speed the propeller pulls the nose to the left: takeoff needs right pedal.'),
   },
   brakes: {
     es: t('Frenos', 'Frenan las ruedas principales.', 'Mantén pulsada la tecla B o el botón. Solo actúan en el suelo.', 'Frenan más cuando el peso ya está en las ruedas: deja que el morro baje antes de frenar fuerte.'),
