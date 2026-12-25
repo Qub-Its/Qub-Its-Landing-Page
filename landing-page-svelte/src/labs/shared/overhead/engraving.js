@@ -131,7 +131,7 @@ export const isCage = (i) => i.kind === 'korry' && !!i.guard && lampsOf(i).lengt
 /** Whether the frame around it is a circle. @param {{ kind: string }} i */
 export const isRound = (i) => i.kind === 'rotary' || i.kind === 'dial';
 /** Size of the frame around a chosen item, mm: it leaves its name and its positions in sight. @param {import('./panel.js').Item} i @returns {[number, number]} */
-export function frameBox(i) { if (i.across) return [24, 15]; if (isRound(i)) return [i.w, i.w]; if (i.kind === 'toggle') return [12.4, i.h + 0.4]; const [w, h] = i.kind === 'korry' && i.guard ? guardBox(i) : [i.w, i.h], e = i.kind === 'korry' || i.kind === 'button' ? 1.3 : 2.4; return [w + e, h + e]; }
+export function frameBox(i) { if (i.across) return [19.5, 11.6]; if (isRound(i)) return [i.w, i.w]; if (i.kind === 'toggle') return [12.4, i.h + 0.4]; const [w, h] = i.kind === 'korry' && i.guard ? guardBox(i) : [i.w, i.h], e = i.kind === 'korry' || i.kind === 'button' ? 1.3 : 2.4; return [w + e, h + e]; }
 
 /** The part of a control that moves, seen from the front. @param {import('./panel.js').Item} i @param {string|number} at @param {boolean} [open] its guard @param {Look} [o] @returns {Shape[]} */
 export function controlShapes(i, at, open = true, o = {}) {
