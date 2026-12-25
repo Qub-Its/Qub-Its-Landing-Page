@@ -1,0 +1,120 @@
+// The fixed drawing of the overhead (plates, titles, labels, dark lights) and the faces of its gauges, as a list of simple
+// shapes in millimetres (pure). `paint` puts them on a canvas; the study page can turn the same list into SVG.
+import { GAUGES, ITEMS, MODULES, PLATES } from './panel.js';
+
+/**
+ * @typedef {{ t: 'rect', x: number, y: number, w: number, h: number, r?: number, fill?: string, stroke?: string, sw?: number }
+ *   | { t: 'circle', x: number, y: number, r: number, fill?: string, stroke?: string, sw?: number }
+ *   | { t: 'line', x: number, y: number, x2: number, y2: number, stroke: string, sw: number }
+ *   | { t: 'text', s: string, x: number, y: number, size: number, fill: string, anchor?: 'left'|'center'|'right', max?: number }} Shape
+ */
+const INK = { dark: '#1a2126', light: '#f2f5f5' }, PLATE = { back: '#39444d', dark: '#566675', pale: '#aab4b8' }, GLASS = '#101417', FAINT = '#6b7274';
+/** Lit lights: background and letters. */
+export const LIT = { amber: ['#a86200', '#ffe9b8'], blue: ['#1766b0', '#dff1ff'], green: ['#12813f', '#dcffe6'], white: ['#c9d1d3', '#14191c'] };
+const DEG = Math.PI / 180;
+
+/** Angles of the positions of a rotary control, deg clockwise from the top. @param {number} n */
+export function dialAngles(n) { const step = Math.min(42, 280 / Math.max(1, n - 1)); return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step); }
+const text = (/** @type {string} */ s, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size, /** @type {string} */ fill, /** @type {'left'|'center'|'right'} */ anchor = 'center', /** @type {number} */ max = 0) => /** @type {Shape} */ ({ t: 'text', s, x, y, size, fill, anchor, ...(max ? { max } : {}) });
+/** A label of one or two lines around a centre. */
+const lines = (/** @type {string} */ s, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size, /** @type {string} */ fill, /** @type {number} */ max) => s.split('\n').map((l, i, all) => text(l, x, y + (i - (all.length - 1) / 2) * size * 1.12, size, fill, 'center', max));
+
+/** @param {import('./panel.js').Item} i centred on (x, y) @param {boolean} lit @returns {Shape[]} */
+export function lampShapes(i, lit, x = i.x, y = i.y) {
+  const [bg, ink] = lit ? LIT[i.color ?? 'amber'] : [GLASS, FAINT];
+  return [{ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 0.7, fill: bg, stroke: '#05070a', sw: 0.5 }, ...lines(i.label, x, y, i.label.includes('\n') ? 2.75 : 3.3, ink, i.w - 1.6)];
+}
+
+/** Everything fixed on a plate. @param {import('./panel.js').PlateId} plate @returns {Shape[]} */
+export function engraving(plate) {
+  const out = /** @type {Shape[]} */ ([{ t: 'rect', x: 0, y: 0, w: PLATES[plate].w, h: PLATES[plate].h, fill: PLATE.back }]);
+  for (const m of MODULES) {
+    if (m.plate !== plate) continue;
+    const ink = m.pale ? INK.dark : INK.light;
+    out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12));
+    for (const [cx, cy] of [[3.6, 3.6], [m.w - 3.6, 3.6], [3.6, m.h - 3.6], [m.w - 3.6, m.h - 3.6]]) out.push({ t: 'circle', x: m.x + cx, y: m.y + cy, r: 1.5, fill: '#8b969b', stroke: '#2a3339', sw: 0.4 });
+    // The labels go before the lights, so that a long one never crosses a light.
+    const own = ITEMS.filter((i) => i.module === m.id);
+    for (const i of own) out.push(...marks(i, ink));
+    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false)); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: GLASS, stroke: '#05070a', sw: 0.6 });
+  }
+  return out;
+}
+/** Label and positions of a control. @param {import('./panel.js').Item} i @param {string} ink @returns {Shape[]} */
+function marks(i, ink) {
+  const out = /** @type {Shape[]} */ ([]), { x, y } = i, S = 3.1, L = 3.6;
+  if (i.kind === 'toggle') {
+    out.push({ t: 'circle', x, y, r: 4.4, fill: '#23292d', stroke: '#7d888d', sw: 0.8 });
+    if (i.label) out.push(text(i.label, x, y - (i.across ? 8.6 : 13.2), L, ink));
+    (i.positions ?? []).forEach((p, k, all) => {
+      if (p === '·') return;
+      if (!i.across) { const f = all.length === 2 ? (k ? 1 : -1) : k - 1; out.push(text(p, x + 7.6, y + f * (all.length === 2 ? 5.5 : 6.6), S, ink, 'left', i.tight)); return; }
+      if (all.length === 3 && k === 1) out.push(text(p, x, y + 8.6, S, ink)); else out.push(text(p, x + (k ? 11.5 : -11.5), y, S, ink, k ? 'left' : 'right'));
+    });
+  } else if (i.kind === 'rotary') {
+    const r = i.w / 2, all = i.positions ?? [];
+    out.push({ t: 'circle', x, y, r: r * 0.92, fill: '#2b3236' });
+    dialAngles(all.length).forEach((a, k) => {
+      const sx = Math.sin(a * DEG), cy = -Math.cos(a * DEG);
+      out.push({ t: 'line', x: x + sx * r, y: y + cy * r, x2: x + sx * (r + 1.8), y2: y + cy * (r + 1.8), stroke: ink, sw: 0.5 }, text(all[k], x + sx * (r + 3), y + cy * (r + 3.6), S, ink, Math.abs(sx) < 0.2 ? 'center' : sx > 0 ? 'left' : 'right'));
+    });
+    if (i.label) out.push(text(i.label, x, y + r + (all.length > 5 ? 5.6 : 4), L, ink));
+  } else if (i.kind === 'dial') { out.push({ t: 'circle', x, y, r: 7, fill: '#2b3236' }, text(i.label, x, y + 11, L, ink)); }
+  else if (i.kind === 'button') { out.push({ t: 'circle', x, y, r: 5, fill: '#1c2125', stroke: '#8b969b', sw: 0.8 }, text(i.label, x, y + 8.4, S, ink)); }
+  return out;
+}
+
+// ---------------------------------------------------------------- Gauges
+const WHITE = '#eef2f2', SEG = '#d9f2ff';
+/** Round scale: marks, numbers and needles. @param {{ r: number, from: number, to: number, a0: number, a1: number, step: number, each: number, fmt?: (v: number) => string }} o */
+function scale(o) {
+  const out = /** @type {Shape[]} */ ([]), at = (/** @type {number} */ v) => (o.a0 + ((o.a1 - o.a0) * (v - o.from)) / (o.to - o.from)) * DEG;
+  for (let v = o.from; v <= o.to + 1e-6; v += o.step) {
+    const a = at(v), big = Math.abs(v / o.each - Math.round(v / o.each)) < 1e-6, q = big ? 0.84 : 0.91;
+    out.push({ t: 'line', x: Math.sin(a) * o.r * q, y: -Math.cos(a) * o.r * q, x2: Math.sin(a) * o.r, y2: -Math.cos(a) * o.r, stroke: WHITE, sw: big ? 0.6 : 0.35 });
+    if (big) out.push(text((o.fmt ?? String)(v), Math.sin(a) * o.r * 0.68, -Math.cos(a) * o.r * 0.68, o.r * 0.16, WHITE));
+  }
+  return { out, needle: (/** @type {number} */ v, colour = WHITE, len = 0.86) => { const a = at(Math.min(o.to, Math.max(o.from, v))); return /** @type {Shape} */ ({ t: 'line', x: -Math.sin(a) * o.r * 0.15, y: Math.cos(a) * o.r * 0.15, x2: Math.sin(a) * o.r * len, y2: -Math.cos(a) * o.r * len, stroke: colour, sw: Math.max(0.7, o.r * 0.05) }); } };
+}
+/** Face of a gauge, centred on (0, 0). @param {import('./panel.js').Item} i @param {ReturnType<typeof import('./systems.js').gauges>} g @returns {Shape[]} */
+export function gaugeShapes(i, g) {
+  const box = /** @type {Shape} */ ({ t: 'rect', x: -i.w / 2, y: -i.h / 2, w: i.w, h: i.h, r: 1.5, fill: GLASS }), R = Math.min(i.w, i.h) / 2 - 1.2, cap = /** @type {Shape} */ ({ t: 'circle', x: 0, y: 0, r: R * 0.11, fill: '#c9d1d3' });
+  const digits = (/** @type {number|string} */ v, /** @type {number} */ x, /** @type {number} */ y, size = 7) => text(g.lit ? String(v) : '', x, y, size, SEG);
+  switch (i.id) {
+    case 'meters': {
+      const m = g.meters, cell = (/** @type {string} */ l, /** @type {number|string} */ v, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ up) => [text(l, x, y + up * 6.2, 2.5, WHITE), digits(v, x, y)];
+      return [box, ...cell('DC AMPS', m.dcAmps, -36, -6, -1), ...cell('CPS FREQ', m.hz, 36, -6, -1), ...cell('DC VOLTS', m.dcVolts, -36, 6, 1), ...cell('AC AMPS', m.acAmps, 0, 6, 1), ...cell('AC VOLTS', m.acVolts, 36, 6, 1)];
+    }
+    case 'fuelTemp': { const s = scale({ r: R, from: -60, to: 60, a0: -130, a1: 130, step: 10, each: 20 }); return [box, ...s.out, text('°C', 0, R * 0.45, 2.8, WHITE), text('FUEL TEMP', 0, R * 0.78, 2.3, WHITE), s.needle(g.fuelTemp), cap]; }
+    case 'airTemp': { const s = scale({ r: R, from: 0, to: 100, a0: -130, a1: 130, step: 10, each: 20 }); return [box, ...s.out, text('TEMP °C', 0, R * 0.6, 2.6, WHITE), s.needle(g.airTemp), cap]; }
+    case 'duct': { const s = scale({ r: R, from: 0, to: 80, a0: -130, a1: 130, step: 10, each: 20 }); return [box, ...s.out, text('DUCT', 0, R * 0.36, 2.6, WHITE), text('PRESS PSI', 0, R * 0.86, 2.6, WHITE), s.needle(g.left), { ...s.needle(g.right, '#9fb4bd', 0.7) }, text('L', -R * 0.85, R * 0.85, 2.6, WHITE), text('R', R * 0.85, R * 0.85, 2.6, '#9fb4bd'), cap]; }
+    case 'cabAlt': { // outside: pressure difference; inside: cabin altitude
+      const d = scale({ r: R, from: 0, to: 10, a0: -150, a1: 150, step: 0.5, each: 1 }), a = scale({ r: R * 0.56, from: 0, to: 50, a0: -150, a1: 150, step: 5, each: 10 });
+      return [box, ...d.out, ...a.out, text('DIFF PRESS PSI', 0, R * 0.92, 2.5, WHITE), text('CABIN', 0, -R * 0.2, 2.1, WHITE), text('1000 FT', 0, R * 0.2, 2.1, WHITE), d.needle(g.diff, '#ffd27a', 0.9), a.needle(g.cabin / 1000, WHITE, 0.95), cap];
+    }
+    case 'cabVs': { const s = scale({ r: R, from: -4, to: 4, a0: -230, a1: 50, step: 0.5, each: 1, fmt: (v) => String(Math.abs(v)) }); return [box, ...s.out, text('CABIN CLIMB', 0, -R * 0.3, 2.2, WHITE), text('1000 FT/MIN', 0, R * 0.35, 2.2, WHITE), s.needle(g.cabinVs / 1000), cap]; }
+    case 'crewOxy': { const s = scale({ r: R, from: 0, to: 2000, a0: -130, a1: 130, step: 100, each: 500 }); return [box, ...s.out, text('CREW OXYGEN', 0, R * 0.5, 2.8, WHITE), text('PSI', 0, R * 0.68, 2.8, WHITE), s.needle(g.crewOxy), cap]; }
+    case 'valve': { const a = (-60 + 120 * g.outflow) * DEG, y = i.h / 2 - 5, r = i.h - 11; return [box, text('CLOSE', -i.w / 2 + 6, i.h / 2 - 3, 2.5, WHITE), text('OPEN', i.w / 2 - 6, i.h / 2 - 3, 2.5, WHITE), text('VALVE', 0, -i.h / 2 + 3.4, 2.5, WHITE), { t: 'line', x: 0, y, x2: Math.sin(a) * r, y2: y - Math.cos(a) * r * 0.9, stroke: WHITE, sw: 1 }, { t: 'circle', x: 0, y, r: 1.6, fill: '#c9d1d3' }]; }
+    case 'fltAltWin': return [box, digits(g.fltAlt, 0, 0.3, 9)];
+    case 'landAltWin': return [box, digits(g.landAlt, 0, 0.3, 9)];
+    case 'irsDisplay': return [box, digits(g.irs, 0, 0.3, 11)];
+    case 'irsKeys': return [box, ...['1', 'N 2', '3', 'W 4', 'H 5', 'E 6', '7', 'S 8', '9', 'ENT', '0', 'CLR'].flatMap((k, n) => { const x = (n % 3 - 1) * 18, y = (Math.floor(n / 3) - 1.5) * 15.5; return [/** @type {Shape} */ ({ t: 'rect', x: x - 7.5, y: y - 6.2, w: 15, h: 12.4, r: 1.4, fill: '#dfe4e4' }), text(k, x, y, 4, INK.dark)]; })];
+    case 'cvrMic': return [box, ...Array.from({ length: 7 }, (_, n) => { const a = (n * 60) * DEG, r = n === 6 ? 0 : 4; return /** @type {Shape} */ ({ t: 'circle', x: Math.sin(a) * r, y: Math.cos(a) * r, r: 1, fill: '#59636a' }); })];
+    default: return [box];
+  }
+}
+export const GAUGE_LIST = GAUGES;
+
+/** Draws shapes on a canvas. @param {CanvasRenderingContext2D} g @param {Shape[]} shapes @param {number} k px per mm @param {number} [ox] mm at the left edge @param {number} [oy] mm at the top edge */
+export function paint(g, shapes, k, ox = 0, oy = 0) {
+  g.save(); g.scale(k, k); g.translate(-ox, -oy); g.textBaseline = 'middle'; g.lineCap = 'round';
+  for (const s of shapes) {
+    if (s.t === 'text') { if (!s.s) continue; g.fillStyle = s.fill; g.textAlign = s.anchor ?? 'center'; g.font = `600 ${s.size}px "IBM Plex Sans", "Arial Narrow", Arial, sans-serif`; if (s.max) g.fillText(s.s, s.x, s.y, s.max); else g.fillText(s.s, s.x, s.y); continue; }
+    g.beginPath();
+    if (s.t === 'line') { g.moveTo(s.x, s.y); g.lineTo(s.x2, s.y2); g.strokeStyle = s.stroke; g.lineWidth = s.sw; g.stroke(); continue; }
+    if (s.t === 'circle') g.arc(s.x, s.y, s.r, 0, 2 * Math.PI); else if (s.r) g.roundRect(s.x, s.y, s.w, s.h, s.r); else g.rect(s.x, s.y, s.w, s.h);
+    if (s.fill) { g.fillStyle = s.fill; g.fill(); }
+    if (s.stroke) { g.strokeStyle = s.stroke; g.lineWidth = s.sw ?? 0.5; g.stroke(); }
+  }
+  g.restore();
+}

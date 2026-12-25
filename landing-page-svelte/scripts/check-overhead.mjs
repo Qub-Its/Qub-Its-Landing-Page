@@ -50,7 +50,7 @@ check('every light has a rule or is known never to come on', () => {
   }
   const s = O.createOverhead('cold'); act(s, 'bat', 'ON'); act(s, 'apu', 'START'); note(s); wait(s, 6); note(s);
   const d = O.createOverhead('takeoff'); act(d, 'bleed1', 'OFF'); act(d, 'bleed2', 'OFF'); act(d, 'packL', 'OFF'); act(d, 'packR', 'OFF'); air(d); note(d);
-  for (const l of LIGHTS) assert.ok(seen.has(l.id) || O.NEVER.includes(l.id) || /^door[LR]/.test(l.id), `${l.id} never lights`); for (const id of O.NEVER) assert.ok(BY_ID[id] && !seen.has(id), id);
+  for (const l of LIGHTS) assert.ok(seen.has(l.id) || O.NEVER.includes(l.id) || /^door\d/.test(l.id), `${l.id} never lights`); for (const id of O.NEVER) assert.ok(BY_ID[id] && !seen.has(id), id);
   return `${runs} moves`;
 });
 check('ready for takeoff: no amber and no blue light, on the ground or in the air', () => {

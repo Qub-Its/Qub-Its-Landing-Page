@@ -15,7 +15,7 @@ const COLD = { ...Object.fromEntries(CONTROLS.map((c) => [c.id, c.kind === 'dial
 const BEFORE = { ...COLD, bat: 'ON', yaw: 'ON', emer: 'ARMED', chime: 'ON', belts: 'ON', winLS: 'ON', winLF: 'ON', winRF: 'ON', winRS: 'ON', pump1A: 'ON', pump1F: 'ON', pump2F: 'ON', pump2A: 'ON', hydE1: 'ON', hydE2: 'ON', hydL1: 'ON', hydL2: 'ON', irsL: 'NAV', irsR: 'NAV',
   apu: 'ON', apuBleed: 'ON', bleed1: 'ON', bleed2: 'ON', iso: 'OPEN', beacon: 'ON', position: 'STEADY', fltAlt: 35000, landAlt: 500, acSel: 'APU GEN' };
 /** Common settings to line up; the choice of anti-ice, ignition and lights depends on the day and the airline. */
-const TAKEOFF = { ...BEFORE, apu: 'OFF', apuBleed: 'OFF', iso: 'AUTO', packL: 'AUTO', packR: 'AUTO', probeA: 'ON', probeB: 'ON', start1: 'CONT', start2: 'CONT', acSel: 'GEN1', position: 'STROBE', logo: 'ON', retL: 'ON', retR: 'ON', fixL: 'ON', fixR: 'ON', turnL: 'ON', turnR: 'ON' };
+const TAKEOFF = { ...BEFORE, apu: 'OFF', apuBleed: 'OFF', iso: 'AUTO', packL: 'AUTO', packR: 'AUTO', probeA: 'ON', probeB: 'ON', start1: 'CONT', start2: 'CONT', acSel: 'GEN1', position: 'STROBE & STEADY', logo: 'ON', landL: 'ON', landR: 'ON', turnL: 'ON', turnR: 'ON' };
 export const PRESETS = /** @type {Record<Preset, Record<string, string|number>>} */ ({ cold: COLD, beforeStart: BEFORE, takeoff: TAKEOFF });
 
 /** @param {Preset} [preset] */
@@ -55,7 +55,7 @@ const hydraulics = (/** @type {Overhead} */ s, /** @type {boolean} */ ac) => {
 
 /** Lights that depend on a failure, or on something that this panel does not do: they stay out. */
 export const NEVER = ['stbyQty', 'feel', 'speedTrim', 'machTrim', 'autoSlat', 'spoilers', 'filter1', 'filter2', 'trUnit', 'elec', 'apuDoor', 'apuFault', 'apuSpeed', 'equipSmoke', 'callLight', 'engIce1', 'engIce2', 'hotA', 'hotB', 'zoneCLight', 'zoneFLight', 'zoneALight', 'autoFail', 'offSched',
-  'irsFaultL', 'irsFaultR', 'dcFailL', 'dcFailR', 'gps', 'ils', 'gls', 'maint', 'rev1', 'rev2', 'revAir1', 'revAir2', 'engCtl1', 'engCtl2'];
+  'irsFaultL', 'irsFaultR', 'dcFailL', 'dcFailR', 'gps', 'ils', 'gls', 'maint', 'rev1', 'rev2', 'revAir1', 'revAir2', 'revLim1', 'revLim2', 'engCtl1', 'engCtl2'];
 
 /** @param {Overhead} s @returns {Record<string, Lamp>} */
 export function lights(s) {
@@ -85,7 +85,7 @@ export function lights(s) {
   for (let i = 0; i < 4; i++) { on(`prA${i}`, sw.probeA === 'OFF' || !p.ac); on(`prB${i}`, sw.probeB === 'OFF' || !p.ac); }
   on('wingValveL', moving('wingIce')); on('wingValveR', moving('wingIce')); on('cowl1', moving('engAi1')); on('cowl2', moving('engAi2'));
   for (const [id, ok] of Object.entries(h.ok)) on(`${id}Low`, !ok);
-  if (ctx.onGround && !s.engine[0] && !s.engine[1]) on('doorL0', true); // boarding: the forward entry door is open until the first start
+  if (ctx.onGround && !s.engine[0] && !s.engine[1]) on('door0', true); // boarding: the forward entry door is open until the first start
   // Air.
   const apuAir = sw.apuBleed === 'ON' && s.apu.state === 'running';
   on('dualBleed', apuAir && (sw.bleed1 === 'ON' || (sw.bleed2 === 'ON' && isolationOpen(s))));
