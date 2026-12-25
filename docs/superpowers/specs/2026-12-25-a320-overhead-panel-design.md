@@ -1,7 +1,7 @@
 # A320 overhead panel: research and design
 
 Date: 2026-12-25
-Status: **waiting for the owner's approval.** Plan: `docs/superpowers/plans/2026-12-25-a320-overhead-panel.md`.
+Status: **approved 2026-12-25 ("ok hazlo"), being built.** Plan: `docs/superpowers/plans/2026-12-25-a320-overhead-panel.md`.
 Model to follow: the 737 MAX panel (`2026-12-25-737-overhead-panel-design.md`). Paths are relative to `landing-page-svelte/`.
 
 ## Request

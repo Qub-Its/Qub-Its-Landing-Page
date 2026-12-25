@@ -1,8 +1,10 @@
 <script>
   // Choices of the printed sheet, and its preview. Only the sheets reach the paper (ovh.css).
-  import { label, makeSheets, NUMBERS } from '../lib/print.js';
-  /** @type {{ t: any, lang: 'es'|'en', parts: Record<string, [string, string]>, o: { what: 'both'|'fwd'|'aft', paper: 'poster'|'a3'|'a4', colour: 'colour'|'ink', names: 'names'|'numbers', key: boolean }, preview?: boolean }} */
-  let { t, lang, parts, o = $bindable(), preview = false } = $props();
+  import { createPrint } from '../lib/print.js';
+  /** @type {{ kit: any, t: any, lang: 'es'|'en', parts: Record<string, [string, string]>, o: { what: 'both'|'fwd'|'aft', paper: 'poster'|'a3'|'a4', colour: 'colour'|'ink', names: 'names'|'numbers', key: boolean }, preview?: boolean }} */
+  let { kit, t, lang, parts, o = $bindable(), preview = false } = $props();
+  // svelte-ignore state_referenced_locally
+  const { label, makeSheets, NUMBERS } = createPrint(kit);
   const p = $derived(t.print), numbers = $derived(o.names === 'numbers'), plates = $derived(/** @type {('fwd'|'aft')[]} */ (o.what === 'both' ? ['fwd', 'aft'] : [o.what]));
   const job = $derived(makeSheets({ plates, paper: o.paper, ink: o.colour === 'ink', numbers }, { title: t.title, plates: { fwd: p.plates.fwd, aft: p.plates.aft }, notice: `${p.notice} qub-its.com · ${new Date().toLocaleDateString(lang === 'en' ? 'en-GB' : 'es')}`, tile: p.tile }));
   const list = $derived(NUMBERS.list.filter((q) => plates.includes(q.item.plate)));

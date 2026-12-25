@@ -2,7 +2,7 @@
 
 > **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **waiting for the owner's approval. Nothing built.**
+Status: **approved 2026-12-25 ("ok hazlo"), being built.**
 
 **Goal:** the A320 overhead, operable in the 3D cockpit of the landing simulator, plus a study page with quiz and printable sheets, equal in scope to the 737 MAX one.
 

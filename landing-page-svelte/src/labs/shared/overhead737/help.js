@@ -39,7 +39,7 @@ const TOGETHER = [
 const FIRST = 5;
 /** Side of an item: 1, L or A is the left one; 2, R or B the right one. The electric hydraulic pumps cross over. @param {string} id */
 const side = (id) => (/^(hydL2|hotA|prA)/.test(id) ? 0 : /^(hydL1|hotB|prB)/.test(id) ? 1 : /[1LA]$|^pump1|^low1|^hydE1/.test(id) ? 0 : /[2RB]$|^pump2|^low2|^hydE2/.test(id) ? 1 : null);
-/** Items to look at with one, the nearest of its own side first. @param {import('./panel.js').Item} item @returns {import('./panel.js').Item[]} */
+/** Items to look at with one, the nearest of its own side first. @param {import('../overhead/panel.js').Item} item @returns {import('../overhead/panel.js').Item[]} */
 export function related(item) {
   const texts = /** @type {string[]} */ ([]);
   for (const g of [...TOGETHER.filter((q) => q[0] === item.text), ...TOGETHER.filter((q) => q[0] !== item.text && q.includes(item.text))]) for (const t of g[0] === item.text ? g : [g[0], ...g]) if (t !== item.text && !texts.includes(t)) texts.push(t);
@@ -49,5 +49,5 @@ export function related(item) {
     return all.find((i) => i.id === `${item.id}Low` || `${i.id}Low` === item.id || `${i.id}Light` === item.id || i.id === `${item.id}Light`) ?? (tail.length === 2 ? all.find((i) => i.id.endsWith(tail)) : undefined) ?? (mine === null ? undefined : all.find((i) => side(i.id) === mine)) ?? all[0];
   });
 }
-/** @param {import('./panel.js').Item} item @returns {[string, string][]} */
+/** @param {import('../overhead/panel.js').Item} item @returns {[string, string][]} */
 export const sourcesOf = (item) => FROM[item.module].map((k) => SOURCES[k]);

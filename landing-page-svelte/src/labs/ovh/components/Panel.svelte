@@ -2,14 +2,13 @@
   // The whole panel, flat: moved and brought closer with fingers, mouse or keyboard. Everything is drawn from panel.js.
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { BY_ID, CONTROLS, GAUGES, itemAt, LIGHTS, MODULES, moduleAt, PLATES } from '../../shared/overhead737/panel.js';
-  import { engraving, gaugeShapes, guardParts, lampShapes, movingParts, svg } from '../../shared/overhead737/engraving.js';
-  import { createGestures } from '../../shared/overhead737/gestures.js';
-  import { STRIP, stripOf } from '../../shared/overhead737/view.js';
+  import { engraving, guardBox, guardParts, lampShapes, movingParts, svg } from '../../shared/overhead/engraving.js';
+  import { createGestures } from '../../shared/overhead/gestures.js';
   import { damp } from '../../shared/three/motion.js';
-  import { desk, isControl, publish, select, shown, ui } from '../lib/store.svelte.js';
-  /** @type {{ t: any, names: boolean, parts: Record<string, [string, string]>, marks?: { id: string, good: boolean }[], pick?: ((id: string) => void)|null, frame?: boolean }} names: labels in sight; marks: things pointed at; pick: takes the taps, and nothing moves */
-  let { t, names, parts, marks = [], pick = null, frame = true } = $props();
+  /** @type {{ store: import('../lib/store.svelte.js').Store, t: any, names: boolean, parts: Record<string, [string, string]>, marks?: { id: string, good: boolean }[], pick?: ((id: string) => void)|null, frame?: boolean }} names: labels in sight; marks: things pointed at; pick: takes the taps, and nothing moves */
+  let { store, t, names, parts, marks = [], pick = null, frame = true } = $props();
+  // svelte-ignore state_referenced_locally
+  const { desk, isControl, publish, select, shown, ui, kit } = store, { BY_ID, CONTROLS, GAUGES, itemAt, LAMPS, MODULES, moduleAt, PLATES } = kit.P, { STRIP, stripOf } = kit.V;
 
   let box = $state(/** @type {HTMLElement|undefined} */ (undefined)), width = $state(1), height = $state(1);
   /** Left, top and width of the picture, mm: where it is, where it goes, and what the browser has drawn. */
@@ -18,7 +17,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
   const glow = calm.matches ? { duration: 0 } : { duration: 130 };
   const px = $derived(width / view.w), seen = (w = view.w) => (w * height) / width;
-  const plain = $derived({ fwd: svg(engraving('fwd', { names })), aft: svg(engraving('aft', { names })) });
+  const plain = $derived({ fwd: svg(engraving(kit.P, 'fwd', { names })), aft: svg(engraving(kit.P, 'aft', { names })) });
   const matrix = $derived(`translate(${(drawn.x - view.x) * px}px, ${(drawn.y - view.y) * px}px) scale(${drawn.w / view.w})`);
   const wrap = (/** @type {{ plate: 'fwd'|'aft' }} */ i) => (i.plate === 'fwd' ? STRIP.fwd : 0);
 
@@ -79,7 +78,7 @@
     const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1, Enter: 1, ' ': 1 }[e.key]; if (!dir || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); if (pick) { if (!e.key.startsWith('Arrow')) pick(id); return; } desk.tap(id, dir); publish();
   }
-  const say = (/** @type {import('../../shared/overhead737/panel.js').Item} */ c) => (names ? `${parts[c.text][0]}, ${c.label.replace('\n', ' ')}: ${shown.now.sw[c.id]}` : t.what);
+  const say = (/** @type {import('../../shared/overhead/panel.js').Item} */ c) => (names ? `${parts[c.text][0]}, ${c.label.replace(/\n/g, ' ')}: ${shown.now.sw[c.id]}` : t.what);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -88,13 +87,13 @@
     {#each /** @type {const} */ (['aft', 'fwd']) as plate (plate)}
       <g transform="translate(0 {plate === 'fwd' ? STRIP.fwd : 0})">
         <g aria-hidden="true">{@html plain[plate]}</g>
-        {#each GAUGES as g (g.id)}{#if g.plate === plate}<g transform="translate({g.x} {g.y})" aria-hidden="true">{@html svg(gaugeShapes(g, shown.now.gauges))}</g>{/if}{/each}
-        {#each LIGHTS as l (l.id)}{#if l.plate === plate && shown.now.lights[l.id] !== 'off'}<g transition:fade={glow} aria-hidden="true"><rect class="glow {l.color}" class:dim={shown.now.lights[l.id] === 'dim'} x={l.x - l.w / 2 - 1.6} y={l.y - l.h / 2 - 1.6} width={l.w + 3.2} height={l.h + 3.2} rx="2" /><g opacity={shown.now.lights[l.id] === 'dim' ? 0.55 : 1}>{@html svg(lampShapes(l, true, l.x, l.y, { names }))}</g></g>{/if}{/each}
+        {#each GAUGES as g (g.id)}{#if g.plate === plate}<g transform="translate({g.x} {g.y})" aria-hidden="true">{@html svg(kit.face(g, shown.now.gauges))}</g>{/if}{/each}
+        {#each LAMPS as l (l.id)}{#if l.plate === plate && shown.now.lights[l.id] !== 'off'}<g transition:fade={glow} aria-hidden="true"><rect class="glow {l.color}" class:dim={shown.now.lights[l.id] === 'dim'} x={l.x - l.w / 2 - 1.6} y={l.y - l.h / 2 - 1.6} width={l.w + 3.2} height={l.h + 3.2} rx="2" /><g opacity={shown.now.lights[l.id] === 'dim' ? 0.55 : 1}>{@html svg(lampShapes(l, true, l.x, l.y, { names }))}</g></g>{/if}{/each}
         {#each CONTROLS as c (c.id)}{#if c.plate === plate}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <g class="control" role="button" tabindex="0" aria-label={say(c)} onfocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { if (!pick) select(c.id); find(c.id); } }} onkeydown={(e) => onkey(e, c.id)}>
             {#each movingParts(c, shown.now.sw[c.id]) as p, k (k)}<g class="part" style:transform={p.move} style:transform-origin="{c.x}px {c.y}px">{@html svg(p.shapes)}</g>{/each}
-            {#if c.guard}{@const [edge, lid] = guardParts(c)}{@html svg(edge)}<g class="lid" class:open={shown.now.guards[c.id]} style:transform-origin="{c.x}px {c.y - 9.4}px">{@html svg(lid)}</g>{/if}<rect class="focus" x={c.x - c.w / 2 - 1} y={c.y - c.h / 2 - 1} width={c.w + 2} height={c.h + 2} rx="1.5" />
+            {#if c.guard}{@const [edge, lid] = guardParts(c)}{@html svg(edge)}<g class="lid" class:open={shown.now.guards[c.id]} style:transform-origin="{c.x}px {c.y - guardBox(c)[1] / 2}px">{@html svg(lid)}</g>{/if}<rect class="focus" x={c.x - c.w / 2 - 1} y={c.y - c.h / 2 - 1} width={c.w + 2} height={c.h + 2} rx="1.5" />
           </g>
         {/if}{/each}
       </g>
@@ -112,7 +111,7 @@
   .focus { fill: transparent; stroke: none; }
   .control:focus-visible .focus { stroke: #fff; stroke-width: 1.2; }
   .part { transition: transform .11s cubic-bezier(.3, 1.3, .6, 1); } .lid { transition: transform .2s ease-in, opacity .12s .1s; } .lid.open { transform: scaleY(.08); opacity: 0; }
-  .glow { opacity: .3; } .glow.dim { opacity: .1; } .glow.amber { fill: #ffa531; } .glow.blue { fill: #55aaff; } .glow.green { fill: #37e07e; } .glow.white { fill: #fff; }
+  .glow { opacity: .3; } .glow.dim { opacity: .1; } .glow.amber { fill: #ffa531; } .glow.blue { fill: #55aaff; } .glow.green { fill: #37e07e; } .glow.white { fill: #fff; } .glow.red { fill: #ff4436; }
   @media (prefers-reduced-motion: reduce) { .part, .lid { transition: none; } }
   .mark { fill: none; stroke: #4fd8ff; stroke-width: 1.3; pointer-events: none; }
   .mark.bad { stroke: #ff7d6e; }

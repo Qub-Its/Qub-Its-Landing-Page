@@ -1,27 +1,28 @@
 <script>
   // What one item of the overhead is, with its positions and its guard as buttons.
-  import { TEXT } from './content/ui.js';
-  /** @type {{ item: import('./panel.js').Item, parts: Record<string, [string, string]>, pick: (id: string) => void, ui: { at: string|number, open: boolean, lamp: 'off'|'dim'|'bright', shown: boolean, reading: boolean }, lang: 'es'|'en', set: (id: string, to: string|number) => void, turn: (id: string, dir: number) => void, cover: (id: string, open: boolean) => void, show: (on: boolean) => void }} */
-  let { item, parts, pick, ui = $bindable(), lang, set, turn, cover, show } = $props();
-  const t = $derived(TEXT[lang]), locked = $derived(!!item.guard && !ui.open), positions = $derived((item.positions ?? []).filter((p) => p !== '·')), part = $derived(parts[item.text]);
+  /** @type {{ kit: import('./kit.js').Kit, item: import('./panel.js').Item, parts: Record<string, [string, string]>, pick: (id: string) => void, ui: { at: string|number, open: boolean, lamp: 'off'|'dim'|'bright', lamps: Record<string, 'off'|'dim'|'bright'>, shown: string|null, reading: boolean }, lang: 'es'|'en', set: (id: string, to: string|number) => void, turn: (id: string, dir: number) => void, cover: (id: string, open: boolean) => void, show: (id: string|null) => void }} */
+  let { kit, item, parts, pick, ui = $bindable(), lang, set, turn, cover, show } = $props();
+  const t = $derived(kit.TEXT[lang]), locked = $derived(!!item.guard && !ui.open), positions = $derived((item.positions ?? []).filter((p) => p !== '·')), part = $derived(parts[item.text]);
   // The long help comes after the card, so that the panel opens without waiting for it. Without it the short text is enough.
   let help = $state.raw(/** @type {any} */ (null));
-  $effect(() => { Promise.all([import('./help.js'), lang === 'en' ? import('./content/more.en.js') : import('./content/more.es.js')]).then(([h, m]) => { help = { ...h, ...m }; }).catch(() => {}); });
+  $effect(() => { kit.help(lang).then((h) => { help = h; }).catch(() => {}); });
   const more = $derived(help?.MORE[item.text]), does = $derived(more?.[1]?.[ui.at]), near = $derived(help ? help.related(item) : []), sources = $derived(help ? help.sourcesOf(item) : []);
+  const push = $derived(item.kind === 'button' || item.kind === 'korry'), legends = $derived((item.legends ?? []).filter((l) => l !== null));
   const label = (/** @type {import('./panel.js').Item} */ i) => i.label.replace('\n', ' ');
 </script>
 
 <h2>{part[0]}</h2>
 {#if item.kind === 'light'}
   <p class="state"><i class={ui.lamp === 'off' ? 'off' : item.color}></i>{t.lamp[ui.lamp]} · {t.colors[item.color ?? 'amber']}</p>
-  {#if ui.shown || ui.lamp === 'off'}<div class="row"><button type="button" onclick={() => show(!ui.shown)}>{ui.shown ? t.hide : t.show}</button></div>{/if}
+  {#if ui.shown === item.id || ui.lamp === 'off'}<div class="row"><button type="button" onclick={() => show(ui.shown === item.id ? null : item.id)}>{ui.shown === item.id ? t.hide : t.show}</button></div>{/if}
 {:else if item.kind === 'dial'}
   <div class="row"><button type="button" onclick={() => turn(item.id, -1)}>− <span class="sr">{t.less}</span></button><output>{ui.at}</output><button type="button" onclick={() => turn(item.id, 1)}>+ <span class="sr">{t.more}</span></button></div>
-{:else if item.kind === 'button' && !item.latch}
-  <div class="row"><button type="button" aria-pressed={ui.at === 'in'} onclick={() => set(item.id, 'in')}>{t.press}</button></div>
+{:else if push && !item.latch}
+  <div class="row"><button type="button" aria-pressed={ui.at === 'in'} disabled={locked} onclick={() => set(item.id, 'in')}>{t.press}</button></div>
 {:else if positions.length}
   <div class="row" role="group" aria-label={t.positions}>{#each positions as p (p)}<button type="button" aria-pressed={ui.at === p} disabled={locked} onclick={() => set(item.id, p)}>{p}</button>{/each}</div>
 {/if}
+{#if legends.length}<ul class="legends">{#each legends as l (l.id)}<li><i class={ui.lamps[l.id] === 'off' || !ui.lamps[l.id] ? 'off' : l.color}></i><b>{l.label.replace('\n', ' ')}</b> {t.lamp[ui.lamps[l.id] ?? 'off']} · {t.colors[l.color]}{#if ui.shown === l.id || (ui.lamps[l.id] ?? 'off') === 'off'}<button type="button" onclick={() => show(ui.shown === l.id ? null : l.id)}>{ui.shown === l.id ? t.hide : t.show}</button>{/if}</li>{/each}</ul>{/if}
 {#if does}<p class="does" aria-live="polite"><b>{ui.at === '·' ? '—' : ui.at}</b> {does}</p>{/if}
 {#if item.guard}<div class="row"><button type="button" class="guard" onclick={() => cover(item.id, !ui.open)}>{ui.open ? t.guard.close : t.guard.open}</button></div>{/if}
 {#if item.rest}<p class="note">{Object.keys(item.rest).join(' · ')}: {t.sprung}</p>{/if}
@@ -48,8 +49,9 @@
   button[aria-pressed='true'] { background: var(--cyan); color: #06222a; font-weight: 600; opacity: 1; }
   .guard { border-color: var(--amber); }
   output { min-width: 84px; align-self: center; text-align: center; font: 600 20px 'B612 Mono', monospace; }
-  .state i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; background: #2a3034; border: 1px solid #ffffff59; }
-  .state .amber { background: #e89a1c; } .state .blue { background: #3f9cf0; } .state .green { background: #2fd673; } .state .white { background: #fff; }
+  .legends li { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; } .legends button { margin-left: auto; min-height: 36px; padding: 3px 9px; font-size: 13px; }
+  :is(.state, .legends) i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 3px; background: #2a3034; border: 1px solid #ffffff59; }
+  i.amber { background: #e89a1c; } i.blue { background: #3f9cf0; } i.green { background: #2fd673; } i.white { background: #fff; } i.red { background: #ff4436; }
   summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   @media (max-height: 460px) { h2 { margin-bottom: 4px; font-size: 15px; } .row { margin-bottom: 5px; } button { min-height: 40px; } }

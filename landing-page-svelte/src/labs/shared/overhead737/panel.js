@@ -3,39 +3,14 @@
 // Millimetres on each plate, x to the right, y towards the windscreen (down on paper). `source`: 'S' = read in a source, 'M' = from memory, not
 // confirmed (docs/superpowers/specs/2026-12-25-737-overhead-panel-design.md).
 
-/** @typedef {'fwd'|'aft'} PlateId */
-/** @typedef {{ id: string, plate: PlateId, x: number, y: number, w: number, h: number, title: string, pale: boolean }} Module  pale = light grey plate, as the main systems have */
-/**
- * @typedef {{ id: string, module: string, plate: PlateId, kind: 'toggle'|'rotary'|'dial'|'button'|'light'|'gauge', label: string, x: number, y: number, w: number, h: number,
- *   source: 'S'|'M', text: string, positions?: string[], rest?: Record<string, string>, guard?: string, guardColor?: 'red'|'black', across?: boolean, latch?: boolean, tight?: number, color?: 'amber'|'blue'|'green'|'white', min?: number, max?: number, step?: number, big?: boolean }} Item
- *   x, y = centre, on the plate; positions = from top to bottom (toggle) or clockwise (rotary); rest = where each sprung position goes back to;
- *   guard = position under the closed guard; across = the lever moves sideways; latch = the button stays; tight = room for the names of the positions, mm; text = key in content/
- */
+import { as, createBuilder, indexPanel, knob, lamp, push, side, sw } from '../overhead/panel.js';
+
+/** @typedef {import('../overhead/panel.js').Item} Item */
+/** @typedef {import('../overhead/panel.js').PlateId} PlateId */
 
 export const PLATES = /** @type {const} */ ({ fwd: { w: 640, h: 634 }, aft: { w: 640, h: 300 } });
-/** @type {Module[]} */ export const MODULES = [];
-/** @type {Item[]} */ export const ITEMS = [];
-
-/** Default size of each kind of item, including the travel of its lever. */
-const SIZE = { toggle: [13, 20], rotary: [19, 19], dial: [15, 15], button: [11, 11], light: [21, 8], gauge: [30, 30] };
-
-/** @param {PlateId} plate @param {string} id @param {number} x @param {number} y @param {number} w @param {number} h @param {string} title @param {any[][]} items [kind, id, label, x, y, extra], place inside the module @param {boolean} [pale] */
-function module(plate, id, x, y, w, h, title, items, pale = false) {
-  MODULES.push({ id, plate, x, y, w, h, title, pale });
-  for (const [kind, name, label, ix, iy, o = {}] of items) {
-    const [dw, dh] = SIZE[/** @type {keyof typeof SIZE} */ (kind)];
-    ITEMS.push({ id: name, module: id, plate, kind, label, x: x + ix, y: y + iy, w: dw, h: dh, source: 'S', text: name, ...o });
-  }
-}
-const sw = (id, label, x, y, positions, o = {}) => ['toggle', id, label, x, y, { positions, ...o }];
-const knob = (id, label, x, y, positions, o = {}) => ['rotary', id, label, x, y, { positions, ...o }];
-const lamp = (id, label, x, y, color = 'amber', o = {}) => ['light', id, label, x, y, { color, ...o }];
-const push = (id, label, x, y, o = {}) => ['button', id, label, x, y, o];
-/** A switch that moves sideways. */
-const side = (id, label, x, y, positions, o = {}) => ['toggle', id, label, x, y, { positions, across: true, w: 20, h: 13, ...o }];
+const { MODULES, ITEMS, module } = createBuilder();
 const OFF_ON = ['OFF', 'ON'];
-/** The same text for the left and the right one. */
-const as = (/** @type {string} */ text, /** @type {object} */ o = {}) => ({ text, ...o });
 
 // ---------------------------------------------------------------- Forward overhead, first column
 module('fwd', 'flt', 4, 4, 150, 178, 'FLT CONTROL', [
@@ -166,20 +141,5 @@ module('aft', 'warn', 430, 192, 206, 104, 'FLIGHT RECORDER · WARNING TESTS', [
   lamp('recOff', 'OFF', 26, 30), sw('recorder', 'RECORDER', 26, 64, ['TEST', 'NORMAL'], { guard: 'NORMAL' }), push('mach1', 'MACH TEST 1', 92, 32, as('machTest')), push('mach2', 'MACH TEST 2', 154, 32, as('machTest')), push('stall1', 'STALL TEST 1', 92, 72, as('stallTest')), push('stall2', 'STALL TEST 2', 154, 72, as('stallTest')),
 ]);
 
-export const BY_ID = /** @type {Record<string, Item>} */ (Object.fromEntries(ITEMS.map((i) => [i.id, i])));
-export const LIGHTS = ITEMS.filter((i) => i.kind === 'light'), GAUGES = ITEMS.filter((i) => i.kind === 'gauge'), CONTROLS = ITEMS.filter((i) => i.kind !== 'light' && i.kind !== 'gauge');
-
-/** Item under a point of a plate, mm; a small margin makes controls easier to hit. @param {PlateId} plate @param {number} x @param {number} y @param {number} [margin] @returns {Item|null} */
-export function itemAt(plate, x, y, margin = 3) {
-  let best = null, dist = Infinity;
-  for (const i of ITEMS) {
-    if (i.plate !== plate) continue;
-    const m = i.kind === 'light' || i.kind === 'gauge' ? 0 : margin, dx = Math.abs(x - i.x) - i.w / 2, dy = Math.abs(y - i.y) - i.h / 2;
-    if (dx > m || dy > m) continue;
-    const d = Math.max(0, dx) + Math.max(0, dy);
-    if (d < dist) { best = i; dist = d; }
-  }
-  return best;
-}
-/** Module under a point of a plate. @param {PlateId} plate @param {number} x @param {number} y */
-export const moduleAt = (plate, x, y) => MODULES.find((m) => m.plate === plate && x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h) ?? null;
+export { ITEMS, MODULES };
+export const { BY_ID, LIGHTS, GAUGES, CONTROLS, LAMPS, itemAt, moduleAt } = indexPanel(PLATES, MODULES, ITEMS);
