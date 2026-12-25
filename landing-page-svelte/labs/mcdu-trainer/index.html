@@ -131,9 +131,21 @@
           <li><code>ENTRY OUT OF RANGE</code><span>El valor está fuera de los límites permitidos.</span></li>
           <li><code>NOT ALLOWED</code><span>Esa acción no se puede hacer en ese campo.</span></li>
           <li><code>NOT AVAILABLE</code><span>Función no simulada en este entrenador.</span></li>
+          <li><code>AWY/WPT MISMATCH</code><span>La aerovía no pasa por ese punto.</span></li>
+          <li><code>CHECK TAKEOFF DATA</code><span>Cambió la pista o el plan: revisa los datos de despegue.</span></li>
+          <li><code>NO NAV INTERCEPT</code><span>Con tu rumbo actual no cruzas ese radial. Revisa si escribiste el curso en vez del radial.</span></li>
+          <li><code>STEP ABOVE MAX FL</code><span>El avión pesa demasiado para ese nivel.</span></li>
+          <li><code>STEP DELETED</code><span>Se borró un cambio de nivel porque su punto ya no está en el plan.</span></li>
+          <li><code>DELETING OFFSET</code><span>El directo canceló el desplazamiento.</span></li>
+          <li><code>DEST EFOB BELOW MIN</code><span>Se calcula que llegarás con menos del combustible mínimo.</span></li>
+          <li><code>LAT DISCONT AHEAD</code><span>En unos segundos llegas a una discontinuidad.</span></li>
+          <li><code>RWY/LS MISMATCH</code><span>El ILS sintonizado no es el de la pista del plan.</span></li>
+          <li><code>STEP AHEAD</code><span>Te acercas a un cambio de nivel programado.</span></li>
+          <li><code>GPS PRIMARY LOST</code><span>La posición ya no usa el GPS.</span></li>
+          <li><code>ENTER DEST DATA</code><span>Faltan QNH, temperatura y viento del destino.</span></li>
           <li><code>V1/VR/V2 DISAGREE</code><span>Las velocidades no cumplen V1 ≤ VR ≤ V2.</span></li>
         </ul></div></details>
-        <details><summary data-i18n-html="c6S">Base de datos de este entrenador</summary><div data-i18n-html="c6B">Aeropuertos: <code>MROC MRLB KMIA KFLL MPTO MMUN</code>. Waypoints: <code>ESPOX TALUK BOLOS GUSKE URSUS PIKIS SELVA NAVAS TORTU ROLEX</code>. VOR: <code>TIO 116.40 · LIB 114.10 · MIA 115.90 · DHP 113.30 · FLL 114.40</code>. Ruta de compañía: <code>MROCKMIA1</code>. Las coordenadas, frecuencias y procedimientos son ficticios: no los uses para navegación real.</div></details>
+        <details><summary data-i18n-html="c6S">Base de datos de este entrenador</summary><div data-i18n-html="c6B">Aeropuertos: <code>MROC MRLB KMIA KFLL MPTO MMUN</code>. Waypoints: <code>ESPOX TALUK BOLOS GUSKE URSUS PIKIS SELVA NAVAS TORTU ROLEX FLORI BISCA HOMES EVERG CAYOS ATLAN PUNTA KANTO COZUM LAGUN PALMO BAYAN COIBA</code>. Aerovías: <code>UR640 UM782 UL417 UN525 UB510 UG430 UA319</code>. VOR: <code>TIO 116.40 · LIB 114.10 · MIA 115.90 · DHP 113.30 · FLL 114.40</code>. Rutas de compañía: <code>MROCKMIA1 KMIAMROC1</code>. Las coordenadas, frecuencias y procedimientos son ficticios: no los uses para navegación real.</div></details>
       </section>
     </div>
 
@@ -141,10 +153,10 @@
       <section>
         <h2 data-i18n="levels">Niveles</h2>
         <p class="note" style="margin-bottom:10px" data-i18n="levelsNote">Todos los niveles están abiertos: puedes saltar al que quieras. Al iniciar un nivel, el MCDU se precarga con lo que ese nivel necesita.</p>
-        <div class="levels" id="levels"></div>
+        <div id="levels"></div>
       </section>
       <section class="lvcard" id="lvcard"></section>
-      <p class="note" data-i18n="progressNote">No hay base de datos: el progreso vive solo en esta pestaña y se reinicia al recargar la página.</p>
+      <p class="note" data-i18n="progressNote">Tu progreso se guarda en este navegador. No se envía a ningún sitio.</p>
     </div>
     <div class="tabbody" id="mapBody" role="tabpanel" aria-labelledby="tabMap" hidden>
       <div class="map3d" id="map3d" data-status="idle">
