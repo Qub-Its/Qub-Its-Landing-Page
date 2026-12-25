@@ -84,7 +84,7 @@ module('fwd', 'apu', 158, 446, 146, 90, 'APU · L WIPER', [
 // ---------------------------------------------------------------- Third column
 module('fwd', 'panelLights', 308, 4, 88, 100, 'PANEL LIGHTS', [knob('cbLight', 'CIRCUIT BREAKER', 44, 34, ['OFF', 'DIM', 'BRIGHT']), knob('panelLight', 'PANEL', 44, 74, ['OFF', 'DIM', 'BRIGHT'])]);
 module('fwd', 'cooling', 308, 108, 88, 96, 'EQUIP COOLING', [
-  sw('coolSup', 'SUPPLY', 24, 40, ['NORM', 'ALTN'], as('cooling')), sw('coolExh', 'EXHAUST', 64, 40, ['NORM', 'ALTN'], as('cooling')), lamp('coolSupOff', 'OFF', 24, 68, 'amber', as('coolOff')), lamp('coolExhOff', 'OFF', 64, 68, 'amber', as('coolOff')), lamp('equipSmoke', 'EQUIP\nSMOKE', 44, 84, 'amber', { source: 'M' }),
+  sw('coolSup', 'SUPPLY', 24, 40, ['NORM', 'ALTN'], as('cooling')), sw('coolExh', 'EXHAUST', 64, 40, ['NORM', 'ALTN'], as('cooling')), lamp('coolSupOff', 'OFF', 24, 68, 'amber', as('coolOff')), lamp('coolExhOff', 'OFF', 64, 68, 'amber', as('coolOff')), lamp('equipSmoke', 'EQUIP\nSMOKE', 44, 84, 'amber'),
 ]);
 module('fwd', 'emer', 308, 208, 88, 78, 'EMER EXIT LIGHTS', [lamp('notArmed', 'NOT\nARMED', 20, 42), sw('emer', '', 54, 42, ['OFF', 'ARMED', 'ON'], { guard: 'ARMED' })]);
 module('fwd', 'signs', 308, 290, 88, 74, 'PASSENGER SIGNS', [sw('chime', 'NO SMOKING', 22, 45, ['OFF', 'AUTO', 'ON']), sw('belts', 'FASTEN BELTS', 64, 45, ['OFF', 'AUTO', 'ON'])]);
@@ -98,7 +98,7 @@ module('fwd', 'window', 400, 4, 112, 84, 'WINDOW HEAT', [
 ]);
 module('fwd', 'probe', 400, 92, 112, 78, 'PROBE HEAT', [
   sw('probeA', 'A', 42, 46, OFF_ON, as('probe')), sw('probeB', 'B', 70, 46, OFF_ON, as('probe')),
-  ...['CAPT\nPITOT', 'L ELEV\nPITOT', 'L ALPHA\nVANE', 'TEMP\nPROBE'].map((l, i) => lamp(`prA${i}`, l, 15, 22 + i * 13, 'amber', { source: 'M', ...as('probeLight') })), ...['F/O\nPITOT', 'R ELEV\nPITOT', 'R ALPHA\nVANE', 'AUX\nPITOT'].map((l, i) => lamp(`prB${i}`, l, 97, 22 + i * 13, 'amber', { source: 'M', ...as('probeLight') })),
+  ...['CAPT\nPITOT', 'L ELEV\nPITOT', 'L ALPHA\nVANE', 'TEMP\nPROBE'].map((l, i) => lamp(`prA${i}`, l, 15, 22 + i * 13, 'amber', as('probeLight'))), ...['F/O\nPITOT', 'R ELEV\nPITOT', 'R ALPHA\nVANE', 'AUX\nPITOT'].map((l, i) => lamp(`prB${i}`, l, 97, 22 + i * 13, 'amber', { source: i === 3 ? 'M' : 'S', ...as('probeLight') })),
 ]);
 module('fwd', 'ice', 400, 174, 112, 78, 'WING · ENG ANTI-ICE', [
   lamp('wingValveL', 'L VALVE', 14, 27, 'amber', as('wingValve')), lamp('wingValveR', 'R VALVE', 38, 27, 'amber', as('wingValve')), lamp('engIce1', 'ENG\nANTI-ICE', 72, 18, 'amber', as('engIceLight')), lamp('engIce2', 'ENG\nANTI-ICE', 98, 18, 'amber', as('engIceLight')),
@@ -108,14 +108,14 @@ module('fwd', 'hyd', 400, 256, 112, 80, 'HYD PUMPS', [
   lamp('hotA', 'OVERHEAT', 43, 18, 'amber', { w: 22, ...as('hydHot') }), lamp('hotB', 'OVERHEAT', 69, 18, 'amber', { w: 22, ...as('hydHot') }), ...[['hydE1', 15, 'ENG 1', 'hydEng'], ['hydL2', 43, 'ELEC 2', 'hydElec'], ['hydL1', 69, 'ELEC 1', 'hydElec'], ['hydE2', 95, 'ENG 2', 'hydEng']].flatMap(([id, x, label, text]) => [
     lamp(`${id}Low`, 'LOW\nPRESSURE', Number(x), 27, 'amber', { w: 22, ...as('hydLow') }), sw(String(id), String(label), Number(x), 56, OFF_ON, as(String(text)))]),
 ], true);
-module('fwd', 'doors', 400, 340, 112, 62, 'DOORS', ['FWD\nENTRY', 'L FWD\nOVERWING', 'R FWD\nOVERWING', 'FWD\nSERVICE', 'AFT\nENTRY', 'L AFT\nOVERWING', 'R AFT\nOVERWING', 'AFT\nSERVICE', 'FWD\nCARGO', 'EQUIP', 'AFT\nCARGO'].map((l, i) => lamp(`door${i}`, l, 15.5 + (i % 4) * 27, 20 + Math.floor(i / 4) * 14, 'amber', { source: 'M', w: 24, ...as('door') })));
+module('fwd', 'doors', 400, 340, 112, 62, 'DOORS', ['FWD\nENTRY', 'L FWD\nOVERWING', 'R FWD\nOVERWING', 'FWD\nSERVICE', 'AFT\nENTRY', 'L AFT\nOVERWING', 'R AFT\nOVERWING', 'AFT\nSERVICE', 'FWD\nCARGO', 'EQUIP', 'AFT\nCARGO'].map((l, i) => lamp(`door${i}`, l, 15.5 + (i % 4) * 27, 20 + Math.floor(i / 4) * 14, 'amber', { w: 24, ...as('door') })));
 module('fwd', 'cvr', 400, 406, 112, 34, 'VOICE RECORDER', [['gauge', 'cvrMic', '', 18, 21, { w: 18, h: 18 }], push('cvrErase', 'ERASE', 54, 19), push('cvrTest', 'TEST', 86, 19)]);
 module('fwd', 'cabAlt', 400, 444, 112, 92, 'CABIN ALTITUDE', [
   ['gauge', 'cabAlt', '', 34, 48, { w: 56, h: 56 }], push('hornCut', 'ALT HORN CUTOUT', 88, 22), ['gauge', 'cabVs', '', 88, 64, { w: 40, h: 40 }],
 ]);
 // ---------------------------------------------------------------- Fifth column
 module('fwd', 'temp', 516, 4, 120, 130, 'AIR TEMPERATURE', [
-  ['gauge', 'airTemp', '', 24, 32, { w: 34, h: 34 }], knob('airSel', 'AIR TEMP', 66, 36, ['CONT CAB', 'FWD', 'AFT', 'FWD CAB', 'AFT CAB', 'R PACK', 'L PACK'], { source: 'M' }), sw('trimAir', 'TRIM AIR', 104, 36, OFF_ON),
+  ['gauge', 'airTemp', '', 24, 32, { w: 34, h: 34 }], knob('airSel', 'AIR TEMP', 66, 36, ['CONT CAB', 'FWD', 'AFT', 'FWD CAB', 'AFT CAB', 'R PACK', 'L PACK']), sw('trimAir', 'TRIM AIR', 104, 36, OFF_ON),
   ...[['zoneC', 'CONT CAB', 20], ['zoneF', 'FWD CAB', 60], ['zoneA', 'AFT CAB', 100]].flatMap(([id, label, x]) => [lamp(`${id}Light`, 'ZONE\nTEMP', Number(x), 74, 'amber', as('zoneLight')), knob(String(id), String(label), Number(x), 106, ['OFF', 'C', 'AUTO', 'W'], as('zone'))]),
 ]);
 module('fwd', 'bleed', 516, 138, 120, 214, 'BLEED AIR · PACKS', [
@@ -131,7 +131,7 @@ module('fwd', 'press', 516, 356, 120, 180, 'CABIN PRESSURIZATION', [
 ]);
 // ---------------------------------------------------------------- Front edge
 module('fwd', 'landing', 4, 540, 182, 90, 'LANDING · TURNOFF · TAXI', [
-  sw('landL', 'LANDING L', 20, 48, OFF_ON, { source: 'M', ...as('land') }), sw('landR', 'LANDING R', 56, 48, OFF_ON, { source: 'M', ...as('land') }), sw('turnL', 'TURNOFF L', 92, 48, OFF_ON, as('turnoff')), sw('turnR', 'TURNOFF R', 126, 48, OFF_ON, as('turnoff')), sw('taxi', 'TAXI', 160, 48, OFF_ON),
+  sw('landL', 'LANDING L', 20, 48, OFF_ON, as('land')), sw('landR', 'LANDING R', 56, 48, OFF_ON, as('land')), sw('turnL', 'TURNOFF L', 92, 48, OFF_ON, as('turnoff')), sw('turnR', 'TURNOFF R', 126, 48, OFF_ON, as('turnoff')), sw('taxi', 'TAXI', 160, 48, OFF_ON),
 ]);
 module('fwd', 'apuSw', 190, 540, 56, 90, 'APU', [sw('apu', '', 28, 48, ['OFF', 'ON', 'START'], { rest: { START: 'ON' } })]);
 const START = ['GRD', 'OFF', 'CONT', 'FLT'];
@@ -141,24 +141,24 @@ module('fwd', 'ext', 418, 540, 218, 90, 'EXTERIOR LIGHTS', [
 ]);
 // ---------------------------------------------------------------- Aft overhead
 module('aft', 'irsDisp', 4, 4, 206, 92, 'IRS DISPLAY', [
-  ['gauge', 'irsDisplay', '', 70, 24, { w: 110, h: 20 }], knob('dsplSel', 'DSPL SEL', 38, 66, ['TK/GS', 'PPOS', 'WIND', 'HDG/STS']), sw('sysDspl', 'SYS DSPL', 98, 66, ['L', 'R'], { source: 'M', across: true, w: 20, h: 13 }), ['gauge', 'irsKeys', '', 166, 50, { source: 'M', w: 58, h: 66 }],
+  ['gauge', 'irsDisplay', '', 70, 24, { w: 110, h: 20 }], knob('dsplSel', 'DSPL SEL', 38, 66, ['TEST', 'TK/GS', 'PPOS', 'WIND', 'HDG/STS'], { rest: { TEST: 'TK/GS' } }), sw('sysDspl', 'SYS DSPL', 98, 66, ['L', 'R'], { across: true, w: 20, h: 13 }), ['gauge', 'irsKeys', '', 166, 50, { w: 58, h: 66 }],
 ]);
 module('aft', 'irsMode', 4, 100, 206, 114, 'IRS MODE', [
   ...[['L', 30], ['R', 110]].flatMap(([k, x]) => [lamp(`align${k}`, 'ALIGN', Number(x), 22, 'white', as('align')), lamp(`onDc${k}`, 'ON DC', Number(x) + 25, 22, 'amber', as('onDc')), lamp(`irsFault${k}`, 'FAULT', Number(x), 32, 'amber', as('irsFault')), lamp(`dcFail${k}`, 'DC FAIL', Number(x) + 25, 32, 'amber', as('dcFail')),
     knob(`irs${k}`, String(k), Number(x) + 12, 76, ['OFF', 'ALIGN', 'NAV', 'ATT'], as('irs', { w: 26, h: 26, big: true }))]),
   lamp('gps', 'GPS', 184, 30), lamp('ils', 'ILS', 184, 42), lamp('gls', 'GLS', 184, 54),
 ]);
-module('aft', 'jam', 4, 218, 206, 78, 'ELEVATOR JAM LANDING ASSIST', [lamp('assist', 'ASSIST\nON', 60, 44), sw('jam', '', 110, 44, OFF_ON, { source: 'M', guard: 'OFF' })]);
+module('aft', 'jam', 4, 218, 206, 78, 'ELEVATOR JAM LANDING ASSIST', [lamp('assist', 'ASSIST\nON', 60, 44), sw('jam', '', 110, 44, OFF_ON, { guard: 'OFF' })]);
 module('aft', 'le', 214, 4, 212, 144, 'LE DEVICES', [
-  ...Array.from({ length: 8 }, (_, i) => { const x = i < 4 ? 16 + i * 21.5 : 131.5 + (i - 4) * 21.5; return [lamp(`slatT${i + 1}`, 'TRANSIT', x, 34, 'amber', { source: 'M', w: 20, ...as('leLight') }), lamp(`slatE${i + 1}`, 'EXT', x, 44, 'green', { source: 'M', w: 20, ...as('leLight') }), lamp(`slatF${i + 1}`, 'FULL EXT', x, 54, 'green', { source: 'M', w: 20, ...as('leLight') })]; }).flat(),
-  ...Array.from({ length: 4 }, (_, i) => { const x = i < 2 ? 58 + i * 22 : 132 + (i - 2) * 22; return [lamp(`flapT${i + 1}`, 'TRANSIT', x, 86, 'amber', { source: 'M', w: 20, ...as('leLight') }), lamp(`flapE${i + 1}`, 'EXT', x, 96, 'green', { source: 'M', w: 20, ...as('leLight') })]; }).flat(), push('leTest', 'TEST', 106, 122),
+  ...Array.from({ length: 8 }, (_, i) => { const x = i < 4 ? 16 + i * 21.5 : 131.5 + (i - 4) * 21.5; return [lamp(`slatT${i + 1}`, 'TRANSIT', x, 34, 'amber', { w: 20, ...as('leLight') }), lamp(`slatE${i + 1}`, 'EXT', x, 44, 'green', { w: 20, ...as('leLight') }), lamp(`slatF${i + 1}`, 'FULL EXT', x, 54, 'green', { w: 20, ...as('leLight') })]; }).flat(),
+  ...Array.from({ length: 4 }, (_, i) => { const x = i < 2 ? 58 + i * 22 : 132 + (i - 2) * 22; return [lamp(`flapT${i + 1}`, 'TRANSIT', x, 86, 'amber', { w: 20, ...as('leLight') }), lamp(`flapE${i + 1}`, 'FULL EXT', x, 96, 'green', { w: 20, ...as('leLight') })]; }).flat(), push('leTest', 'TEST', 106, 122),
 ]);
 module('aft', 'gear', 214, 152, 212, 62, 'LANDING GEAR', [lamp('gearL', 'LEFT\nGEAR', 70, 44, 'green', as('gear')), lamp('gearN', 'NOSE\nGEAR', 106, 28, 'green', as('gear')), lamp('gearR', 'RIGHT\nGEAR', 142, 44, 'green', as('gear'))]);
 module('aft', 'elt', 214, 218, 212, 78, 'ELT · DOME · INTERPHONE · MAINT', [
-  lamp('eltLight', 'ELT', 18, 44), sw('eltSw', 'ELT', 46, 44, ['ARM', 'ON'], { guard: 'ARM', guardColor: 'red' }), sw('dome', 'DOME', 92, 44, ['DIM', 'OFF', 'BRIGHT']), sw('service', 'SERVICE INTPH', 142, 44, OFF_ON, { source: 'M' }), lamp('maint', 'MAINT', 190, 44),
+  lamp('eltLight', 'ELT', 18, 44), sw('eltSw', 'ELT', 46, 44, ['ON', 'ARM', 'RESET'], { rest: { RESET: 'ARM' }, guard: 'ARM', guardColor: 'red' }), sw('dome', 'DOME', 92, 44, ['DIM', 'OFF', 'BRIGHT']), sw('service', 'SERVICE INTPH', 142, 44, OFF_ON), lamp('maint', 'MAINT', 190, 44),
 ]);
 module('aft', 'eng', 430, 4, 206, 92, 'ENGINE', [
-  ...[[1, 20], [2, 120]].flatMap(([n, x]) => [lamp(`rev${n}`, 'REVERSER\nCOMMAND', Number(x), 20, 'amber', { source: 'M', ...as('revCommand') }), lamp(`revAir${n}`, 'REVERSER\nAIR/GRD', Number(x) + 23, 20, 'amber', { source: 'M', ...as('revAir') }), lamp(`revLim${n}`, 'REVERSER\nLIMITED', Number(x) + 46, 20, 'amber', { source: 'M', ...as('revLimited') }), lamp(`engCtl${n}`, 'ENGINE\nCONTROL', Number(x) + 23, 30, 'amber', as('engCtl')),
+  ...[[1, 20], [2, 120]].flatMap(([n, x]) => [lamp(`rev${n}`, 'REVERSER\nCOMMAND', Number(x), 20, 'amber', as('revCommand')), lamp(`revAir${n}`, 'REVERSER\nAIR/GRD', Number(x) + 23, 20, 'amber', as('revAir')), lamp(`revLim${n}`, 'REVERSER\nLIMITED', Number(x) + 46, 20, 'amber', as('revLimited')), lamp(`engCtl${n}`, 'ENGINE\nCONTROL', Number(x) + 23, 30, 'amber', as('engCtl')),
     lamp(`eecOn${n}`, 'ON', Number(x) + 8, 56, 'white', { w: 18, ...as('eecOn') }), lamp(`eecAlt${n}`, 'ALTN', Number(x) + 8, 65, 'amber', { w: 18, ...as('eecAlt') }), ['button', `eec${n}`, `EEC ${n}`, Number(x) + 38, 60, { latch: true, positions: ['ON', 'ALTN'], guard: 'ON', ...as('eec') }]]),
 ]);
 module('aft', 'oxy', 430, 100, 206, 88, 'OXYGEN', [['gauge', 'crewOxy', '', 44, 48, { w: 50, h: 50 }], lamp('passOxyLight', 'PASS OXY\nON', 104, 48), sw('passOxy', 'PASS OXYGEN', 154, 48, ['NORMAL', 'ON'], { guard: 'NORMAL', guardColor: 'red' })]);

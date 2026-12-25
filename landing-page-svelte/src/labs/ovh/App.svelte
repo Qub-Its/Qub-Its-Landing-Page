@@ -38,7 +38,7 @@
   <div class="modes" role="group" aria-label={t.modes}>{#each MODES as m (m)}<button type="button" aria-pressed={mode === m} onclick={() => setMode(m)}>{t.mode[m]}</button>{/each}</div>
   <section class="card" aria-label={t.mode[mode]}>
     {#if mode === 'explore'}
-      {#if item}<p class="eyebrow">{place} · {words.kinds[item.kind]} <b>{item.label.replace('\n', ' ')}</b></p><ItemCard {item} part={parts[item.text]} ui={ui} {lang} {...card} />{:else}<h2>{t.title}</h2><p>{t.intro}</p><p class="note">{t.how}</p>{/if}
+      {#if item}<p class="eyebrow">{place} · {words.kinds[item.kind]} <b>{item.label.replace('\n', ' ')}</b></p><ItemCard {item} {parts} pick={(id) => { select(id); panel?.find(id); }} ui={ui} {lang} {...card} />{:else}<h2>{t.title}</h2><p>{t.intro}</p><p class="note">{t.how}</p>{/if}
       <p class="note">{t.start}:</p><div class="row">{#each Object.entries(t.presets) as [k, name] (k)}<button type="button" onclick={() => reset(/** @type {any} */ (k))}>{name}</button>{/each}</div>
       <p class="row"><a class="note" href={t.simHref}>{t.sim}</a></p>
     {:else if mode === 'learn' && late.learn}<late.learn {t} {lang} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} />

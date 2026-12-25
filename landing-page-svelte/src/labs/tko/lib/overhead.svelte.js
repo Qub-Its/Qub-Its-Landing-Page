@@ -105,6 +105,7 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
       } else if (desk.changed) { desk.changed = false; publish(); }
       near = calm.matches ? Number(open) : open ? Math.min(1, near + dt / 0.7) : Math.max(0, near - dt / 0.5);
       if (!near) return null;
+      model.tick(dt, calm.matches);
       const k = calm.matches ? 1 : damp(dt, 0.1), o = pane(); for (const q of /** @type {const} */ (['x', 'v', 'd'])) cam[q] += (goal[q] - cam[q]) * k;
       const moving = Math.abs(cam.x - goal.x) + Math.abs(cam.v - goal.v) > 0.4 || Math.abs(cam.d / goal.d - 1) > 0.002; if (moving || near < 1) still = now;
       const id = [cam.x, cam.v, cam.d, box.width, box.height].map((q) => q.toFixed(1 + Number(q < 9) * 2)).join();

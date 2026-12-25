@@ -1,18 +1,30 @@
 // Overhead panel of the 737-8 for the 3D cockpit: two plates with their engraving as a picture, instanced levers, knobs,
 // buttons and guards, and one sheet each for the lit lights and the gauges. Everything comes from shared/overhead737/. Loaded the first time
-// the view is opened. Takes THREE as a parameter (needs BufferAttribute, BufferGeometry, Color, DoubleSide, Group,
-// InstancedMesh, Matrix4, Mesh, MeshBasicMaterial).
+// the view is opened. Takes THREE as a parameter (needs BufferAttribute, BufferGeometry, Color, DoubleSide,
+// Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial).
 import { CONTROLS, GAUGES, ITEMS, LIGHTS, PLATES } from '../overhead737/panel.js';
-import { dialAngles, engraving, gaugeShapes, lampShapes, paint } from '../overhead737/engraving.js';
+import { dialAngles, engraving, gaugeShapes, lampShapes, paint, roundGauge } from '../overhead737/engraving.js';
 import { FRAMES, point } from '../overhead737/view.js';
 import { buildDeckShape, COL } from './deck-shape.js';
+import { damp } from './motion.js';
+import * as PART from './overhead-parts.js';
 
 const DEG = Math.PI / 180, SHEET = 1024;
-/** Lamp sheet: cells of a light, px per mm. */
-const CELL = { w: 126, h: 48, cols: 8, k: 5.5 };
+/** Lamp sheet: cells of a light, and the most px per mm. */
+export const CELL = { w: 127, h: 48, cols: 8, k: 5.05 };
+/** Px per mm of one lamp: the widest ones get a little less. @param {{ w: number }} l */
+export const lampScale = (l) => Math.min(CELL.k, (CELL.w - 2) / (l.w + 0.6));
 const THROW = 24; // deg that a lever leans to each side
 /** Heights above the plate, mm: later things cover earlier ones. */
-const LIFT = { sharp: 0.25, gauge: 0.5, lamp: 0.6, frame: 1.2 };
+const LIFT = { sharp: 0.25, gauge: 0.5, shadow: 0.55, lamp: 0.6, glow: 0.9, frame: 1.2 };
+/** Seconds that each thing takes to cover two thirds of its way. A lever snaps; a guard falls slower; a lamp cools slower than it heats. */
+const PACE = { lever: 0.035, knob: 0.06, dial: 0.04, button: 0.025, guard: 0.075, heat: 0.045, cool: 0.11 };
+/** Px of the soft round spot of the shadows and the glow. */
+const SPOT = 64;
+/** THREE.AdditiveBlending: the views load only the parts of three that they use. */
+const ADD = 2;
+/** Glow of each colour, linear. */
+const GLOW = { amber: [1, 0.42, 0.06], blue: [0.1, 0.42, 1], green: [0.1, 0.9, 0.35], white: [0.8, 0.85, 0.9] };
 
 /** Places for the gauges on their sheet: rows from the tallest to the shortest. Px per mm and the corner of each one. */
 export function gaugeSheet() {
@@ -76,50 +88,58 @@ export function buildOverhead737(THREE, { sheet, small = false }) {
   // ---- Lit lights: their own sheet; the ones that are off are part of the plate ----
   const lamps = sheet(SHEET, SHEET), lampAt = /** @type {Record<string, number>} */ ({}), lampPos = [], lampUv = [];
   LIGHTS.forEach((l, i) => {
-    lampAt[l.id] = i; const cx = (i % CELL.cols) * CELL.w, cy = Math.floor(i / CELL.cols) * CELL.h, w = l.w + 0.6, h = l.h + 0.6;
-    lamps.g.save(); lamps.g.translate(cx + 1, cy + 1); paint(lamps.g, lampShapes(l, true, w / 2, h / 2), CELL.k); lamps.g.restore();
-    lampPos.push(...quad(l.plate, l.x - w / 2, l.y - h / 2, w, h, LIFT.lamp)); lampUv.push(...uv((cx + 1) / SHEET, (cy + 1) / SHEET, (cx + 1 + w * CELL.k) / SHEET, (cy + 1 + h * CELL.k) / SHEET));
+    lampAt[l.id] = i; const cx = (i % CELL.cols) * CELL.w, cy = Math.floor(i / CELL.cols) * CELL.h, w = l.w + 0.6, h = l.h + 0.6, k = lampScale(l);
+    lamps.g.save(); lamps.g.translate(cx + 1, cy + 1); paint(lamps.g, lampShapes(l, true, w / 2, h / 2), k); lamps.g.restore();
+    lampPos.push(...quad(l.plate, l.x - w / 2, l.y - h / 2, w, h, LIFT.lamp)); lampUv.push(...uv((cx + 1) / SHEET, (cy + 1) / SHEET, (cx + 1 + w * k) / SHEET, (cy + 1 + h * k) / SHEET));
   });
+  const soft = sheet(SPOT, SPOT), r = SPOT / 2, fall = soft.g.createRadialGradient(r, r, 0, r, r, r - 1);
+  for (const [at, a] of [[0, 1], [0.35, 0.72], [0.65, 0.24], [0.85, 0.05], [1, 0]]) fall.addColorStop(at, `rgba(255,255,255,${a})`);
+  soft.g.fillStyle = fall; soft.g.fillRect(0, 0, SPOT, SPOT); soft.map.needsUpdate = true;
   lamps.map.needsUpdate = true;
-  const lampShade = new Array(LIGHTS.length * 18).fill(1), lampMesh = add(new THREE.Mesh(geometry(lampPos, { uv: [lampUv, 2], color: [lampShade, 3] }), new THREE.MeshBasicMaterial({ map: lamps.map, vertexColors: true })), 'lamps');
-  lampMesh.geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(LIGHTS.length * 6), 1));
+  const spotUv = uv(0, 0, 1, 1);
+  // The fourth number of the colour is how much it covers what is under it: that is how a lamp fades.
+  const lampMesh = add(new THREE.Mesh(geometry(lampPos, { uv: [lampUv, 2], color: [new Array(LIGHTS.length * 24).fill(0), 4] }), new THREE.MeshBasicMaterial({ map: lamps.map, vertexColors: true, transparent: true, depthWrite: false })), 'lamps');
+  const glowMesh = add(new THREE.Mesh(geometry(LIGHTS.flatMap((l) => quad(l.plate, l.x - l.w / 2 - 9, l.y - l.h / 2 - 8, l.w + 18, l.h + 16, LIFT.glow)), { uv: [LIGHTS.flatMap(() => spotUv), 2], color: [new Array(LIGHTS.length * 24).fill(0), 4] }), new THREE.MeshBasicMaterial({ map: soft.map, vertexColors: true, transparent: true, depthWrite: false, blending: ADD })), 'glow');
+  for (const m of [lampMesh, glowMesh]) m.geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(LIGHTS.length * 6), 1));
 
   // ---- Gauges ----
   const { k: kg, at: gaugeAt } = gaugeSheet(), faces = sheet(SHEET, SHEET), painted = /** @type {Record<string, string>} */ ({});
-  { const pos = [], at = []; for (const g of GAUGES) { const c = gaugeAt[g.id]; pos.push(...quad(g.plate, g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, LIFT.gauge)); at.push(...uv((c.x + 1) / SHEET, (c.y + 1) / SHEET, (c.x + 1 + g.w * kg) / SHEET, (c.y + 1 + g.h * kg) / SHEET)); } add(new THREE.Mesh(geometry(pos, { uv: [at, 2] }), new THREE.MeshBasicMaterial({ map: faces.map })), 'gauges'); }
+  { const pos = [], at = []; for (const g of GAUGES) { const c = gaugeAt[g.id]; pos.push(...quad(g.plate, g.x - g.w / 2, g.y - g.h / 2, g.w, g.h, LIFT.gauge)); at.push(...uv((c.x + 1) / SHEET, (c.y + 1) / SHEET, (c.x + 1 + g.w * kg) / SHEET, (c.y + 1 + g.h * kg) / SHEET)); } add(new THREE.Mesh(geometry(pos, { uv: [at, 2] }), new THREE.MeshBasicMaterial({ map: faces.map, alphaTest: 0.5 })), 'gauges'); }
 
   // ---- Moving parts, in millimetres: x right, y towards the back of the aircraft, z out of the plate ----
   const M = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4();
   const base = Object.fromEntries(/** @type {const} */ (['fwd', 'aft']).map((p) => { const f = FRAMES[p], e = 0.001; return [p, new THREE.Matrix4().set(e, 0, 0, f.at[0], 0, f.up[1] * e, f.n[1] * e, f.at[1], 0, f.up[2] * e, f.n[2] * e, f.at[2], 0, 0, 0, 1)]; }));
   const place = (/** @type {import('../overhead737/panel.js').Item} */ i, dy = 0, z = 0) => M.copy(base[i.plate]).multiply(T.makeTranslation(i.x, -(i.y + dy), z));
-  /** Light on the parts, as if from in front and above. @param {(p: any) => void} build */
-  const part = (build) => {
-    const p = buildDeckShape(); build(p);
-    for (let i = 0; i < p.pos.length; i += 9) { // shade again: the shape's own light is for things that stand upright
-      const [a, b, c] = [0, 3, 6].map((j) => p.pos.slice(i + j, i + j + 3)), u = b.map((v, j) => v - a[j]), v = c.map((q, j) => q - a[j]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
-      const k = 0.5 + 0.5 * Math.max(0, (0.35 * n[1] - 0.25 * n[0] + 0.9 * n[2]) / l); for (let j = 0; j < 9; j++) p.col[i + j] = raw[Math.floor(i / 3) + Math.floor(j / 3)][j % 3] * k;
-    }
-    return geometry(p.pos, { color: [p.col, 3] });
+  // The light comes from the upper left of the picture, as the shadows say. It is worked out where the part is now, so it slides over it as it moves.
+  const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
+  lit.onBeforeCompile = (/** @type {any} */ shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      vec3 q = normal;
+      #ifdef USE_INSTANCING
+        q = mat3(instanceMatrix) * q;
+      #endif
+      q = normalize(q);
+      float day = max(dot(q, vec3(-0.40, 0.06, 0.914)), 0.0), shine = pow(max(dot(q, vec3(-0.21, -0.36, 0.909)), 0.0), 22.0);
+      vColor.rgb = vColor.rgb * (0.3 + 0.78 * day) + vec3(0.16, 0.165, 0.17) * shine * (0.25 + vColor.rgb);`);
   };
-  /** Colour of each vertex before any light. */
-  const raw = /** @type {number[][]} */ ([]);
-  const shape = (/** @type {(turn: (r: number[][], n: number, c: number[]) => void, box: (x: number, y: number, z: number, w: number, h: number, d: number, c: number[]) => void) => void} */ f) => {
-    raw.length = 0;
-    return part((p) => {
-      const mark = (/** @type {number[]} */ c, /** @type {number} */ from) => { for (let i = from; i < p.pos.length; i += 3) raw.push(c); };
-      f((r, n, c) => { const from = p.pos.length; p.within(([x, y, z]) => [x, -z, y], () => p.turn(0, 0, 0, r, c, n)); mark(c, from); }, (x, y, z, w, h, d, c) => { const from = p.pos.length; p.box(x, y, z, w, h, d, c); mark(c, from); });
-    });
-  };
-  const many = (/** @type {any} */ geo, /** @type {number} */ n, /** @type {string} */ name) => add(new THREE.InstancedMesh(geo, flatPaint, Math.max(1, n)), name);
+  const solid = (/** @type {PART.Shape} */ q) => geometry(q.pos, { color: [q.col, 3], normal: [q.nor, 3] });
+  const many = (/** @type {any} */ geo, /** @type {number} */ n, /** @type {string} */ name, material = lit) => add(new THREE.InstancedMesh(geo, material, Math.max(1, n)), name);
   const of = (/** @type {string} */ kind) => CONTROLS.filter((c) => c.kind === kind), toggles = of('toggle'), knobs = of('rotary'), dials = of('dial'), buttons = of('button'), guards = CONTROLS.filter((c) => c.guard);
-  const METAL = [0.62, 0.65, 0.67], WHITE = [0.82, 0.84, 0.84], DARK = [0.035, 0.04, 0.045], GREY = [0.09, 0.1, 0.11];
-  const levers = many(shape((turn) => { turn([[1.6, 0], [1.3, 5]], 6, METAL); turn([[1.3, 5], [2.4, 7], [2.6, 10], [1.8, 11.6]], 7, WHITE); }), toggles.length, 'levers');
-  const knob = many(shape((turn, box) => { turn([[8.4, 0], [8.4, 4], [7.4, 5]], 16, GREY); box(0, 0, 8, 4.6, 15.5, 7, DARK); box(0, 5.4, 11.7, 1.1, 5, 0.5, WHITE); }), knobs.length, 'knobs');
-  const dial = many(shape((turn, box) => { turn([[6.6, 0], [6.6, 8], [5.8, 9]], 14, GREY); box(0, 4, 9.1, 0.9, 3, 0.3, WHITE); }), dials.length, 'dials');
-  const button = many(shape((turn) => { turn([[4, 0], [4, 4.2], [3.4, 5]], 12, GREY); }), buttons.length, 'buttons');
-  // Hinged at its back edge; open, it stands up behind the switch.
-  const cover = many(shape((_, box) => { box(0, -9, 12.6, 10.4, 18, 1.4, WHITE); for (const d of [-1, 1]) box(d * 4.7, -8.4, 6.4, 1, 16.8, 12, WHITE); box(0, -17.4, 7, 10.4, 1.2, 11.5, WHITE); }), guards.length, 'guards');
-  guards.forEach((c, i) => cover.setColorAt(i, new THREE.Color(...(c.guardColor === 'red' ? [0.62, 0.035, 0.025] : [0.045, 0.05, 0.055]))));
+  const levers = many(solid(PART.lever()), toggles.length, 'levers'), knob = many(solid(PART.selector()), knobs.length, 'knobs'), dial = many(solid(PART.dial()), dials.length, 'dials'), button = many(solid(PART.button()), buttons.length, 'buttons'), cover = many(solid(PART.guard()), guards.length, 'guards');
+  guards.forEach((c, i) => cover.setColorAt(i, new THREE.Color(...(c.guardColor === 'red' ? [0.72, 0.045, 0.03] : [0.06, 0.066, 0.072]))));
+  // What stays still: nuts, collars, hinges and the frames of the gauges.
+  const still = (/** @type {PART.Shape} */ q, /** @type {any[]} */ list, /** @type {string} */ name, dy = 0) => { const m = many(solid(q), list.length, name); list.forEach((c, n) => m.setMatrixAt(n, place(c, dy))); };
+  still(PART.nut(), toggles, 'nuts'); still(PART.collar(), buttons, 'collars'); still(PART.hinge(), guards, 'hinges', -8.6);
+  for (const p of /** @type {const} */ (['fwd', 'aft'])) {
+    const c = PART.collector(); for (const g of GAUGES) if (g.plate === p) { if (roundGauge(g)) c.round([[g.w / 2 + 1.8, 0], [g.w / 2 + 1.6, 2.4], [g.w / 2 + 0.9, 3], [g.w / 2 + 0.2, 3], [g.w / 2 - 0.6, 0.8, PART.INK.dark]], 48, PART.INK.grey, { x: g.x, y: -g.y, open: true }); else c.frame(g.x, -g.y, g.w, g.h, 1.6, 2.2, PART.INK.grey); }
+    const m = many(solid(c.out), 1, `bezels-${p}`); m.setMatrixAt(0, base[p]);
+  }
+
+  // ---- Shadows on the plate: a soft spot under each control, that follows it ----
+  const spot = geometry([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].flatMap(([x, y]) => [x, y, 0]), { uv: [spotUv, 2] });
+  const shade = many(spot, CONTROLS.length, 'shadows', new THREE.MeshBasicMaterial({ map: soft.map, color: 0x000000, transparent: true, opacity: 0.7, depthWrite: false })), slot = Object.fromEntries(CONTROLS.map((c, n) => [c.id, n]));
+  /** From (x0, y0) to (x1, y1), mm from the middle of the item, y towards the back. */
+  const shadow = (/** @type {any} */ i, /** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ wide, more = 0) => { const l = Math.hypot(x1 - x0, y1 - y0); shade.setMatrixAt(slot[i.id], place(i, 0, LIFT.shadow).multiply(T.makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, 0)).multiply(R.makeRotationZ(Math.atan2(y1 - y0, x1 - x0))).multiply(T.makeScale(l + wide + more, wide, 1))); shade.instanceMatrix.needsUpdate = true; };
 
   // ---- Frame around the chosen item ----
   const ring = add(new THREE.Mesh(geometry(new Array(72).fill(0)), new THREE.MeshBasicMaterial({ color: 0x4fd8ff })), 'frame'); ring.visible = false;
@@ -130,33 +150,61 @@ export function buildOverhead737(THREE, { sheet, small = false }) {
     a.array.set([[x - t, y - t, w + 2 * t, t], [x - t, y + h, w + 2 * t, t], [x - t, y, t, h], [x + w, y, t, h]].flatMap(([p, q, r, u]) => quad(i.plate, p, q, r, u, LIFT.frame))); a.needsUpdate = true;
   }
 
-  const last = /** @type {Record<string, string>} */ ({}); let lit = '';
+  // ---- Movement: every part goes from where it is to where the state wants it ----
+  /** @typedef {{ i: any, n: number, mesh: any, at: number, to: number, speed: number, pace: number, put: (p: Mover) => void }} Mover */
+  const movers = /** @type {Mover[]} */ ([]), byKey = /** @type {Record<string, Mover>} */ ({});
+  const moves = (/** @type {any[]} */ list, /** @type {any} */ mesh, /** @type {string} */ key, /** @type {number} */ pace, /** @type {(i: any, at: number) => any} */ matrix, /** @type {(i: any, at: number) => void} */ cast) => list.forEach((i, n) => { const p = { i, n, mesh, at: NaN, to: 0, speed: 0, pace, put: (/** @type {Mover} */ q) => { mesh.setMatrixAt(n, matrix(i, q.at)); mesh.instanceMatrix.needsUpdate = true; cast(i, q.at); } }; movers.push(p); byKey[key + i.id] = p; });
+  const guarded = (/** @type {any} */ i) => i.guard && !(byKey[`g${i.id}`]?.at > 0.3);
+  // A lever that leans "down" on paper leans towards the windscreen. Its shadow falls to the lower right.
+  moves(toggles, levers, 's', PACE.lever, (i, a) => place(i).multiply(i.across ? R.makeRotationY(a * DEG) : R.makeRotationX(a * DEG)), (i, a) => { if (guarded(i)) return; const l = Math.sin(a * DEG) * 11; shadow(i, 0.6, -0.8, (i.across ? l : 0) + 2.6, (i.across ? 0 : -l) - 3.6, 10); });
+  moves(knobs, knob, 's', PACE.knob, (i, a) => { const k = i.w / 19; return place(i).multiply(R.makeRotationZ(-a * DEG)).multiply(T.makeScale(k, k, 1)); }, (i) => { const k = i.w / 19; shadow(i, 0.8 * k, -1 * k, 2 * k, -3 * k, 25 * k); });
+  moves(dials, dial, 's', PACE.dial, (i, a) => place(i).multiply(R.makeRotationZ(-a * DEG)), (i) => shadow(i, 0.8, -1, 1.8, -2.6, 20));
+  moves(buttons, button, 's', PACE.button, (i, a) => place(i, 0, a), (i) => shadow(i, 0.4, -0.5, 0.9, -1.4, 16));
+  moves(guards, cover, 'g', PACE.guard, (i, a) => place(i, -8.6).multiply(T.makeTranslation(0, 0, 3.4)).multiply(R.makeRotationX(a * -112 * DEG)).multiply(T.makeTranslation(0, 0, -3.4)), (i, a) => { if (a <= 0.3) { const y = 9 - 18 * (1 - a); shadow(i, 1.6, 8, 2, y - 3, 17); } else byKey[`s${i.id}`].put(byKey[`s${i.id}`]); });
+  /** Lights: how bright each one is, and what it goes to. */
+  const lampNow = LIGHTS.map(() => 0), lampTo = LIGHTS.map(() => 0); let busy = true;
+
+  function paintLamps() {
+    const a = lampMesh.geometry, b = glowMesh.geometry, ca = a.attributes.color.array, cb = b.attributes.color.array; let n = 0;
+    LIGHTS.forEach((l, i) => {
+      const v = lampNow[i]; if (v < 0.01) return;
+      for (let j = 0; j < 6; j++) { a.index.array[n] = b.index.array[n] = i * 6 + j; n++; }
+      // Dim is not a weaker lamp behind the glass but the same one with less light: it covers the plate as much.
+      const cover = Math.min(1, v / 0.3), k = Math.max(0.3, v), g = GLOW[l.color ?? 'amber'];
+      for (let j = 0; j < 6; j++) { const q = (i * 6 + j) * 4; ca[q] = ca[q + 1] = ca[q + 2] = k; ca[q + 3] = cover; cb[q] = g[0]; cb[q + 1] = g[1]; cb[q + 2] = g[2]; cb[q + 3] = 0.34 * v * v; }
+    });
+    for (const g of [a, b]) { g.index.needsUpdate = g.attributes.color.needsUpdate = true; g.setDrawRange(0, n); } lampMesh.visible = glowMesh.visible = n > 0;
+  }
+  /** Lets the parts and the lights move. Once per frame while the panel is in sight. @param {number} dt s @param {boolean} [calm] straight to the end, for those who ask for less movement @returns {boolean} whether something moved */
+  function tick(dt, calm = false) {
+    if (!busy) return false; busy = false;
+    for (const p of movers) {
+      if (p.at === p.to) continue;
+      const far = p.to - p.at, end = Math.abs(far) < (p.mesh === cover ? 0.004 : 0.15);
+      if (calm || end || Number.isNaN(p.at)) p.at = p.to; else { p.at += far * damp(dt, p.pace); busy = true; }
+      p.put(p);
+    }
+    let lamps = false;
+    lampNow.forEach((v, i) => { const to = lampTo[i]; if (v === to) return; lamps = true; const next = v + (to - v) * damp(dt, to > v ? PACE.heat : PACE.cool); lampNow[i] = calm || Math.abs(to - next) < 0.02 ? to : next; if (lampNow[i] !== to) busy = true; });
+    if (lamps) paintLamps();
+    return true;
+  }
+
+  let first = true;
   /**
-   * Shows a state; only what changed since the last time is touched. @param {import('../overhead737/systems.js').Overhead} state
+   * Takes a state: the parts go to it in `tick`; only the gauges change at once. @param {import('../overhead737/systems.js').Overhead} state
    * @param {Record<string, 'off'|'dim'|'bright'>} lights @param {ReturnType<typeof import('../overhead737/systems.js').gauges>} gauges
    */
   function setState(state, lights, gauges) {
-    const each = (/** @type {any[]} */ list, /** @type {any} */ mesh, /** @type {string} */ key, /** @type {(i: any) => string|number|boolean} */ value, /** @type {(i: any, v: any) => any} */ matrix) => {
-      let any = false; list.forEach((i, n) => { const v = value(i), id = key + i.id; if (last[id] === String(v)) return; last[id] = String(v); mesh.setMatrixAt(n, matrix(i, v)); any = true; }); if (any) mesh.instanceMatrix.needsUpdate = true;
-    };
-    const at = (/** @type {any} */ i) => state.sw[i.id];
-    // A lever that leans "down" on paper leans towards the windscreen.
-    each(toggles, levers, 's', at, (i, v) => { const a = angleOf(i, v) * DEG; return place(i).multiply(i.across ? R.makeRotationY(a) : R.makeRotationX(a)); });
-    each(knobs, knob, 's', at, (i, v) => { const m = place(i).multiply(R.makeRotationZ(-angleOf(i, v) * DEG)), k = i.w / 19; return m.multiply(T.makeScale(k, k, 1)); });
-    each(dials, dial, 's', at, (i, v) => place(i).multiply(R.makeRotationZ(-angleOf(i, v) * DEG)));
-    each(buttons, button, 's', at, (i, v) => place(i, 0, v === 'out' || v === i.positions?.[0] ? 0 : -2.4));
-    each(guards, cover, 'g', (i) => state.guards[i.id], (i, open) => place(i, -8.6).multiply(R.makeRotationX(open ? -105 * DEG : 0)));
-    const now = LIGHTS.map((l) => lights[l.id][0]).join('');
-    if (now !== lit) {
-      lit = now; const g = lampMesh.geometry; let n = 0;
-      LIGHTS.forEach((l, i) => { const v = lights[l.id]; if (v === 'off') return; for (let j = 0; j < 6; j++) { g.index.array[n++] = i * 6 + j; } g.attributes.color.array.fill(v === 'dim' ? 0.3 : 1, i * 18, i * 18 + 18); });
-      g.index.needsUpdate = g.attributes.color.needsUpdate = true; g.setDrawRange(0, n); lampMesh.visible = n > 0;
-    }
+    const aim = (/** @type {string} */ key, /** @type {number} */ to) => { const p = byKey[key]; if (p.to !== to || Number.isNaN(p.at)) { p.to = to; busy = true; } };
+    for (const c of CONTROLS) { const v = state.sw[c.id]; aim(`s${c.id}`, c.kind === 'button' ? (v === 'out' || v === c.positions?.[0] ? 0 : -2.6) : angleOf(c, v)); if (c.guard) aim(`g${c.id}`, state.guards[c.id] ? 1 : 0); }
+    LIGHTS.forEach((l, i) => { const v = lights[l.id], to = v === 'off' ? 0 : v === 'dim' ? 0.3 : 1; if (lampTo[i] !== to) { lampTo[i] = to; busy = true; } });
+    if (first) { first = false; tick(0, true); paintLamps(); }
     let drawn = false;
     for (const g of GAUGES) { const list = gaugeShapes(g, gauges), id = JSON.stringify(list); if (painted[g.id] === id) continue; painted[g.id] = id; drawn = true; const c = gaugeAt[g.id]; paint(faces.g, list, kg, -g.w / 2 - (c.x + 1) / kg, -g.h / 2 - (c.y + 1) / kg); }
     if (drawn) faces.map.needsUpdate = true;
   }
-  return { group, setState, choose, showSharp, density };
+  return { group, setState, tick, choose, showSharp, density };
 }
 /** Whether a shape may touch a rectangle. @param {import('../overhead737/engraving.js').Shape} q */
 function near(q, x, y, w, h) {

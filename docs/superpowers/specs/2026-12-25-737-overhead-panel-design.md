@@ -104,6 +104,12 @@ Except where it says MAX, the sources describe the 737-800; the FAA difference t
 5. **Positions marked M** above, and the airline options (ELT type, GLS, signs).
 6. Whether EQUIP SMOKE also lights MASTER CAUTION: the source is ambiguous.
 
+**Second round, 2026-12-25.** AviationHunt has one page for each panel of the MAX ([list](https://www.aviationhunt.com/b737-max-cockpit-panels/)). Of the 65 items
+marked M, 64 now have a source and are marked S in `panel.js`. The one left is AUX PITOT, because one source writes "AUX PROBE". Corrected: slats stay in EXT up to flaps 25, and
+FULL EXT comes only at 30 and 40; the Krueger flaps have TRANSIT and FULL EXT, no EXT; the ELT switch has a sprung RESET; DSPL SEL has a sprung TEST;
+the MAX has one landing light switch per side. Points 1, 3 and 4 above are still open: exact place and size of each module need a photograph of a 737-8 or a type pilot.
+The sources of each module are in `help.js` and are linked from its card.
+
 A copy of the manufacturer's manual turned up on a file-sharing site. It was **not** opened: it is not an authorised copy, and our drawings
 and texts must be our own.
 
