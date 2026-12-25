@@ -202,5 +202,25 @@ export const seo = {
       ogDescription: 'Move every control of the 737 MAX overhead panel, learn what it does and print it for your wall.',
       imageAlt: 'Qub-its logo'
     }
+  },
+  ovh320: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/a320-overhead/`,
+      title: 'Panel superior A320 | Qub-its Labs',
+      description: 'Panel superior completo del Airbus A320 para estudiar: pulsa cada botón, mira qué luces enciende, sigue recorridos guiados, ponte a prueba e imprímelo en A4, A3 o como mural.',
+      ogDescription: 'Mueve cada control del panel superior del A320, aprende para qué sirve e imprímelo para la pared.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/a320-overhead/`,
+      title: 'A320 Overhead Panel | Qub-its Labs',
+      description: 'The whole Airbus A320 overhead panel to study: press every button, see which lights respond, follow guided tours, test yourself and print it on A4, A3 or as a wall poster.',
+      ogDescription: 'Move every control of the A320 overhead panel, learn what it does and print it for your wall.',
+      imageAlt: 'Qub-its logo'
+    }
   }
 };

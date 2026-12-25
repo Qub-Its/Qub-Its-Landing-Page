@@ -59,6 +59,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/a320-overhead",
+      "destination": "/labs/a320-overhead/",
+      "permanent": true
+    },
+    {
       "source": "/labs/c172-trainer",
       "destination": "/labs/c172-trainer/",
       "permanent": true
@@ -101,6 +106,11 @@
     {
       "source": "/en/labs/737-overhead",
       "destination": "/en/labs/737-overhead/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/a320-overhead",
+      "destination": "/en/labs/a320-overhead/",
       "permanent": true
     },
     {

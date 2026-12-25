@@ -11,8 +11,17 @@ import * as PART from './overhead-parts.js';
 const DEG = Math.PI / 180, SHEET = 1024;
 /** Lamp sheet: cells of a light, and the most px per mm. */
 export const CELL = { w: 127, h: 48, cols: 8, k: 5.05 };
-/** Px per mm of one lamp: the widest and the tallest ones get less. @param {{ w: number, h: number }} l */
-export const lampScale = (l) => Math.min(CELL.k, (CELL.w - 2) / (l.w + 0.6), (CELL.h - 2) / (l.h + 0.6));
+/** Px per mm of one lamp: the widest ones get a little less. @param {{ w: number }} l */
+export const lampScale = (l) => Math.min(CELL.k, (CELL.w - 2) / (l.w + 0.6));
+/** Corner of each lamp on its sheet, px. A tall one takes several cells of its column. @param {import('../overhead/panel.js').Lamp[]} LAMPS */
+export function lampSheet(LAMPS) {
+  const rows = (/** @type {{ w: number, h: number }} */ l) => Math.ceil(((l.h + 0.6) * lampScale(l) + 2) / CELL.h), taken = new Set(), at = /** @type {Record<string, { x: number, y: number }>} */ ({});
+  for (const l of [...LAMPS].sort((a, b) => rows(b) - rows(a))) for (let c = 0; ; c++) {
+    const cells = Array.from({ length: rows(l) }, (_, n) => c + n * CELL.cols); if (cells.some((q) => taken.has(q))) continue;
+    for (const q of cells) taken.add(q); at[l.id] = { x: (c % CELL.cols) * CELL.w, y: Math.floor(c / CELL.cols) * CELL.h }; break;
+  }
+  return at;
+}
 const THROW = 24; // deg that a lever leans to each side
 /** Heights above the plate, mm: later things cover earlier ones. */
 const LIFT = { sharp: 0.25, gauge: 0.5, shadow: 0.55, lamp: 0.6, glow: 0.9, frame: 1.2 };
@@ -90,9 +99,9 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   const copyStencil = (/** @type {any} */ m) => { const from = flatPaint; for (const k of ['stencilWrite', 'stencilFunc', 'stencilRef', 'stencilZPass']) m[k] = from[k]; };
 
   // ---- Lit lights: their own sheet; the ones that are off are part of the plate ----
-  const lamps = sheet(SHEET, SHEET), lampAt = /** @type {Record<string, number>} */ ({}), lampPos = [], lampUv = [];
+  const lamps = sheet(SHEET, SHEET), lampAt = /** @type {Record<string, number>} */ ({}), lampPos = [], lampUv = [], cells = lampSheet(LAMPS);
   LAMPS.forEach((l, i) => {
-    lampAt[l.id] = i; const cx = (i % CELL.cols) * CELL.w, cy = Math.floor(i / CELL.cols) * CELL.h, w = l.w + 0.6, h = l.h + 0.6, k = lampScale(l);
+    lampAt[l.id] = i; const { x: cx, y: cy } = cells[l.id], w = l.w + 0.6, h = l.h + 0.6, k = lampScale(l);
     lamps.g.save(); lamps.g.translate(cx + 1, cy + 1); paint(lamps.g, lampShapes(l, true, w / 2, h / 2), k); lamps.g.restore();
     lampPos.push(...quad(l.plate, l.x - w / 2, l.y - h / 2, w, h, LIFT.lamp)); lampUv.push(...uv((cx + 1) / SHEET, (cy + 1) / SHEET, (cx + 1 + w * k) / SHEET, (cy + 1 + h * k) / SHEET));
   });

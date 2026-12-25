@@ -8,7 +8,7 @@ import * as V from '../src/labs/shared/overhead320/view.js';
 import { createGestures, TAP } from '../src/labs/shared/overhead/gestures.js';
 import { clickOf } from '../src/labs/shared/overhead/sound.js';
 import { createDesk, KIT, noiseOf } from '../src/labs/shared/overhead320/kit.js';
-import { angleOf, buildOverhead, CELL, gaugeSheet, lampScale } from '../src/labs/shared/three/overhead.js';
+import { angleOf, buildOverhead, gaugeSheet, lampScale, lampSheet } from '../src/labs/shared/three/overhead.js';
 import { buildFlightDeck } from '../src/labs/shared/three/flight-deck.js';
 
 let passed = 0, failed = 0;
@@ -52,7 +52,10 @@ check('controls and lights go to their place little by little, end exactly there
   assert.ok(tip().distanceTo(b) < 1e-6); show(model, start); return `${frames} frames`;
 });
 check('the parts have normals that point outwards', () => { for (const n of ['levers', 'nuts', 'knobs', 'dials', 'buttons', 'collars', 'guards', 'hinges']) { const q = mesh(n).geometry.attributes, N = q.normal.array, P = q.position.array; let up = 0, down = 0; for (let k = 0; k < N.length; k += 3) { assert.ok(Math.abs(Math.hypot(N[k], N[k + 1], N[k + 2]) - 1) < 1e-3, n); const w = N[k] * P[k] + N[k + 1] * P[k + 1]; if (w > 0.01) up++; else if (w < -0.01) down++; } if (n !== 'guards' && n !== 'hinges') assert.ok(up >= down, `${n}: ${up} out, ${down} in`); } });
-check('every lamp fits in its place of the sheet', () => { for (const l of LAMPS) assert.ok((l.w + 0.6) * lampScale(l) + 1 <= CELL.w && lampScale(l) > 3 && (l.h + 0.6) * lampScale(l) + 1 <= CELL.h, l.id); assert.ok(CELL.cols * CELL.w <= 1024 && Math.ceil(LAMPS.length / CELL.cols) * CELL.h <= 1024); });
+check('every lamp fits in its sheet, with sharp letters, and none on top of another', () => {
+  const at = lampSheet(LAMPS), box = LAMPS.map((l) => { const k = lampScale(l), { x, y } = at[l.id]; assert.ok(k > 4.5, l.id); return { id: l.id, x0: x, y0: y, x1: x + (l.w + 0.6) * k + 1, y1: y + (l.h + 0.6) * k + 1 }; });
+  for (const a of box) { assert.ok(a.x1 <= 1024 && a.y1 <= 1024, a.id); for (const b of box) if (a !== b) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${a.id} on ${b.id}`); }
+});
 check('the gauges fit in their sheet', () => { const { k } = gaugeSheet(GAUGES.filter((q) => !q.still)); assert.ok(k >= 4, `${k}`); return `${k} px/mm`; });
 check('the plain overhead of the cockpit steps aside', () => { const d = buildFlightDeck(THREE); assert.equal(d.group.getObjectByName('overheadPlain').visible, true); d.hidePlainOverhead(); assert.equal(d.group.getObjectByName('overheadPlain').visible, false); });
 
