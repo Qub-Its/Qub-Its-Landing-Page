@@ -2,6 +2,7 @@
 // World: right-handed, y up, −z = north, +x = east, metres, origin at the aeroplane. Model: nose −z, right wing +x, up +y.
 // Euler order 'YXZ' as in three.js: yaw = −heading, pitch = +pitch, roll = −bank.
 import { FT, GEAR_M } from '../lib/aircraft.js';
+import { AIRPORT } from '../lib/world.js';
 
 const rad = (/** @type {number} */ d) => (d * Math.PI) / 180, num = (/** @type {any} */ v) => (Number.isFinite(v) ? v : 0);
 
@@ -25,7 +26,7 @@ export const CAMERAS = { chase: [0, 3.2, -17], side: [15, 1.6, -1.5], tower: nul
 /** Point of the aeroplane that the camera looks at, metres forward of the centre of gravity: seen from the side, its middle. */
 export const FOCUS = { chase: 0, side: -1.8 };
 /** Eye of the tower camera in world metres of the sim: { x east, y north, z up }. */
-export function towerPosition() { return { x: 620, y: 150, z: 16 }; }
+export function towerPosition() { const h = AIRPORT.real?.site?.hangars; return h ? { x: h.to + 60, y: -h.rows[0], z: 23 } : { x: 620, y: 150, z: 16 }; }
 
 /** Heading-frame offset → world position. @returns {[number, number, number]} */
 export function cameraOffset([r, u, f], hdg) { const h = rad(num(hdg)); return [r * Math.cos(h) + f * Math.sin(h), u, r * Math.sin(h) - f * Math.cos(h)]; }

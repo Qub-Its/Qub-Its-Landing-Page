@@ -51,7 +51,7 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   function place(s, p, dt) {
     // Another start: the camera goes straight to its place.
     if (s.t < seen) { trail = null; drag.yaw = drag.pitch = turned.yaw = turned.pitch = 0; } seen = s.t;
-    const drop = levelDrop(s), above = groundDrop(s); let look = 0;
+    const drop = levelDrop(s), floor = s.crashed === 'hill' ? outdoor.surface(s.x, s.y) : null, above = floor === null ? groundDrop(s) : drop - floor; let look = 0;
     if (camera === 'tower') {
       const t = towerPosition(), [tx, ty] = toTrue(t.x, t.y); off[0] = tx - s.x; off[1] = t.z - drop; off[2] = -(ty - s.y); tower = true;
       // From kilometres away the near plane goes out too, or the depth buffer cannot tell the parts of the aeroplane apart.
@@ -66,7 +66,8 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
       // A little further away in a steep bank, when the wing comes towards the camera.
       const back = 1 + 0.25 * Math.sin(p.roll) ** 2, eye = swing(/** @type {any} */ (at.map((v) => v * back)), turned.yaw, turned.pitch), o = cameraOffset([eye[0], eye[1], eye[2] + focus], trail); off[0] = o[0]; off[1] = Math.max(o[1], 0.6 - above); off[2] = o[2]; cam.fov = FOV; // never under the ground
     }
-    const lift = liftOut(p, above), mid = rotate([0, 0, -look], p);
+    // On a hillside it rests on the ground that is drawn, coarser than the one of the simulation.
+    const lift = floor === null ? liftOut(p, above) : groundDrop(s) - above + liftOut(p, groundDrop(s)), mid = rotate([0, 0, -look], p);
     cam.updateProjectionMatrix(); body.position.set(-off[0], lift - off[1], -off[2]); cam.lookAt(target.set(mid[0] - off[0], 0.3 + lift + mid[1] - off[1], mid[2] - off[2]));
     outdoor.setEye(s.x + off[0], s.y - off[2], drop + off[1], cam.fov, height);
   }
@@ -84,7 +85,10 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
       landed = s.touchdown; const h = s.hdg * RAD, v = s.gs * KT;
       contacts = landed ? [-1.27, 1.27].map((r) => ({ t: s.t, x: s.x + r * Math.cos(h), y: s.y - r * Math.sin(h), vx: v * Math.sin(h), vy: v * Math.cos(h), strength: Math.min(0.6, landed.vs / 500) })) : [];
     }
-    if (!s.crashed) hit = []; else if (!hit.length) { contacts = []; hit = DUST.map(([x, y, strength, late]) => ({ t: s.t + late, x: s.x + x, y: s.y + y, vx: 0, vy: 0, strength })); }
+    if (!s.crashed) { if (hit.length) outdoor.clearHouses(0, 0, 0); hit = []; } else if (!hit.length) {
+      if (s.crashed === 'hill') outdoor.clearHouses(s.x, s.y, 45);
+      dust.position.y = outdoor.surface(s.x, s.y) ?? 0;
+      contacts = []; hit = DUST.map(([x, y, strength, late]) => ({ t: s.t + late, x: s.x + x, y: s.y + y, vx: 0, vy: 0, strength })); }
     place(s, p, dt);
     setC172Controls(model, { aileron: s.yoke.roll, elevator: s.yoke.pitch, rudder: s.rudder, flaps: s.flaps, rpm: s.crashed ? 0 : s.rpm, dt: run, roll: s.onGround ? s.gs * KT * run : 0, t: clock, landing: s.agl < 1000, pxPerRad: height / (2 * Math.tan((cam.fov * RAD) / 2)) });
     // The shadow lies on the level of the runway: over other ground there is none.

@@ -96,6 +96,8 @@ export function stop() { running = false; cancelAnimationFrame(raf); document.re
 
 /** Restarts the timing and the blend after the state has been replaced. */
 export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(live, cur); publish(); }
+/** Goes up when the airport or its hills change: the runway and the ground are not part of the state. */
+export const scenery = $state({ n: 0 });
 const asked = new Set();
 /** The hills of a real airport are solid once its picture arrives; the flight does not wait for it. @param {string} id */
 function loadGround(id) {
@@ -105,11 +107,11 @@ function loadGround(id) {
   loadPicture(url).then(({ px }) => {
     const t = createTerrain(px, 4, id);
     // Some private browsing modes change the pixels a page reads: then the level runway is not level.
-    if ([0, 0.5, 1].every((k) => Math.abs(t.height(ox + k * real.runway.lengthM * Math.sin(h), oy + k * real.runway.lengthM * Math.cos(h))) < 2)) setGround(id, (x, y) => t.height(x + ox, y + oy));
+    if ([0, 0.5, 1].every((k) => Math.abs(t.height(ox + k * real.runway.lengthM * Math.sin(h), oy + k * real.runway.lengthM * Math.cos(h))) < 2)) { setGround(id, (x, y) => t.height(x + ox, y + oy)); scenery.n++; }
   }).catch(() => asked.delete(id));
 }
 /** Replaces the state: `fn` writes on the simulation itself, and may turn the automatic rudder off. @param {(s: typeof live) => void} fn @param {string} [airport] the lessons and manoeuvres use the practice runway */
-export function setUp(fn, airport = 'SQ01') { if (airport !== AIRPORT.id) setAirport(airport); loadGround(airport); live.paused = false; live.autoRudder = settings.autoRudder; fn(live); input?.release(); applied = createApplied(); control.padLost = false; resync(); }
+export function setUp(fn, airport = 'SQ01') { if (airport !== AIRPORT.id) { setAirport(airport); scenery.n++; } loadGround(airport); live.paused = false; live.autoRudder = settings.autoRudder; fn(live); input?.release(); applied = createApplied(); control.padLost = false; resync(); }
 export function loadScenario(/** @type {string} */ id) { setUp((s) => { applyScenario(s, id); setCrosswind(s, windById(settings.wind).cross); }, settings.airport); }
 export function pause(/** @type {boolean} */ on) { live.paused = on; if (!on) control.padLost = false; input?.release(); last = 0; publish(); }
 export function togglePause() { pause(!live.paused); }

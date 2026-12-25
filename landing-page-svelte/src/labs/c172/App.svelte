@@ -19,7 +19,7 @@
   import ManeuverBar from './components/ManeuverBar.svelte';
   import Glossary from './components/Glossary.svelte';
   import CrNotice from '../shared/world/CrNotice.svelte';
-  import { knownAirport } from './lib/world.js';
+  import { AIRPORT_LIST, knownAirport } from './lib/world.js';
   import { bands, endManeuver, mv, startManeuver } from './lib/maneuver.svelte.js';
   import { PARTS } from './content/parts.js';
   import { createRunner, LESSONS, loadProgress, newCtx, saveProgress, setupLesson, tasksOf } from './content/lessons.js';
@@ -205,6 +205,7 @@
   function chooseWind(/** @type {string} */ id) { settings.wind = id; saveSettings(); chooseScenario(flight.scenario); }
   /** So is the airport. */
   function chooseAirport(/** @type {string} */ id) { settings.airport = knownAirport(id); saveSettings(); chooseScenario(flight.scenario); }
+  const place = $derived(flight.airport === 'SQ01' ? '' : AIRPORT_LIST.find((a) => a.id === flight.airport)?.name[lang] ?? '');
   const pedals = $derived(!!(mv.id ? maneuverById(mv.id)?.pedals : task?.pedals));
   function again() {
     if (mv.id) startManeuver(mv.id, mv.mode);
@@ -256,7 +257,7 @@
     <ManeuverBar {lang} onstart={flyManeuver} onclose={endManeuver} onlist={() => { endManeuver(); leaveToPanel('man'); }} />
   {:else if !cockpit.open || status !== 'free'}
     <TaskBar {lang} {status} {level} {index} count={levelTasks.length} {task} {hintOpen} {whyOpen} {held} need={task?.hold ?? 0} {picked} {wrong} {explain} {spoiled}
-      onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => leaveToPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
+      {place} onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => leaveToPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
   {/if}
 {/snippet}
 {#snippet over()}
@@ -271,7 +272,7 @@
 {#snippet hands()}<Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} {pedals} onwind={chooseWind} onairport={chooseAirport} onscenario={chooseScenario} onreset={again} />{/snippet}
 
 {#if cockpit.open}
-  <Cockpit3d {lang} view={cockpit.view} {alarm} onview={(id) => (cockpit.view = id)} onscenario={chooseScenario} onclose={closeCockpit} onreset={again} onfail={() => { closeCockpit(); cockpit.failed = true; }} {strip} {over} controls={hands}>
+  <Cockpit3d {lang} view={cockpit.view} {alarm} onview={(id) => (cockpit.view = id)} onscenario={chooseScenario} onclose={closeCockpit} onreset={again} {place} onfail={() => { closeCockpit(); cockpit.failed = true; }} {strip} {over} controls={hands}>
     {#snippet figures()}{#if settings.readouts || media('(max-width: 980px)')}<Readouts s={displayed} {t} {lang} />{/if}{/snippet}
   </Cockpit3d>
 {/if}

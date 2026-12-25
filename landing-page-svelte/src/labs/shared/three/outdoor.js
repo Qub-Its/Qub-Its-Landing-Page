@@ -169,6 +169,9 @@ export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze, 
       papi.material.uniforms.uPxPerRad.value = heightPx / (2 * Math.tan((fov * RAD) / 2));
       if (lamps) lamps.material.uniforms.uPx.value = papi.material.uniforms.uPxPerRad.value;
     },
+    /** Of a real airport: height of the ground as drawn (null: the level of the runway), and houses hidden around a point. */
+    surface: (/** @type {number} */ x, /** @type {number} */ y) => site?.surface(x, y) ?? null,
+    clearHouses(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) { site?.clearHouses(x, y, r); },
     /** Smallest size of a light, px. */
     setLightSize(/** @type {number} */ px) { minPx = px; papi.material.uniforms.uMin.value = px; },
     /** Something else that stands in the world (x east, y up, −z north). @param {any} object */

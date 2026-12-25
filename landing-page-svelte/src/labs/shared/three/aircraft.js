@@ -137,7 +137,7 @@ export function buildA320(THREE) {
     const doorPanel = new THREE.BoxGeometry(1.15, 0.08, 1.35); doorPanel.translate(0, 0, -0.67);
     for (let k = 0; k < 4; k++) {
       const turn = new THREE.Group(); turn.rotation.z = Math.PI / 4 + (k * Math.PI) / 2; rev.add(turn);
-      add('', doorPanel, belly, [0, 1.02, 1.35], turn);
+      surfaces[`reverser${s}${k}`] = add('', doorPanel, belly, [0, 1.02, 1.35], turn); // a moving part of its own: the replay joins the rest
     }
     surfaces[`reverser${s}`] = rev;
   }
@@ -199,7 +199,7 @@ export function setControls(model, { aileron = 0, elevator = 0, flaps = 0, gear,
   for (const k of ['L', 'R']) {
     s[`spoiler${k}`].rotation.x = -up * 50 * RAD; s[`spoiler${k}`].visible = up > 0.01;
     s[`reverser${k}`].visible = open > 0.01;
-    for (const turn of s[`reverser${k}`].children) turn.children[0].rotation.x = open * 50 * RAD;
+    for (let i = 0; i < 4; i++) s[`reverser${k}${i}`].rotation.x = open * 50 * RAD;
   }
   if (compression) { s.legN.position.y = compression.n; s.legL.position.y = compression.l; s.legR.position.y = compression.r; }
   if (gear != null) { const g = model.getObjectByName('gear'); if (g) g.visible = !!gear; }

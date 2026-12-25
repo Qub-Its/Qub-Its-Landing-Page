@@ -150,6 +150,8 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
     for (let i = 0; i < 4; i++) { const [a, b] = ring[i], [e, f] = ring[(i + 1) % 4]; face([p(a, b, base), p(e, f, base), p(e, f, top), p(a, b, top)], c, [0.8, 0.62, 0.6, 1][i]); }
     face(ring.map(([a, b]) => p(a, b, top)), roof, 1.05);
   };
+  /** Houses, to hide those in the way: x, y, half diagonal, first and last vertex. */
+  const footprints = /** @type {number[][]} */ ([]);
   const strips = [start, ...airport.others].map((r) => ({ r, at: offset(start, r), o: { along: 0, cross: 0 } }));
   /** Metres from the nearest runway. */
   const clear = (/** @type {number} */ x, /** @type {number} */ y) => { let m = Infinity; for (const { r, at, o } of strips) { runwayFrame(r, x - at[0], y - at[1], o); m = Math.min(m, Math.hypot(o.cross, Math.max(0, -o.along - (r.displacedM ?? 0), o.along - r.lengthM))); } return m; };
@@ -169,7 +171,7 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
       const h = terrain.height(X, Y);
       if (made++ < houses) {
         const big = rnd() < 0.12, w = big ? 35 + 50 * rnd() : 11 + 9 * rnd(), top = h + (big ? 8 + 10 * rnd() : 5 + 6 * rnd());
-        if (underPath(x, y, top)) box(x, y, w, big ? 30 + 40 * rnd() : 10 + 8 * rnd(), h - 5, top, 110, walls[Math.floor(rnd() * 5)], roofs[Math.floor(rnd() * 4)]);
+        if (underPath(x, y, top)) { const d = big ? 30 + 40 * rnd() : 10 + 8 * rnd(), first = pos.length / 3; box(x, y, w, d, h - 5, top, 110, walls[Math.floor(rnd() * 5)], roofs[Math.floor(rnd() * 4)]); footprints.push([x, y, Math.hypot(w, d) / 2, first, pos.length / 3]); }
       } else {
         const size = 7 + 7 * rnd(), g = linear([0x35502a, 0x2c4826, 0x43592f][Math.floor(rnd() * 3)]);
         if (underPath(x, y, h + size)) for (let i = 0; i < 5; i++) { const q = (k) => { const t = (k / 5) * 2 * Math.PI; return [x + Math.cos(t) * size * 0.36, h + size * 0.2, -(y + Math.sin(t) * size * 0.36)]; }; face([q(i), q(i + 1), [x, h + size, -y]], g, 0.75 - 0.35 * Math.cos(((i + 0.5) / 5) * 2 * Math.PI)); }
@@ -208,6 +210,14 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.name = 'city'; m.frustumCulled = false;
+  /** Hides the houses less than r metres from a point; r = 0 brings them back. */
+  const whole = pos, points = geo.attributes.position; let hidden = false;
+  m.userData.clear = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => {
+    if (!r && !hidden) return;
+    points.array.set(whole); hidden = r > 0;
+    if (hidden) for (const [a, b, half, first, last] of footprints) if (Math.hypot(a - x, b - y) < r + half) points.array.fill(0, first * 3, last * 3);
+    points.needsUpdate = true;
+  };
   return m;
 }
 
@@ -238,7 +248,7 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
     // Runways that cross lie in the same plane: the one in use is drawn last, over the others.
     m.name = `runway-${r.id}`; m.material.depthWrite = false; m.renderOrder = -0.5; m.rotation.y = -r.hdg * RAD; m.position.set(x, 0, -y); group.add(m);
   }
-  let city = buildCity(THREE, airport, null), gone = false; group.add(city);
+  let city = buildCity(THREE, airport, null), gone = false, high = /** @type {ArrayLike<number>|null} */ (null); group.add(city);
   return {
     group, ground,
     async load() {
@@ -253,10 +263,20 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
       if (!honest) return true;
       // With ground below the runway the relief is all the land, level parts too: a little behind the runway, which lies in the same plane.
       const hills = new THREE.Mesh(reliefGeometry(THREE, terrain, ox, oy), material(terrain.below ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 } : {}));
+      if (terrain.below) high = hills.geometry.attributes.position.array;
       ground.visible = !terrain.below; hills.name = 'hills'; hills.renderOrder = -1.5; hills.frustumCulled = false; group.add(hills);
       group.remove(city); city.geometry.dispose(); city.material.dispose(); city = buildCity(THREE, airport, terrain); group.add(city);
       return true;
     },
+    /** Height of the ground as it is drawn, m above the runway; null without a relief that covers all the land. @param {number} x @param {number} y from the threshold @returns {number|null} */
+    surface(x, y) {
+      if (!high) return null;
+      const cell = (/** @type {number} */ v) => { let i = 0; while (i < N - 2 && spread(i + 1) <= v) i++; return [i, Math.min(1, Math.max(0, (v - spread(i)) / (spread(i + 1) - spread(i))))]; };
+      const [i, u] = cell(x + ox), [j, v] = cell(y + oy), h = (/** @type {number} */ a, /** @type {number} */ b) => /** @type {ArrayLike<number>} */ (high)[((j + b) * N + i + a) * 3 + 1];
+      return u >= v ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(1, 1) - h(1, 0)) : h(0, 0) + v * (h(0, 1) - h(0, 0)) + u * (h(1, 1) - h(0, 1));
+    },
+    /** Hides the houses less than r metres from a point; r = 0 brings them back. @param {number} x @param {number} y @param {number} r */
+    clearHouses(x, y, r) { city.userData.clear(x, y, r); },
     /** Every frame. @param {number} x eye, metres east of the threshold @param {number} y north @param {number} h up */
     look(x, y, h) { ground.position.y = -h; uniforms.uBase.value = -h; uniforms.uEye.value.set(x + ox, y + oy); },
     dispose() {

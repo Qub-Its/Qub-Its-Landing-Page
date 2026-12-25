@@ -54,6 +54,9 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 .stage[data-touch] .by-touch { display: block; }
 /* The main button stays in sight when the card is taller than the screen. */
 .card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
+/* The short notice of a real airport stays above it. */
+.card .go-note { position: sticky; bottom: 46px; z-index: 1; margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid #e8a33d; background: #0e1418; box-shadow: 0 0 0 6px #0e1418; font-size: 13px; line-height: 1.35; }
+.card .go.noted { margin-top: 0; }
 /* Result screen: more to read than the others. */
 .stage .card.wide { width: min(820px, calc(100vw - 24px)); }
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }

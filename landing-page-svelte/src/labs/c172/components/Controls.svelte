@@ -105,7 +105,7 @@
       <select data-airport value={flight.airport} onchange={(e) => { onairport(e.currentTarget.value); e.currentTarget.blur(); }}>
         {#each AIRPORT_LIST as a (a.id)}<option value={a.id}>{a.name[lang]}</option>{/each}
       </select></label>
-    {#if flight.airport !== 'SQ01'}<p class="small not-nav">{t.notNav}</p>{/if}
+    {#if flight.airport !== 'SQ01'}<p class="small not-nav">{t.notNav} {t.levelRunway}</p>{/if}
     <label class="sel"><span class="lbl">{t.scenario}</span>
       <select value={flight.scenario} onchange={(e) => { onscenario(e.currentTarget.value); e.currentTarget.blur(); }}>
         {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{scenarioName(sc, lang, flight.airport)}</option>{/each}

@@ -4,6 +4,7 @@
   import { LEVELS } from '../content/lessons.js';
   import { glossHtml } from '../content/glossary.js';
   import { UI, tr } from '../i18n.js';
+  import { CR_NOTICE } from '../../shared/world/cr-notice.js';
 
   /**
    * @type {{
@@ -11,11 +12,11 @@
    *   task: import('../content/lessons.js').Lesson|null, hintOpen: boolean, whyOpen: boolean,
    *   held: number, need: number, picked: number[], wrong: boolean, explain: boolean, spoiled: boolean,
    *   onhint: () => void, onwhy: () => void, onopen: () => void, onnext: () => void, onskip: () => void, onretry: () => void,
-   *   onanswer: (i: number) => void
+   *   onanswer: (i: number) => void, place?: string   place: name of a real airport, which needs its notice
    * }}
    */
   let { lang, status, level, index, count, task, hintOpen, whyOpen, held, need, picked, wrong, explain, spoiled,
-    onhint, onwhy, onopen, onnext, onskip, onretry, onanswer } = $props();
+    onhint, onwhy, onopen, onnext, onskip, onretry, onanswer, place = '' } = $props();
 
   const t = $derived(UI[lang]);
   const lvName = $derived(level == null ? '' : tr(LEVELS[level].name, lang));
@@ -25,6 +26,7 @@
   {#if status === 'free'}
     <div class="tb-head"><span class="lvl">{t.free}</span><button type="button" class="linkbtn" onclick={onopen}>{t.pickEx}</button></div>
     <div class="task">{t.freeTask}</div>
+    {#if place}<div class="note place"><b>{place}</b> · {CR_NOTICE[lang].short}</div>{/if}
   {:else if status === 'levelDone'}
     <div class="tb-head"><span class="lvl">{t.level(level + 1)} · {lvName} · {t.completed}</span><button type="button" class="linkbtn" onclick={onopen}>{t.viewLevels}</button></div>
     <div class="task">{t.levelDone} {t.levelDoneText}</div>
