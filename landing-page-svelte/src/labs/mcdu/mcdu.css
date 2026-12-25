@@ -136,7 +136,32 @@ details code{font-family:var(--f-mono);color:var(--cyan);font-size:13px}
 .tasks .h{margin-top:4px;font-size:13px;color:var(--muted);border-left:2px solid var(--amber);padding-left:8px}
 .tasks .row-actions{display:flex;gap:14px;margin-top:6px;flex-wrap:wrap}
 .tasks .w,.taskbar .why{margin-top:4px;font-size:13px;border-left:2px solid var(--cyan);padding-left:8px}
-.tb-links{display:flex;gap:14px}
+.tb-links{display:flex;gap:14px;flex-wrap:wrap}
+.tb-btns{display:flex;gap:8px;flex-wrap:wrap}
+.tb-solo{font-size:12px;color:var(--muted)}
+.taskbar.demo{border-color:var(--cyan)}
+.demoing .mcdu{cursor:progress}
+.demoing .mcdu button{pointer-events:none}
+.lv-group{margin:14px 0 8px;font-family:var(--f-ui);font-size:13px;font-weight:700}
+.lv-group:first-child{margin-top:0}
+/* Questions about a message, and the check and grade of a flight. */
+.ask{display:flex;flex-direction:column;gap:6px}
+.ask p,.failed p{margin:0;font-size:13px;color:var(--muted)}
+.ask .btn{text-align:left;text-transform:none;letter-spacing:0;height:auto;white-space:normal}
+.ask .btn.wrong,.failed{border-color:var(--amber)}
+.ask .ask-no{color:var(--amber)}
+.failed{border:1px solid var(--amber);border-radius:6px;padding:8px 10px;font-size:13px}
+.failed ul,.grade-rows{margin:4px 0 0;padding-left:18px;font-size:13px}
+.grade{display:flex;align-items:baseline;gap:8px}
+.grade b{font-family:var(--f-mono);font-size:32px;line-height:1.1}
+.grade.pass b{color:var(--green)} .grade.fail b{color:var(--amber)}
+.sheet .grade-rows{padding:0 10px 8px 28px}
+/* Data sheet of the exercise: always at hand next to the task. */
+.sheet summary{padding:6px 10px;font-size:13px}
+details.sheet dl{margin:0;padding:0 10px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px 12px}
+.sheet dl div{min-width:0}
+.sheet dt{font-size:11px;color:var(--muted)}
+.sheet dd{margin:0;font-family:var(--f-mono);font-size:13px;overflow-wrap:anywhere}
 
 /* Glossary terms + tooltip */
 .term{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:help;text-decoration:underline dotted var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}

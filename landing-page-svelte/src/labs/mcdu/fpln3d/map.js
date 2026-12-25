@@ -7,7 +7,7 @@ import {
   Scene, Shape, SphereGeometry, TubeGeometry, Vector2, Vector3, WebGLRenderer, CurvePath, DoubleSide,
 } from 'three';
 import { buildA320 } from '../../shared/three/aircraft.js';
-import { buildRoute, pointAt, runwayHeading, headingAt, bankFor, revealed } from './route.js';
+import { buildRoute, holdPath, pointAt, runwayHeading, headingAt, bankFor, revealed } from './route.js';
 import { chaseView, clamp, easeInOut, eyeOf, lerpView, orbit, refit, zoom } from './camera.js';
 
 const THREE = { Group, Mesh, MeshStandardMaterial, Shape, Vector2, ExtrudeGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, LatheGeometry };
@@ -97,6 +97,12 @@ export async function createPlanMap(canvas, { onLabels, onFlight, debugFail = fa
         const bar = new Mesh(new BoxGeometry(Math.max(0.25, span * 0.0025), 0.1, len), new MeshBasicMaterial({ color: id === sel ? CYAN : GREY }));
         bar.position.set(p.x, 0.15, p.z); bar.rotation.y = -runwayHeading(id) * Math.PI / 180; routeGroup.add(bar);
       }
+    }
+    // holds: drawn as a fifth of the half route, or they could not be seen (the runways are enlarged too)
+    for (const h of route.holds) {
+      const y = toY(h.altFt), pts = holdPath(h, Math.max(1, (span * 0.22) / (h.nm + 2.4))).map((p) => new Vector3(p.x, y, p.z));
+      const path = new CurvePath(); for (let i = 1; i < pts.length; i++) if (pts[i].distanceTo(pts[i - 1]) > 1e-6) path.add(new LineCurve3(pts[i - 1], pts[i]));
+      routeGroup.add(new Mesh(new TubeGeometry(path, 160, tubeR * 0.7, 6, false), new MeshBasicMaterial({ color: CYAN })));
     }
     for (const m of [route.toc, route.tod]) if (m) {
       const s = new Mesh(new SphereGeometry(tubeR * 1.8, 12, 8), new MeshBasicMaterial({ color: 0xffffff }));
@@ -252,7 +258,7 @@ export async function createPlanMap(canvas, { onLabels, onFlight, debugFail = fa
         applyColor();
       }
     }
-    const nextGeom = route.points.length < 2 ? '' : route.points.map((p, i) => `${p.x.toFixed(1)},${p.z.toFixed(1)},${Math.round(p.altFt)},${route.legs[i]?.disco ? 1 : 0}`).join('|');
+    const nextGeom = route.points.length < 2 ? '' : route.points.map((p, i) => `${p.x.toFixed(1)},${p.z.toFixed(1)},${Math.round(p.altFt)},${route.legs[i]?.disco ? 1 : 0}`).join('|') + JSON.stringify([route.holds, route.steps]);
     if (nextGeom !== geomKey) { geomKey = nextGeom; drawK = nextGeom && !motion.matches ? 0 : 1; }
     rebuild();
     if (legs.length) applyDraw();

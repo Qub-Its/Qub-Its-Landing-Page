@@ -58,7 +58,16 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 
 ## MCDU Trainer
 
-`/labs/mcdu-trainer/` is a vanilla-JS Vite entry (`labs/mcdu-trainer/index.html` → `src/labs/mcdu/`, logic in `trainer.js`).
+`/labs/mcdu-trainer/` is a vanilla-JS Vite entry (`labs/mcdu-trainer/index.html` → `src/labs/mcdu/`). Plan of the training content: `docs/superpowers/plans/2026-12-25-mcdu-training.md`.
+
+- `engine.js` is the pure model (state `S`, pages `P`, fuel, vertical predictions, `lsk()` and `key()`); no DOM, and only it assigns `S`. `trainer.js` is the page. `navdb.js` holds the fictional navigation data, `i18n.js` the interface and the English page help (Spanish help lives in `engine.js`), `glossary.js` both glossaries.
+- Exercises: contract in `levels.js`, content in `levels/`. Every task needs `t`, `h`, `w` in es/en, `ok(d)` and `demo`, the keys that solve it (`demo.js` explains the tokens). "Show me", "Skip" and the check all play the demo. `vary(r)` gives other data for "Repeat without hints"; put every value that varies in the texts as `{key}`.
+- `setAir()` places the aircraft in flight; then position, time and fuel count from `S.air`.
+- Secondary plan: while it is edited, `S` holds the secondary and `S.act` the active one (`enterSec`/`leaveSec`), so every page works on both. Read the active plan through `onActive(fn)`.
+- A task may have `pre(d)`: it runs when the task starts and moves the aircraft. `pages-air.js` (HOLD, WIND, STEP ALTS) and `engine.js` import each other: use the engine there only inside functions.
+- `levels/judge.js` (find the error, messages) picks its cases from pools with `{ of(d) }`; always read a task through `taskOf()`. Graded flights: list in `flight-list.js`, content in `flights.js` (lazy, `loadLevel()`), marks in `score.js`. Their phases have `items` and only advance with Check.
+- Progress: `localStorage` `qubits.mcdu.progress.v1` (`progress.js`).
+- Check: `node scripts/check-mcdu.mjs` (model, every level solved by its demos with standard and varied data, texts in both languages).
 
 - 3D map tab ("Mapa 3D"): `trainer.js` publishes a plain-data `mcdu:plan` snapshot after every interaction (also `window.__mcduPlan`) and fires `mcdu:tab` from `setTab`. `src/labs/mcdu/fpln3d/`: `route.js` (pure projection + simplified profile, `node scripts/check-mcdu-fpln3d.mjs`), `camera.js` (pure orbit/zoom/chase view math), `map.js` (the only module importing `three`, lazy; renders on demand), `tab.js` (eager, three-free wiring: gestures, Follow / Reset, progress slider). Renders only while the tab is selected, on screen and visible; `?debug3d` exposes `window.__mcduMap()`, `?debug3d=nowebgl` forces the fallback.
 
