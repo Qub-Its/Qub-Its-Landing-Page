@@ -25,7 +25,8 @@ export const KEYS = [
   { keys: 'B', es: 'Frenos (mantener)', en: 'Brakes (hold)' },
   { keys: 'Q E', es: 'Pedales, sin timón automático', en: 'Pedals, without automatic rudder' },
   { keys: 'P', es: 'Pausa', en: 'Pause' },
-  { keys: 'C', es: 'Cambiar la cámara 3D', en: 'Change the 3D camera' },
+  { keys: 'C', es: 'Cambiar la vista de la cabina o la cámara 3D', en: 'Change the cockpit view or the 3D camera' },
+  { keys: 'Esc', es: 'Salir de la cabina 3D', en: 'Leave the 3D cockpit' },
 ];
 
 /** @typedef {{ id: string, open?: boolean, title: string, blocks: { p?: string, ul?: string[] }[] }} Section */

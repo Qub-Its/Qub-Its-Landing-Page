@@ -11,6 +11,7 @@
   import Panel from './components/Panel.svelte';
   import PanelRail from './components/PanelRail.svelte';
   import World3d from './components/World3d.svelte';
+  import Cockpit3d from './components/Cockpit3d.svelte';
   import ExplainCard from './components/ExplainCard.svelte';
   import Lessons from './components/Lessons.svelte';
   import TaskBar from './components/TaskBar.svelte';
@@ -22,6 +23,7 @@
   import { createRunner, LESSONS, loadProgress, newCtx, saveProgress, setupLesson, tasksOf } from './content/lessons.js';
   import { control, debugState, displayed, flight, loadScenario, onPress, onTick, pause, settings, setUp, start, stop, togglePause } from './lib/flight.svelte.js';
   import { C172_PROFILE } from './lib/input-profile.js';
+  import { VIEW_IDS } from './lib/deck-pose.js';
   import { createInitialState } from './lib/schema.js';
   import { applyScenario } from './lib/scenarios.js';
 
@@ -52,7 +54,7 @@
   let tab = $state(/** @type {'guide'|'lessons'|'man'} */ ('guide'));
   let sheetOpen = $state(false);
   let glossaryOpen = $state(false);
-  const COLLAPSED_KEY = 'qubits.c172.panelCollapsed', VIEW3D_KEY = 'qubits.c172.view3d', CAMERAS = ['chase', 'side', 'tower'];
+  const COLLAPSED_KEY = 'qubits.c172.panelCollapsed', VIEW3D_KEY = 'qubits.c172.view3d', COCKPIT_KEY = 'qubits.c172.cockpit', CAMERAS = ['chase', 'side', 'tower'];
   const read = (/** @type {string} */ key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const write = (/** @type {string} */ key, /** @type {string} */ v) => { try { localStorage.setItem(key, v); } catch { /* storage unavailable: it lasts for this visit */ } };
   const media = (/** @type {string} */ q) => window.matchMedia(q).matches;
@@ -80,6 +82,20 @@
   function setCamera3d(/** @type {string} */ id) { view3d.camera = id; saveView3d(); }
   /** × inside the window: close and give the focus back to the header button. */
   function close3d() { toggle3d(); tick().then(() => /** @type {HTMLElement|null} */ (document.querySelector('[data-3d]'))?.focus()); }
+
+  // 3D cockpit: a full window over the page, which waits underneath with its panel unmounted.
+  // A link can open it (?cockpit=1) and choose the situation (?scenario=runway).
+  const asked = new URLSearchParams(location.search);
+  let cockpit = $state({ open: (asked.get('cockpit') ?? read(COCKPIT_KEY)) === '1', view: VIEW_IDS[0], failed: false });
+  let scrolled = 0, backToCockpit = false;
+  function openCockpit() { if (cockpit.open) return; scrolled = window.scrollY; explain = false; part = null; sheetOpen = false; backToCockpit = false; Object.assign(cockpit, { open: true, view: VIEW_IDS[0], failed: false }); write(COCKPIT_KEY, '1'); }
+  function closeCockpit() {
+    if (!cockpit.open) return;
+    cockpit.open = false; write(COCKPIT_KEY, '0');
+    tick().then(() => { window.scrollTo(0, scrolled); /** @type {HTMLElement|null} */ (document.querySelector('[data-cockpit]'))?.focus({ preventScroll: true }); });
+  }
+  /** Choosing another lesson or manoeuvre happens on the page; starting it returns to the cockpit. */
+  function leaveToPanel(/** @type {typeof tab} */ which) { const inside = cockpit.open; closeCockpit(); openPanel(which); backToCockpit = inside; }
 
   let toastMsg = $state(''), toastShow = $state(false), toastTimer = 0;
   function toast(/** @type {string} */ msg) { toastMsg = msg; toastShow = true; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => (toastShow = false), 1800); }
@@ -118,7 +134,7 @@
     taskId = lesson.id; status = 'active';
     hintOpen = whyOpen = wrong = spoiled = false; held = 0; picked = []; part = null;
     ctx = newCtx(); runner.reset();
-    if (lesson.explain) explain = true;
+    if (lesson.explain) { closeCockpit(); explain = true; } // the parts are explained on the flat panel
     else if (!lesson.quiz) explain = false;
     setUp((s) => { setupLesson(s, lesson); });
   }
@@ -128,6 +144,7 @@
     if (!next) return;
     startTask(next);
     sheetOpen = false;
+    if (backToCockpit && !next.explain) { openCockpit(); return; }
     // The flying levels need the whole panel and the controls in view; the first one leans on the guide.
     if (l >= 1 && isDesktop()) setCollapsed(true);
     scrollTo('.taskbar', 'start');
@@ -171,6 +188,8 @@
     explain = false; part = null;
     startManeuver(id, mode);
     sheetOpen = false;
+    if (cockpit.open) return;
+    if (backToCockpit) { openCockpit(); return; }
     if (isDesktop()) setCollapsed(true);
     scrollTo('.manbar', 'start');
   }
@@ -197,12 +216,15 @@
   const feedbackKey = import.meta.env.VITE_WEB3FORMS_FEEDBACK_KEY;
   onMount(() => {
     start(input);
+    const first = asked.get('scenario');
+    if (first) loadScenario(first);
     const offTick = onTick(evaluate);
     const offPress = onPress((ids) => {
-      if (ids.includes('viewCycle') && view3d.open) setCamera3d(CAMERAS[(CAMERAS.indexOf(view3d.camera) + 1) % CAMERAS.length]);
+      if (ids.includes('viewCycle') && cockpit.open) cockpit.view = VIEW_IDS[(VIEW_IDS.indexOf(cockpit.view) + 1) % VIEW_IDS.length];
+      else if (ids.includes('viewCycle') && view3d.open) setCamera3d(CAMERAS[(CAMERAS.indexOf(view3d.camera) + 1) % CAMERAS.length]);
       if (ids.includes('reset')) again();
     });
-    const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape' && sheetOpen && !glossaryOpen) sheetOpen = false; };
+    const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key !== 'Escape' || glossaryOpen) return; if (cockpit.open) closeCockpit(); else if (sheetOpen) sheetOpen = false; };
     document.addEventListener('keydown', onKey);
     if (new URLSearchParams(location.search).has('debug')) /** @type {any} */ (window).__c172 = debugState;
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
@@ -213,13 +235,39 @@
 
 <Glossary {lang} bind:open={glossaryOpen} />
 
-<header class="top">
+{#snippet strip()}
+  {#if mv.id}
+    <ManeuverBar {lang} onstart={flyManeuver} onclose={endManeuver} onlist={() => { endManeuver(); leaveToPanel('man'); }} />
+  {:else if !cockpit.open || status !== 'free'}
+    <TaskBar {lang} {status} {level} {index} count={levelTasks.length} {task} {hintOpen} {whyOpen} {held} need={task?.hold ?? 0} {picked} {wrong} {explain} {spoiled}
+      onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => leaveToPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
+  {/if}
+{/snippet}
+{#snippet over()}
+  {#if flight.crashed}
+    <div class="over" role="alert"><b>{t.crashed[flight.crashed]}</b><p>{t.crashedTip[flight.crashed]}</p><button type="button" class="btn primary" data-again onclick={again}>{t.again}</button></div>
+  {:else if flight.paused && mv.status !== 'done'}
+    <div class="over small"><b role="status">{control.padLost ? t.padLost : t.pause}</b><button type="button" class="btn primary" onclick={togglePause}>{t.resume}</button></div>
+  {:else if landed}
+    <div class="over small" role="status"><b>{t.landed[landed.kind]}</b><p>{t.landedAt(landed.vs, landed.along)}</p></div>
+  {/if}
+{/snippet}
+{#snippet hands()}<Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} onscenario={chooseScenario} onreset={again} />{/snippet}
+
+{#if cockpit.open}
+  <Cockpit3d {lang} view={cockpit.view} {alarm} onview={(id) => (cockpit.view = id)} onscenario={chooseScenario} onclose={closeCockpit} onreset={again} onfail={() => { closeCockpit(); cockpit.failed = true; }} {strip} {over} controls={hands}>
+    {#snippet figures()}{#if settings.readouts || media('(max-width: 980px)')}<Readouts s={displayed} {t} {lang} />{/if}{/snippet}
+  </Cockpit3d>
+{/if}
+
+<header class="top" inert={cockpit.open}>
   <div class="brand">
     <span class="plate">{t.plate}</span>
     <div><h1>{t.title}</h1><p>{t.subtitle}</p></div>
   </div>
   <div class="top-actions">
     <button class="btn" type="button" aria-pressed={explain} title={t.explainTitle} onclick={toggleExplain}>{t.explain}</button>
+    <button class="btn" type="button" data-cockpit title={t.cockpitOpenTitle} onclick={openCockpit}>{t.cockpit}</button>
     <button class="btn" type="button" data-3d aria-pressed={view3d.open} title={t.view3dTitle} onclick={toggle3d}>{t.view3d}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('guide')}>{t.guide}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('lessons')}>{t.lessons}</button>
@@ -233,34 +281,24 @@
   </div>
 </header>
 
-<main class="layout" class:collapsed>
+<main class="layout" class:collapsed inert={cockpit.open}>
   <section class="sim" aria-label={t.simLabel}>
     <div class="strip">
-      {#if mv.id}
-        <ManeuverBar {lang} onstart={flyManeuver} onclose={endManeuver} onlist={() => { endManeuver(); openPanel('man'); }} />
-      {:else}
-        <TaskBar {lang} {status} {level} {index} count={levelTasks.length} {task} {hintOpen} {whyOpen} {held} need={task?.hold ?? 0} {picked} {wrong} {explain} {spoiled}
-          onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => openPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
-      {/if}
+      {#if !cockpit.open}{@render strip()}{/if}
+      {#if cockpit.failed}<p class="note wrong" role="alert">{t.cockpitFailed}</p>{/if}
     </div>
 
     <div class="cockpit">
-      <Panel6 s={displayed} {t} {lang} {explain} {highlight} {onpart} label={t.dialsLabel} bands={mv.id ? bands() : null} baroUnit={settings.baroUnit} {takeoffTrim}>
-        {#if flight.crashed}
-          <div class="over" role="alert"><b>{t.crashed[flight.crashed]}</b><p>{t.crashedTip[flight.crashed]}</p><button type="button" class="btn primary" data-again onclick={again}>{t.again}</button></div>
-        {:else if flight.paused && mv.status !== 'done'}
-          <div class="over small"><b role="status">{control.padLost ? t.padLost : t.pause}</b><button type="button" class="btn primary" onclick={togglePause}>{t.resume}</button></div>
-        {:else if landed}
-          <div class="over small" role="status"><b>{t.landed[landed.kind]}</b><p>{t.landedAt(landed.vs, landed.along)}</p></div>
-        {/if}
-      </Panel6>
+      {#if !cockpit.open}
+        <Panel6 s={displayed} {t} {lang} {explain} {highlight} {onpart} label={t.dialsLabel} bands={mv.id ? bands() : null} baroUnit={settings.baroUnit} {takeoffTrim}>{@render over()}</Panel6>
+      {/if}
       {#if settings.readouts}<Readouts s={displayed} {t} {lang} />{/if}
     </div>
     <p class="sr-only" role="alert">{alarm}</p>
 
     <div class="sim-side">
-      {#if view3dMounted}<World3d {lang} open={view3d.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
-      <Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} onscenario={chooseScenario} onreset={again} />
+      {#if view3dMounted}<World3d {lang} open={view3d.open && !cockpit.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
+      {#if !cockpit.open}{@render hands()}{/if}
     </div>
 
     <div class="below">
@@ -277,6 +315,6 @@
   {#if collapsed}<PanelRail {lang} onexpand={expandPanel} />{/if}
 </main>
 
-<footer class="foot"><p>{t.disclaimer}</p></footer>
+<footer class="foot" inert={cockpit.open}><p>{t.disclaimer}</p></footer>
 
 <div class="toast" class:show={toastShow} role="status">{toastMsg}</div>

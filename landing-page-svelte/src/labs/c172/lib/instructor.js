@@ -5,11 +5,12 @@ import { setBrake, setFlaps, setThrottle, setTrim, setYoke } from './sim.js';
 import { glidepathDev, RUNWAY, runwayFrame } from './world.js';
 
 /**
- * @typedef {{ alt?: number, vs?: number, ias?: number, hdg?: number, bank?: number, bankMax?: number, throttle?: number, flaps?: number, hands?: boolean,
+ * @typedef {{ alt?: number, vs?: number, ias?: number, hdg?: number, bank?: number, bankMax?: number, throttle?: number, flaps?: number, hands?: boolean, vr?: number, brake?: number,
  *   law?: 'cruise'|'climb'|'approach'|'flare'|'takeoff'|'stall'|'recover' }} Target
  *   cruise = altitude or vertical speed with the yoke, speed with the throttle; climb = speed with the yoke, throttle as given;
  *   hands = the yoke and the trim are left alone;
  *   approach = speed and glidepath to the runway; flare = land, brake and stop; takeoff = from the roll to the climb;
+ *   vr = speed at which takeoff raises the nose; brake = held on the ground;
  *   stall = idle and hold altitude until it stalls; recover = lower the nose, full power, flaps up in stages
  */
 /** @typedef {{ pitch: number, roll: number, throttle: number, trim: number, flaps: number, brake: number }} Command */
@@ -32,7 +33,7 @@ export function instructor(s, target, dt) {
   m.accel += ((s.ias - m.ias) / dt - m.accel) * Math.min(1, dt / 0.5); m.ias = s.ias; // kt/s
   runwayFrame(s.x, s.y, m.frame);
 
-  const cmd = { pitch: 0, roll: 0, throttle: s.throttle, trim: s.trim, flaps: target.flaps ?? s.flapSel, brake: 0 };
+  const cmd = { pitch: 0, roll: 0, throttle: s.throttle, trim: s.trim, flaps: target.flaps ?? s.flapSel, brake: s.onGround ? target.brake ?? 0 : 0 };
   if (target.hands) { cmd.throttle = clamp(target.throttle ?? s.throttle, s.throttle - 0.4 * dt, s.throttle + 0.4 * dt); return cmd; }
   const toRunway = law === 'approach' || law === 'flare';
 
@@ -72,7 +73,7 @@ export function instructor(s, target, dt) {
       break;
     case 'takeoff':
       cmd.throttle = 1;
-      if (s.onGround) cmd.pitch = s.ias < V.r ? 0 : s.pitch < 9 ? 0.6 : 0.1;
+      if (s.onGround) cmd.pitch = s.ias < (target.vr ?? V.r) ? 0 : s.pitch < 9 ? 0.6 : 0.1;
       else { m.path = Math.max(m.path, 2); holdSpeedByPath(target.ias ?? V.y, 1, 10); }
       break;
     case 'approach': {

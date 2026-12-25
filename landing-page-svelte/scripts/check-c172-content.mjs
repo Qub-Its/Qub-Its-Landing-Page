@@ -61,5 +61,10 @@ check('a takeoff that settles back for a moment still counts from its first lift
   for (const x of [s(true, 58, 0), s(false, 59, 1), s(true, 61, 0), s(false, 72, 1)]) r.tick(l, x, 0.1, c);
   assert.equal(c.liftoff, 59); assert.ok(!l.lost.when(null, c)); assert.ok(r.tick(l, s(false, 74, 600), 0.1, c).held > 0);
 });
+check('shortField: brakes released early, no flaps, or lift-off at 45 or 62 kt do not count', () => {
+  const l = LESSONS.find((x) => x.id === 'shortField'), at = (o) => ({ onGround: true, ias: 0, gs: 0, agl: 0, alt: 45, bank: 0, trim: 0, rpm: 2300, flapSel: 10, yoke: { pitch: 0 }, stallWarn: false, stalled: false, ...o });
+  const fly = ({ rpm = 2300, flapSel = 10, lift = 53, at50 = 57 }) => { const r = createRunner(), c = newCtx(); let done = false; for (const x of [at({ rpm, flapSel }), at({ gs: 5, rpm, flapSel }), at({ onGround: false, ias: lift, agl: 1 }), at({ onGround: false, ias: at50, agl: 51 })]) r.tick(l, x, 0.1, c); for (let i = 0; i < 40; i++) done = r.tick(l, at({ onGround: false, ias: 74, agl: 320 }), 0.1, c).done; return { done, lost: l.lost.when(null, c) }; };
+  assert.deepEqual(fly({}), { done: true, lost: false }); for (const bad of [{ rpm: 1200 }, { flapSel: 0 }, { lift: 45 }, { lift: 62 }, { at50: 70 }]) assert.deepEqual(fly(bad), { done: false, lost: true }, JSON.stringify(bad));
+});
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) process.exit(1);

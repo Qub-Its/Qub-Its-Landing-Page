@@ -6,7 +6,8 @@ import { glidepathDev } from '../lib/world.js';
 
 /** @typedef {{ es: string, en: string }} L10n */
 /** @typedef {{ lastPart: string|null, start: { alt: number, ias: number, hdg: number, trim: number }|null, minAlt: number, maxAlt: number, maxBank: number,
- *   touched: boolean, warned: boolean, stalled: boolean, stallAlt: number, liftoff: number|null }} LessonCtx */
+ *   touched: boolean, warned: boolean, stalled: boolean, stallAlt: number, liftoff: number|null,
+ *   roll: { rpm: number, flaps: number }|null, at50: number|null }} LessonCtx   roll = when the wheels start to turn; at50 = speed at 50 ft */
 /**
  * @typedef {object} Lesson
  * @property {string} id
@@ -27,6 +28,11 @@ import { glidepathDev } from '../lib/world.js';
 
 const near = (v, t, tol) => Math.abs(v - t) <= tol;
 const angleDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
+
+/** Short-field takeoff, kt: ranges of the lift-off speed and of the speed at 50 ft, and the speed to aim for until then. */
+const SHORT = { lift: [48, 58], at50: [50, 63], climb: 56 };
+const outside = (/** @type {number|null} */ v, /** @type {number[]} */ [lo, hi]) => v !== null && (v < lo || v > hi);
+const shortFieldLost = (/** @type {LessonCtx} */ c) => (c.roll !== null && (c.roll.rpm < 2200 || c.roll.flaps !== 10)) || outside(c.liftoff, SHORT.lift) || outside(c.at50, SHORT.at50);
 
 export const LEVELS = [
   { id: 0, name: { es: 'Conoce la cabina', en: 'Know the cockpit' }, intro: { es: 'Encuentra los seis instrumentos básicos y aprende a leer sus marcas. Toca cada uno con el Modo explicar.', en: 'Find the six basic instruments and learn to read their markings. Tap each one in Explain mode.' } },
@@ -164,6 +170,15 @@ export const LESSONS = [
     demo: { maxTime: 150, phases: [{ target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }) }] },
   },
   {
+    id: 'shortField', level: 3, scenario: 'runway', hold: 3, part: 'brakes',
+    task: { es: `Despega en campo corto: flaps 10°, frenos hasta tener toda la potencia, despegue entre ${SHORT.lift[0]} y ${SHORT.lift[1]} kt y unos ${SHORT.climb} kt hasta 50 ft. Después, ${V.y} kt hasta 300 ft.`, en: `Short-field takeoff: flaps 10°, brakes until full power, lift-off between ${SHORT.lift[0]} and ${SHORT.lift[1]} kt and about ${SHORT.climb} kt up to 50 ft. Then ${V.y} kt up to 300 ft.` },
+    hint: { es: 'Con los frenos puestos (B), sube la potencia al máximo (A) y espera a unas 2300 rpm. Suelta los frenos y empieza a tirar hacia 45 kt. Pasados 50 ft, baja un poco el morro para acelerar.', en: 'With the brakes on (B), go to full power (A) and wait for about 2,300 rpm. Release the brakes and start pulling at about 45 kt. Past 50 ft, lower the nose a little to accelerate.' },
+    why: { es: 'Los flaps y la potencia desde el primer metro acortan la carrera, y la velocidad baja da más altura por metro recorrido para librar un obstáculo. A cambio, queda poco margen sobre la pérdida: por eso se acelera en cuanto se puede.', en: 'Flaps and full power from the first metre shorten the roll, and the low speed gives more height per metre flown to clear an obstacle. The price is a small margin above the stall, so you accelerate as soon as you can.' },
+    check: (s, c) => !shortFieldLost(c) && c.at50 !== null && s.agl > 300 && near(s.ias, V.y, 7),
+    lost: { when: (_s, c) => shortFieldLost(c), say: { es: `Este intento ya no vale: hacen falta flaps 10° y toda la potencia antes de soltar los frenos, despegar entre ${SHORT.lift[0]} y ${SHORT.lift[1]} kt y pasar 50 ft entre ${SHORT.at50[0]} y ${SHORT.at50[1]} kt. Reinicia la lección.`, en: `This attempt no longer counts: it takes flaps 10° and full power before releasing the brakes, lift-off between ${SHORT.lift[0]} and ${SHORT.lift[1]} kt, and ${SHORT.at50[0]} to ${SHORT.at50[1]} kt at 50 ft. Restart the lesson.` } },
+    demo: { maxTime: 150, phases: [{ target: () => ({ law: 'takeoff', hdg: 90, flaps: 10, brake: 1 }), until: (_s, c) => c.t > 5 }, { target: () => ({ law: 'takeoff', vr: 45, ias: SHORT.climb, hdg: 90, flaps: 10 }), until: (s) => s.agl > 50 }, { target: () => ({ law: 'takeoff', ias: V.y, hdg: 90, flaps: 10 }) }] },
+  },
+  {
     id: 'final', level: 3, scenario: 'final', part: 'windshield', hold: 1,
     task: { es: 'Baja por la senda hasta 200 ft sobre el campo, terminando a 65 kt.', en: 'Follow the glidepath down to 200 ft above the field, arriving at 65 kt.' },
     hint: { es: 'Dos luces blancas y dos rojas: vas bien. Más rojas, vas bajo; más blancas, vas alto. Flaps 30° para frenar.', en: 'Two white and two red lights: you are fine. More red, you are low; more white, you are high. Flaps 30° to slow down.' },
@@ -205,7 +220,7 @@ export function loadProgress() {
 export function saveProgress(done) { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* storage unavailable: it lasts for this visit */ } }
 
 /** @returns {LessonCtx} */
-export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null });
+export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null, roll: null, at50: null });
 
 export function createRunner() {
   let held = 0, onGround = false;
@@ -221,6 +236,8 @@ export function createRunner() {
       if (s.stalled && !c.stalled) { c.stalled = true; c.stallAlt = c.minAlt = s.alt; }
       // The first one counts: settling back for a moment and leaving the ground again is not a second takeoff.
       if (onGround && !s.onGround) c.liftoff ??= s.ias;
+      if (s.onGround && s.gs > 2) c.roll ??= { rpm: s.rpm, flaps: s.flapSel };
+      if (c.liftoff !== null && s.agl >= 50) c.at50 ??= s.ias;
       onGround = s.onGround;
       const need = lesson.hold ?? 0, ok = !!lesson.check?.(s, c);
       held = ok ? held + dt : 0;
