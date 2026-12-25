@@ -1,9 +1,9 @@
 // State of the C172 simulation. Degrees, knots, feet, ft/min, rpm; position in metres from the runway 09 threshold.
 /**
- * @typedef {{ t: number, vs: number, ias: number, pitch: number, bank: number, crab: number, cross: number, along: number,
+ * @typedef {{ t: number, vs: number, ias: number, pitch: number, bank: number, crab: number, cross: number, along: number, drift: number,
  *   kind: 'smooth'|'firm'|'hard'|'crash'|'nose'|'off' }} Touchdown
  *   vs = sink rate as a positive number; crab = heading − runway heading; cross = m right of the centre line;
- *   along = m past the threshold
+ *   along = m past the threshold; drift = path over the ground − heading, + sliding to the right
  */
 /**
  * @typedef {object} C172State

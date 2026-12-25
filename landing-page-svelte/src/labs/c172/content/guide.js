@@ -24,6 +24,7 @@ export const KEYS = [
   { keys: 'F R', es: 'Flaps: un punto abajo / arriba', en: 'Flaps: one notch down / up' },
   { keys: 'B', es: 'Frenos (mantener)', en: 'Brakes (hold)' },
   { keys: 'Q E', es: 'Pedales, sin timón automático', en: 'Pedals, without automatic rudder' },
+  { keys: 'M', es: 'Sonido', en: 'Sound' },
   { keys: 'P', es: 'Pausa', en: 'Pause' },
   { keys: 'C', es: 'Cambiar la cámara 3D', en: 'Change the 3D camera' },
 ];
@@ -50,6 +51,10 @@ export const GUIDE = {
     { id: 'land', title: 'Cómo aterrizar', blocks: [
       { ul: ['Flaps 30° y 65 kt. Compensa.', 'Mira las cuatro luces junto a la pista: dos blancas y dos rojas es la senda buena. Más rojas, vas bajo.', 'Corrige el eje con alabeos de pocos grados.', 'A unos 20 ft, potencia al ralentí. Mira al fondo de la pista y sube el morro poco a poco.', 'En el suelo, mantén el eje con ← y →, y frena con B.'] },
     ] },
+    { id: 'pedals', title: 'Pedales y viento cruzado', blocks: [
+      { p: 'Al empezar, el timón automático lleva los pedales por ti. Para usarlos, apágalo en Ajustes o elige una lección del nivel 5, que lo apaga sola.' },
+      { ul: ['«Pisa la bola»: si se va a la derecha, pedal derecho (E); a la izquierda, izquierdo (Q).', 'En el suelo, los pedales dirigen y los cuernos van hacia el viento.', 'En final con viento cruzado, apunta el morro un poco hacia el viento y deja la bola centrada.', 'Antes de tocar, alinea el morro con el pedal y baja un poco el ala del lado del viento.', 'El viento se elige junto a la situación. La manga, a la derecha de la pista, enseña hacia dónde sopla. Es constante, sin rachas.'] },
+    ] },
   ],
   en: [
     { id: 'start', open: true, title: 'Your first five minutes', blocks: [
@@ -69,6 +74,10 @@ export const GUIDE = {
     ] },
     { id: 'land', title: 'How to land', blocks: [
       { ul: ['Flaps 30° and 65 kt. Trim.', 'Watch the four lights beside the runway: two white and two red is the right path. More red, you are low.', 'Correct for the centre line with a few degrees of bank.', 'At about 20 ft, throttle to idle. Look at the far end of the runway and raise the nose little by little.', 'On the ground, keep to the centre line with ← and →, and brake with B.'] },
+    ] },
+    { id: 'pedals', title: 'Pedals and crosswind', blocks: [
+      { p: 'At the start, the automatic rudder works the pedals for you. To use them, turn it off in Settings or choose a lesson of level 5, which turns it off by itself.' },
+      { ul: ['“Step on the ball”: if it goes right, right pedal (E); if it goes left, left pedal (Q).', 'On the ground, the pedals steer and the yoke goes into the wind.', 'On final with a crosswind, point the nose slightly into the wind and keep the ball centred.', 'Before touching down, line up the nose with the pedal and lower the windward wing slightly.', 'You choose the wind next to the situation. The windsock, right of the runway, shows where it blows. It is steady, with no gusts.'] },
     ] },
   ],
 };

@@ -45,15 +45,17 @@ check('structure', () => {
 check('progress is stored, and rubbish is dropped', () => { const data = {}; globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }); saveProgress({ climb: true }); assert.deepEqual(loadProgress(), { climb: true }); data['qubits.c172.progress.v1'] = '{"climb":true,"nope":true,"turn":7}'; assert.deepEqual(loadProgress(), { climb: true }); data['qubits.c172.progress.v1'] = 'x'; assert.deepEqual(loadProgress(), {}); });
 for (const l of LESSONS.filter((x) => x.explain)) check(`${l.id}: solved by its own part only`, () => { const r = createRunner(), c = newCtx(), s = createInitialState(); assert.ok(!r.tick(l, s, 0, c).done); c.lastPart = 'windshield'; assert.ok(!r.tick(l, s, 0, c).done); c.lastPart = l.part; assert.ok(r.tick(l, s, 0, c).done); });
 /** @returns {number|null} seconds it took, or null */
-function solve(l, hands) {
+function solve(l, hands, feet = true) {
   const s = createInitialState(); setupLesson(s, l);
   const r = createRunner(), c = newCtx(); let i = 0, t = 0;
   for (let k = 0; k < l.demo.maxTime / DT && !s.crashed; k++) {
-    if (hands) { const p = l.demo.phases[i]; applyCommand(s, instructor(s, p.target({ t }), DT)); t += DT; step(s, DT); if (p.until?.(s, { t }) && i + 1 < l.demo.phases.length) { i++; t = 0; } } else step(s, DT);
+    if (hands) { const p = l.demo.phases[i]; const cmd = instructor(s, p.target({ t }), DT); if (!feet) cmd.rudder = 0; applyCommand(s, cmd); t += DT; step(s, DT); if (p.until?.(s, { t }) && i + 1 < l.demo.phases.length) { i++; t = 0; } } else step(s, DT);
     if (r.tick(l, s, DT, c).done) return k * DT;
   }
   return null;
 }
+for (const l of LESSONS.filter((x) => x.pedals && x.id !== 'xwindCrab')) check(`${l.id}: not without pedals`, () => assert.equal(solve(l, true, false), null));
+check('the automatic rudder does not pass a pedal lesson', () => { const l = LESSONS.find((x) => x.id === 'rudderTakeoff'), s = createInitialState(); setupLesson(s, l); assert.equal(s.autoRudder, false); s.autoRudder = true; s.onGround = false; s.agl = 900; const c = newCtx(); c.liftoff = 60; assert.ok(!createRunner().tick(l, s, DT, c).done); });
 for (const l of LESSONS.filter((x) => x.demo)) { check(`${l.id}: the instructor solves it`, () => { const t = solve(l, true); assert.ok(t !== null, 'not solved'); return `${t.toFixed(0)} s`; }); check(`${l.id}: it does not solve itself`, () => assert.equal(solve(l, false), null)); }
 
 check('a takeoff that settles back for a moment still counts from its first lift-off', () => {

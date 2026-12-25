@@ -1,18 +1,20 @@
 // Lessons of the C172 simulator: tasks by level, checked live against the flight state. Pure JS.
 import { V } from '../lib/aircraft.js';
-import { applyScenario } from '../lib/scenarios.js';
+import { applyScenario, setCrosswind } from '../lib/scenarios.js';
 import { refresh, trimFor } from '../lib/sim.js';
-import { glidepathDev } from '../lib/world.js';
+import { glidepathDev, RUNWAY } from '../lib/world.js';
 
 /** @typedef {{ es: string, en: string }} L10n */
 /** @typedef {{ lastPart: string|null, start: { alt: number, ias: number, hdg: number, trim: number }|null, minAlt: number, maxAlt: number, maxBank: number,
- *   touched: boolean, warned: boolean, stalled: boolean, stallAlt: number, liftoff: number|null }} LessonCtx */
+ *   touched: boolean, warned: boolean, stalled: boolean, stallAlt: number, liftoff: number|null,
+ *   maxSlip: number, maxCross: number }} LessonCtx  maxSlip = furthest the ball has been, 0…1; maxCross = m from the centre line while on the ground */
 /**
  * @typedef {object} Lesson
  * @property {string} id
- * @property {0|1|2|3} level
+ * @property {0|1|2|3|4} level
  * @property {string} scenario
- * @property {{ alt?: number, trimFor?: { ias: number, vs?: number }, trim?: number }} [setup]
+ * @property {{ alt?: number, trimFor?: { ias: number, vs?: number }, trim?: number, x?: number, wind?: number }} [setup]  wind = kt across the runway, + from the right
+ * @property {boolean} [pedals]   flown without the automatic rudder
  * @property {string} [part]      part to click, or to highlight with the hint
  * @property {boolean} [explain]  turns explain mode on
  * @property {L10n} task
@@ -28,11 +30,15 @@ import { glidepathDev } from '../lib/world.js';
 const near = (v, t, tol) => Math.abs(v - t) <= tol;
 const angleDiff = (a, b) => ((((a - b) % 360) + 540) % 360) - 180;
 
+/** Furthest the ball may go in the turn lesson. */
+const SLIP_TURN = 0.25;
+
 export const LEVELS = [
   { id: 0, name: { es: 'Conoce la cabina', en: 'Know the cockpit' }, intro: { es: 'Encuentra los seis instrumentos básicos y aprende a leer sus marcas. Toca cada uno con el Modo explicar.', en: 'Find the six basic instruments and learn to read their markings. Tap each one in Explain mode.' } },
   { id: 1, name: { es: 'Efectos de los mandos', en: 'Effects of the controls' }, intro: { es: 'Actitud más potencia da un resultado. Aquí lo compruebas: nivelado, ascenso, descenso, viraje y compensador.', en: 'Attitude plus power gives a result. Here you see it: level flight, climb, descent, turn and trim.' } },
   { id: 2, name: { es: 'Vuelo lento y pérdidas', en: 'Slow flight and stalls' }, intro: { es: 'Vuela despacio con control, reconoce el aviso de pérdida y recupera.', en: 'Fly slowly under control, recognise the stall warning and recover.' } },
   { id: 3, name: { es: 'Despegue y aterrizaje', en: 'Takeoff and landing' }, intro: { es: 'Despega, vuela una final estable y aterriza.', en: 'Take off, fly a stable final and land.' } },
+  { id: 4, name: { es: 'Pedales y viento cruzado', en: 'Pedals and crosswind' }, intro: { es: 'Aquí no hay timón automático: los pedales son tuyos (teclas Q y E, o el mando Pedales). Centra la bola, resbala a propósito y aterriza con el viento de lado.', en: 'There is no automatic rudder here: the pedals are yours (Q and E keys, or the Pedals control). Centre the ball, slip on purpose and land with the wind from the side.' } },
 ];
 
 /** A task that is solved by tapping an instrument. @param {string} part @param {L10n} task @param {L10n} hint @param {L10n} why @returns {Lesson} */
@@ -179,6 +185,77 @@ export const LESSONS = [
     check: (s) => s.onGround && !!s.touchdown && (s.touchdown.kind === 'smooth' || s.touchdown.kind === 'firm') && s.gs < 1.5,
     demo: { maxTime: 240, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30 }), until: (s) => s.agl < 22 }, { target: () => ({ law: 'flare' }) }] },
   },
+  // ---- level 4
+  {
+    id: 'rudderBall', level: 4, pedals: true, scenario: 'cruise', setup: { trimFor: { ias: V.x } }, hold: 15, part: 'tcBall',
+    task: { es: `Sube con toda la potencia a ${V.x} kt y mantén la bola centrada con los pedales durante 15 s.`, en: `Climb with full power at ${V.x} kt and keep the ball centred with the pedals for 15 s.` },
+    hint: { es: 'La bola se va a la derecha: pisa el pedal derecho (E) con toques cortos hasta que quede entre las dos rayas.', en: 'The ball goes right: press the right pedal (E) with short touches until it sits between the two lines.' },
+    why: { es: 'Con mucha potencia y poca velocidad, la hélice lleva el morro a la izquierda. «Pisa la bola»: el pedal va del lado al que se fue.', en: 'With high power and low speed, the propeller takes the nose to the left. “Step on the ball”: press the pedal on the side it went to.' },
+    check: (s) => Math.abs(s.slip) < 0.14 && s.throttle > 0.9 && near(s.ias, V.x, 7) && s.vs > 200,
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'climb', ias: V.x, hdg: 90 }) }] },
+  },
+  {
+    id: 'rudderTurn', level: 4, pedals: true, scenario: 'cruise', hold: 3, part: 'tcBall',
+    task: { es: 'Vira a la derecha con al menos 20° de alabeo hasta el rumbo 150, sin que la bola se salga de las rayas más de la mitad de su ancho.', en: 'Turn right with at least 20° of bank to heading 150, without the ball leaving the lines by more than half its width.' },
+    hint: { es: 'Cuernos y pedal juntos y del mismo lado: → con E al entrar, ← con Q al salir. Con el alabeo quieto, suelta el pedal.', en: 'Yoke and pedal together, on the same side: → with E going in, ← with Q coming out. Once the bank is steady, release the pedal.' },
+    why: { es: 'Al alabear, el alerón que baja frena su ala y el morro se va hacia el lado contrario. El pedal lo compensa mientras mueves los cuernos.', en: 'As you roll, the aileron that goes down drags its wing back and the nose swings the other way. The pedal makes up for it while the yoke is deflected.' },
+    check: (s, c) => near(angleDiff(s.hdg, 150), 0, 10) && Math.abs(s.bank) < 10 && c.maxBank >= 20 && c.maxSlip <= SLIP_TURN,
+    lost: { when: (_s, c) => c.maxSlip > SLIP_TURN, say: { es: 'La bola se ha ido demasiado. Reinicia la lección: mueve los cuernos con suavidad y pisa el pedal del mismo lado.', en: 'The ball went too far. Restart the lesson: move the yoke gently and press the pedal on the same side.' } },
+    demo: { maxTime: 90, phases: [{ target: () => ({ bank: 25, alt: 3000, ias: 100 }), until: (s) => angleDiff(150, s.hdg) < 13 }, { target: () => ({ hdg: 150, alt: 3000, ias: 100 }) }] },
+  },
+  {
+    id: 'slipForward', level: 4, pedals: true, scenario: 'final', setup: { alt: 2500, trimFor: { ias: 70, vs: -500 } }, hold: 10, part: 'rudderPedals',
+    task: { es: 'Vas alto. Sin potencia, resbala: un pedal casi a fondo y alabeo al lado contrario. Baja a más de 800 ft/min sin pasar de 80 kt durante 10 s.', en: 'You are high. With no power, slip: one pedal nearly to the floor and bank to the other side. Descend at more than 800 ft/min without exceeding 80 kt for 10 s.' },
+    hint: { es: 'Ralentí. Mantén E y alabea unos 8° a la izquierda (←) para que el morro deje de girar. Si acelera, tira un poco.', en: 'Idle. Hold E and bank about 8° to the left (←) so that the nose stops turning. If it speeds up, pull a little.' },
+    why: { es: 'El avión vuela de lado y ofrece más resistencia: pierde altura sin ganar velocidad. Sirve para bajar cuando vas alto. No tires demasiado: una pérdida con la bola fuera hace caer un ala.', en: 'The aeroplane flies sideways and has more drag: it loses height without gaining speed. It is a way down when you are high. Do not pull too much: a stall with the ball out drops a wing.' },
+    check: (s, c) => Math.abs(s.slip) > 0.6 && s.vs < -800 && s.ias < 80 && !s.stalled && !!c.start && near(angleDiff(s.hdg, c.start.hdg), 0, 30),
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'climb', throttle: 0, ias: 68, hdg: 90, slip: -0.85 }) }] },
+  },
+  {
+    id: 'rudderTakeoff', level: 4, pedals: true, scenario: 'runway', hold: 2, part: 'rudderPedals',
+    task: { es: 'Despega guiando el avión solo con los pedales, sin alejarte más de 8 m del eje, y sube hasta 200 ft sobre el campo.', en: 'Take off steering with the pedals only, staying within 8 m of the centre line, and climb to 200 ft above the field.' },
+    hint: { es: `Al poner potencia el morro se va a la izquierda: pedal derecho (E) desde el principio, con toques. A ${V.r} kt tira con suavidad.`, en: `As you add power the nose goes left: right pedal (E) from the start, in touches. At ${V.r} kt pull gently.` },
+    why: { es: 'En el suelo se dirige con los pies, no con los cuernos. Mira al fondo de la pista: el desvío se ve antes allí.', en: 'On the ground you steer with your feet, not with the yoke. Look at the far end of the runway: drift shows there first.' },
+    check: (s, c) => c.liftoff !== null && c.maxCross <= 8 && s.agl > 200,
+    lost: { when: (_s, c) => c.maxCross > 8, say: { es: 'Te has alejado más de 8 m del eje. Reinicia la lección para volver a intentarlo.', en: 'You are more than 8 m from the centre line. Restart the lesson to try again.' } },
+    demo: { maxTime: 120, phases: [{ target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }) }] },
+  },
+  {
+    id: 'xwindCrab', level: 4, pedals: true, scenario: 'final', setup: { x: -3000, wind: -8 }, hold: 8, part: 'windshield',
+    task: { es: 'Viento de 8 kt por la izquierda. Baja por la prolongación del eje con el morro hacia el viento y la bola centrada, durante 8 s por debajo de 400 ft sobre el campo.', en: 'Wind of 8 kt from the left. Come down the extended centre line with the nose into the wind and the ball centred, for 8 s below 400 ft above the field.' },
+    hint: { es: 'El morro queda unos 7° a la izquierda de la pista. Elige un rumbo y espera: si la pista se va a un lado, cambia 2° o 3° y vuelve a esperar.', en: 'The nose sits about 7° left of the runway. Choose a heading and wait: if the runway moves to one side, change 2° or 3° and wait again.' },
+    why: { es: 'El viento se lleva el avión entero. Apuntando un poco hacia él, la trayectoria queda recta aunque el morro no mire a la pista.', en: 'The wind carries the whole aeroplane. By pointing slightly into it, the path stays straight even though the nose does not look at the runway.' },
+    check: (s) => s.agl < 400 && s.agl > 60 && Math.abs(s.y) < 30 && near(angleDiff(s.track, RUNWAY.hdg), 0, 4) && Math.abs(s.slip) < 0.2,
+    lost: { when: (s) => s.agl <= 60, say: { es: 'Ya estás demasiado bajo. Reinicia la lección para volver a intentarlo.', en: 'You are too low now. Restart the lesson to try again.' } },
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30 }) }] },
+  },
+  {
+    id: 'xwindSlip', level: 4, pedals: true, scenario: 'final', setup: { x: -3000, wind: -8 }, hold: 8, part: 'rudderPedals',
+    task: { es: 'Con el mismo viento, pon el morro paralelo a la pista con el pedal y baja el ala izquierda para no derivar. Mantenlo 8 s.', en: 'With the same wind, bring the nose parallel to the runway with the pedal and lower the left wing so as not to drift. Hold it for 8 s.' },
+    hint: { es: 'Pedal derecho (E) hasta que el rumbo sea 090, y unos 5° de alabeo a la izquierda. El pedal apunta el morro; el alabeo corrige la deriva.', en: 'Right pedal (E) until the heading is 090, and about 5° of bank to the left. The pedal points the nose; the bank stops the drift.' },
+    why: { es: 'Así hay que llegar al suelo: ruedas y trayectoria en la misma dirección. Tocarás primero con la rueda del lado del viento, y es lo correcto.', en: 'This is how to arrive at the ground: wheels and path in the same direction. The wheel on the windward side touches first, and that is right.' },
+    check: (s) => !s.onGround && near(angleDiff(s.hdg, RUNWAY.hdg), 0, 4) && near(angleDiff(s.track, RUNWAY.hdg), 0, 4) && Math.abs(s.y) < 40,
+    lost: { when: (s) => s.onGround || s.x > 0, say: { es: 'Ya has llegado a la pista. Reinicia la lección para volver a intentarlo.', en: 'You have reached the runway. Restart the lesson to try again.' } },
+    demo: { maxTime: 90, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30, align: true }) }] },
+  },
+  {
+    id: 'xwindTakeoff', level: 4, pedals: true, scenario: 'runway', setup: { wind: -8 }, hold: 3, part: 'yoke',
+    task: { es: 'Despega con 8 kt de viento por la izquierda sin alejarte más de 10 m del eje, y sube a 300 ft con la trayectoria sobre la pista.', en: 'Take off with 8 kt of wind from the left staying within 10 m of the centre line, and climb to 300 ft with your path along the runway.' },
+    hint: { es: 'Cuernos hacia el viento (←) y pedales para el eje. Al despegar, nivela las alas y deja el morro unos 6° hacia el viento.', en: 'Yoke into the wind (←) and pedals for the centre line. Once airborne, level the wings and let the nose sit about 6° into the wind.' },
+    why: { es: 'El viento quiere levantar el ala de su lado y girar el morro hacia él. El alerón sujeta el ala; el pedal, el morro.', en: 'The wind tries to lift the wing on its side and to turn the nose towards it. The aileron holds the wing down; the pedal holds the nose.' },
+    check: (s, c) => c.liftoff !== null && c.maxCross <= 10 && s.agl > 300 && near(angleDiff(s.track, RUNWAY.hdg), 0, 6),
+    lost: { when: (_s, c) => c.maxCross > 10, say: { es: 'Te has alejado más de 10 m del eje. Reinicia la lección para volver a intentarlo.', en: 'You are more than 10 m from the centre line. Restart the lesson to try again.' } },
+    demo: { maxTime: 150, phases: [{ target: () => ({ law: 'takeoff', ias: V.y, hdg: 90 }) }] },
+  },
+  {
+    id: 'xwindLand', level: 4, pedals: true, scenario: 'final', setup: { x: -3000, wind: -8 }, part: 'windshield',
+    task: { es: 'Aterriza con 8 kt de viento por la izquierda: el morro alineado al tocar (menos de 5° de diferencia con la trayectoria), a menos de 10 m del eje, y para.', en: 'Land with 8 kt of wind from the left: nose aligned at touchdown (less than 5° off your path), within 10 m of the centre line, and stop.' },
+    hint: { es: 'Baja con el morro hacia el viento. A unos 100 ft, pedal derecho para alinear y ala izquierda un poco baja. En el suelo, cuernos hacia el viento.', en: 'Come down with the nose into the wind. At about 100 ft, right pedal to align and left wing slightly low. On the ground, yoke into the wind.' },
+    why: { es: 'Tocar cruzado carga el tren de lado y lanza el avión hacia el borde. El avión no se deja de volar hasta que está parado.', en: 'Touching down crooked loads the landing gear sideways and throws the aeroplane towards the edge. Keep flying it until it has stopped.' },
+    check: (s) => s.onGround && !!s.touchdown && (s.touchdown.kind === 'smooth' || s.touchdown.kind === 'firm') && Math.abs(s.touchdown.drift) < 5 && Math.abs(s.touchdown.cross) < 10 && s.gs < 1.5,
+    lost: { when: (s) => !!s.touchdown && (Math.abs(s.touchdown.drift) >= 5 || Math.abs(s.touchdown.cross) >= 10), say: { es: 'Has tocado cruzado o lejos del eje. Reinicia la lección para volver a intentarlo.', en: 'You touched down crooked or far from the centre line. Restart the lesson to try again.' } },
+    demo: { maxTime: 200, phases: [{ target: () => ({ law: 'approach', ias: 65, flaps: 30 }), until: (s) => s.agl < 150 }, { target: () => ({ law: 'approach', ias: 65, flaps: 30, align: true }), until: (s) => s.agl < 22 }, { target: () => ({ law: 'flare', align: true }) }] },
+  },
 ];
 
 export const tasksOf = (/** @type {number} */ level) => LESSONS.filter((l) => l.level === level);
@@ -186,10 +263,13 @@ export const tasksOf = (/** @type {number} */ level) => LESSONS.filter((l) => l.
 /** Puts the simulation at the start of a lesson. @param {import('../lib/schema.js').C172State} s @param {Lesson} lesson */
 export function setupLesson(s, lesson) {
   const p = lesson.setup;
+  if (lesson.pedals) s.autoRudder = false;
   applyScenario(s, lesson.scenario);
+  if (p?.x != null) { s.alt -= (p.x - s.x) * Math.tan((RUNWAY.gpDeg * Math.PI) / 180) / 0.3048; s.x = p.x; refresh(s); }
   if (p?.alt != null) { s.alt = p.alt; if (!p.trimFor) refresh(s); }
   if (p?.trimFor) trimFor(s, p.trimFor);
   if (p?.trim != null) s.trim = p.trim;
+  if (p?.wind) setCrosswind(s, p.wind);
   return s;
 }
 
@@ -205,7 +285,7 @@ export function loadProgress() {
 export function saveProgress(done) { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* storage unavailable: it lasts for this visit */ } }
 
 /** @returns {LessonCtx} */
-export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null });
+export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null, maxSlip: 0, maxCross: 0 });
 
 export function createRunner() {
   let held = 0, onGround = false;
@@ -217,12 +297,14 @@ export function createRunner() {
       c.minAlt = Math.min(c.minAlt, s.alt); c.maxAlt = Math.max(c.maxAlt, s.alt); c.maxBank = Math.max(c.maxBank, Math.abs(s.bank));
       if (Math.abs(s.yoke.pitch) > 0.05 || Math.abs(s.trim - c.start.trim) > 0.01) c.touched = true;
       if (s.stallWarn) c.warned = true;
+      c.maxSlip = Math.max(c.maxSlip, Math.abs(s.slip));
+      if (s.onGround) c.maxCross = Math.max(c.maxCross, Math.abs(s.y));
       // Height is counted from the first stall on.
       if (s.stalled && !c.stalled) { c.stalled = true; c.stallAlt = c.minAlt = s.alt; }
       // The first one counts: settling back for a moment and leaving the ground again is not a second takeoff.
       if (onGround && !s.onGround) c.liftoff ??= s.ias;
       onGround = s.onGround;
-      const need = lesson.hold ?? 0, ok = !!lesson.check?.(s, c);
+      const need = lesson.hold ?? 0, ok = !(lesson.pedals && s.autoRudder) && !!lesson.check?.(s, c);
       held = ok ? held + dt : 0;
       return { done: ok && held >= need, held, need };
     },

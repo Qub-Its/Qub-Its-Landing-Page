@@ -5,7 +5,7 @@ import { moveFlaps, setBrake, setRudder, setThrottle, setTrim, setYoke } from '.
 export const C172_PROFILE = {
   lever: { rate: 0.5, tap: 0.04 },
   keys: Object.fromEntries(['Shift+KeyA', 'KeyX', 'KeyG', 'KeyV', 'Shift+KeyV', 'Comma', 'Period', 'KeyK', 'KeyT', 'Backspace', 'Shift+ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowUp', 'Shift+ArrowDown', 'Backquote',
-    'KeyH', 'Escape', 'Enter', 'KeyM', 'KeyY', 'Space', 'BracketLeft', 'BracketRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].map((k) => [k, null])),
+    'KeyH', 'Escape', 'Enter', 'KeyY', 'Space', 'BracketLeft', 'BracketRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].map((k) => [k, null])),
   buttons: { 0: 'brake', 1: null, 2: null, 3: null, 4: 'throttleDown', 5: 'throttleUp', 10: null, 11: null, 14: 'trimDown', 15: 'trimUp' },
 };
 

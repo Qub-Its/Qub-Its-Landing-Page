@@ -307,6 +307,7 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
 .controls .btn[aria-pressed="true"]{background:var(--cyan)}
 .btn.wide{width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 .pedals{width:100%;min-height:32px;accent-color:var(--cyan);margin:0;touch-action:none}
+.ends{display:flex;justify-content:space-between;font-family:var(--f-ui);font-size:11px;color:var(--muted)}
 .sel{display:flex;flex-direction:column;gap:4px;flex:1 1 180px;min-width:0}
 .sel select{font-family:var(--f-ui);font-size:13px;color:var(--fg);background:var(--panel-2);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:6px 8px;max-width:100%}
 .btns{display:flex;gap:8px}
@@ -363,6 +364,11 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
   .c-aux [data-part="flapLever"]{grid-column:3}
   .c-aux [data-part="flapLever"] .seg{display:grid;grid-template-columns:1fr 1fr}
   .c-aux [data-part="brakes"]{grid-column:1;margin-top:120px}
-  .c-aux [data-part="rudderPedals"]{grid-column:1 / -1;grid-row:3}
+  /* With the pedals, the instruments give up the height they need, so all the controls stay in one screen. */
+  .c-aux .group[data-part="rudderPedals"]{grid-column:2;grid-row:3;gap:0}
+  .c-aux [data-part="rudderPedals"] .lbl:not(.ask){display:none}
+  .c-aux [data-part="rudderPedals"] .pedals{min-height:36px}
+  .sim:has(.pedals) .cockpit{max-width:calc((100vh - 76px) * 1.5);max-width:calc((100dvh - 76px) * 1.5)}
+  .sim:has(.pedals) .lever{height:min(132px,34vh)}
   .c-admin{padding-top:8px}
 }

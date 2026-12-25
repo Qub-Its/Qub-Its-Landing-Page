@@ -20,7 +20,9 @@
   import { bands, endManeuver, mv, startManeuver } from './lib/maneuver.svelte.js';
   import { PARTS } from './content/parts.js';
   import { createRunner, LESSONS, loadProgress, newCtx, saveProgress, setupLesson, tasksOf } from './content/lessons.js';
-  import { control, debugState, displayed, flight, loadScenario, onPress, onTick, pause, settings, setUp, start, stop, togglePause } from './lib/flight.svelte.js';
+  import { control, debugState, displayed, flight, loadScenario, onPress, onTick, pause, restoreRudder, saveSettings, settings, setUp, start, stop, togglePause } from './lib/flight.svelte.js';
+  import { debugSound, followSound, stopSound, toggleSound, wakeSound } from './lib/sound.svelte.js';
+  import { maneuverById } from './lib/maneuvers.js';
   import { C172_PROFILE } from './lib/input-profile.js';
   import { createInitialState } from './lib/schema.js';
   import { applyScenario } from './lib/scenarios.js';
@@ -96,6 +98,7 @@
     if (covered && !flight.paused && !stopped) { stopped = true; pause(true); }
     else if (!covered && stopped) { stopped = false; pause(false); }
   });
+  $effect(() => { void flight.paused; void flight.crashed; followSound(); });
   // The page does not scroll with the arrows while they fly the aeroplane.
   $effect(() => { input.exclusive = !flight.paused && !flight.crashed; });
 
@@ -137,7 +140,7 @@
     for (const e of tasksOf(l)) delete rest[e.id];
     done = rest; saveProgress(done); startLevel(l);
   }
-  function leaveLesson() { level = null; taskId = null; status = 'free'; }
+  function leaveLesson() { level = null; taskId = null; status = 'free'; restoreRudder(); }
   function resetProgress() { done = {}; saveProgress(done); leaveLesson(); }
   function complete() {
     if (!task || status !== 'active') return;
@@ -147,7 +150,7 @@
   function next() {
     const rest = levelTasks.slice(index + 1).find((e) => !done[e.id]) ?? levelTasks.find((e) => !done[e.id]);
     if (rest) startTask(rest);
-    else { status = 'levelDone'; taskId = null; }
+    else { status = 'levelDone'; taskId = null; restoreRudder(); }
   }
   function skip() {
     const other = levelTasks.slice(index + 1).find((e) => !done[e.id]) ?? levelTasks.find((e) => !done[e.id] && e.id !== task?.id);
@@ -177,6 +180,9 @@
 
   // ---- situation picker, reset and "try again"
   function chooseScenario(/** @type {string} */ id) { if (mv.id) endManeuver(); leaveLesson(); loadScenario(id); }
+  /** The wind is chosen for free flight: it starts the situation again. */
+  function chooseWind(/** @type {string} */ id) { settings.wind = id; saveSettings(); chooseScenario(flight.scenario); }
+  const pedals = $derived(!!(mv.id ? maneuverById(mv.id)?.pedals : task?.pedals));
   function again() {
     if (mv.id) startManeuver(mv.id, mv.mode);
     else if (task && status === 'active') startTask(task);
@@ -201,15 +207,20 @@
     const offPress = onPress((ids) => {
       if (ids.includes('viewCycle') && view3d.open) setCamera3d(CAMERAS[(CAMERAS.indexOf(view3d.camera) + 1) % CAMERAS.length]);
       if (ids.includes('reset')) again();
+      if (ids.includes('mute')) toggleSound();
     });
     const onKey = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape' && sheetOpen && !glossaryOpen) sheetOpen = false; };
     document.addEventListener('keydown', onKey);
-    if (new URLSearchParams(location.search).has('debug')) /** @type {any} */ (window).__c172 = debugState;
+    if (new URLSearchParams(location.search).has('debug')) /** @type {any} */ (window).__c172 = debugState, /** @type {any} */ (window).__c172sound = debugSound;
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
     return () => { offTick(); offPress(); document.removeEventListener('keydown', onKey); clearTimeout(toastTimer); };
   });
-  onDestroy(() => { stop(); input.destroy(); });
+  onDestroy(() => { stop(); stopSound(); input.destroy(); });
 </script>
+
+<!-- With the sound on from an earlier visit, the first click or key wakes it: browsers allow it only then. -->
+<svelte:window onclick={wakeSound} onkeydown={wakeSound} />
+<svelte:document onvisibilitychange={followSound} />
 
 <Glossary {lang} bind:open={glossaryOpen} />
 
@@ -221,6 +232,7 @@
   <div class="top-actions">
     <button class="btn" type="button" aria-pressed={explain} title={t.explainTitle} onclick={toggleExplain}>{t.explain}</button>
     <button class="btn" type="button" data-3d aria-pressed={view3d.open} title={t.view3dTitle} onclick={toggle3d}>{t.view3d}</button>
+    <button class="btn" type="button" data-sound aria-pressed={settings.sound} title={t.soundTitle} onclick={toggleSound}>{settings.sound ? t.soundOn : t.soundOff}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('guide')}>{t.guide}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('lessons')}>{t.lessons}</button>
     <button class="btn mobile-only" type="button" onclick={() => openPanel('man')}>{t.maneuvers}</button>
@@ -251,7 +263,7 @@
         {:else if flight.paused && mv.status !== 'done'}
           <div class="over small"><b role="status">{control.padLost ? t.padLost : t.pause}</b><button type="button" class="btn primary" onclick={togglePause}>{t.resume}</button></div>
         {:else if landed}
-          <div class="over small" role="status"><b>{t.landed[landed.kind]}</b><p>{t.landedAt(landed.vs, landed.along)}</p></div>
+          <div class="over small" role="status"><b>{t.landed[landed.kind]}</b><p>{t.landedAt(landed.vs, landed.along)}{#if Math.abs(landed.drift) > 5} · {t.rudderCrooked(Math.abs(landed.drift))}{/if}</p></div>
         {/if}
       </Panel6>
       {#if settings.readouts}<Readouts s={displayed} {t} {lang} />{/if}
@@ -260,7 +272,7 @@
 
     <div class="sim-side">
       {#if view3dMounted}<World3d {lang} open={view3d.open} camera={view3d.camera} oncamera={setCamera3d} onclose={close3d} />{/if}
-      <Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} onscenario={chooseScenario} onreset={again} />
+      <Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} {pedals} onwind={chooseWind} onscenario={chooseScenario} onreset={again} />
     </div>
 
     <div class="below">

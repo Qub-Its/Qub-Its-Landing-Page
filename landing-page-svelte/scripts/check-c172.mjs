@@ -2,9 +2,10 @@
 //   node scripts/check-c172.mjs
 import assert from 'node:assert/strict';
 import { createInitialState } from '../src/labs/c172/lib/schema.js';
-import { applyScenario, SCENARIO_LIST } from '../src/labs/c172/lib/scenarios.js';
+import { applyScenario, SCENARIO_LIST, setCrosswind, WINDS } from '../src/labs/c172/lib/scenarios.js';
 import { phys, refresh, setBrake, setFlaps, setRudder, setThrottle, setTrim, setYoke, stallSpeed, step, trimFor } from '../src/labs/c172/lib/sim.js';
-import { FT, V, VS_BY_FLAP } from '../src/labs/c172/lib/aircraft.js';
+import { BETA_MAX, FT, V, VS_BY_FLAP } from '../src/labs/c172/lib/aircraft.js';
+import { mix } from '../src/labs/c172/audio/audio.js';
 
 const DT = 1 / 60;
 let passed = 0;
@@ -88,6 +89,31 @@ check('full back yoke stalls it from a normal trim, and releasing it recovers', 
 check('stalled with the ball to the right, the left wing drops', () => { const s = at(3000, 60); s.autoRudder = false; setThrottle(s, 0); setRudder(s, -1); setYoke(s, 1, 0); run(s, 20, () => s.stalled); assert.ok(s.slip > 0.2); const b = s.bank; run(s, 1); assert.ok(s.bank < b - 5, `${b} → ${s.bank}`); });
 check('left-turning tendency without rudder', () => { const s = applyScenario(createInitialState(), 'runway'); s.autoRudder = false; setThrottle(s, 1); run(s, 6); assert.ok(s.hdg < 89 && s.slip > 0, `${s.hdg}`); });
 check('wind on the nose', () => { const s = applyScenario(createInitialState(), 'cruise'); s.wind = { dir: 90, kt: 20 }; run(s, 5); within(s.tas - s.gs, 19, 21, 'kt'); within(s.track, 89, 91, 'track'); });
+
+check('right pedal: the nose goes right at once, the path bends slowly', () => {
+  const s = at(3000, 70); s.autoRudder = false; setRudder(s, 0); run(s, 3); const h = s.hdg, tr = s.track; setRudder(s, 0.8); run(s, 1.5);
+  within(s.hdg - h, 7, 16, 'nose'); within(s.track - tr, 0, 4, 'path'); assert.ok(s.slip < -0.6, 'the ball goes left'); return `nose ${(s.hdg - h).toFixed(1)}°, path ${(s.track - tr).toFixed(1)}°`;
+});
+check('a slip comes down steeper at the same speed', () => {
+  const sink = (ball) => { const s = at(4000, V.glide, 0, -700), fly = holdSpeed(V.glide); s.autoRudder = false; setThrottle(s, 0); let a0 = 0; run(s, 50, () => { fly(s); setRudder(s, s.rudder - (ball - s.slip) * 0.05); setYoke(s, s.yoke.pitch, clamp((ball * 8 - s.bank) * 0.05, -1, 1)); if (s.t < 25) a0 = s.alt; }); return ((a0 - s.alt) / 25) * 60; };
+  const clean = sink(0), slip = sink(-0.9); within(slip / clean, 1.2, 1.8, 'ratio'); return `${clean.toFixed(0)} against ${slip.toFixed(0)} ft/min`;
+});
+check('every wind: the final starts crabbed into it, with the path on the runway', () => { for (const w of WINDS) { const s = setCrosswind(applyScenario(createInitialState(), 'final'), w.cross); run(s, 20); within(s.track, 89.5, 90.5, w.id); assert.equal(Math.sign(Math.round(s.hdg - 90)), Math.sign(w.cross)); within(Math.abs(s.hdg - 90), Math.abs(w.cross) * 0.7, Math.abs(w.cross) * 1, `${w.id}: crab`); } });
+check('full pedal holds the nose straight in 15 kt across at 65 kt', () => within(Math.sin((BETA_MAX * Math.PI) / 180) * 65, 14.5, 17, 'kt'));
+check('on the ground the nose turns into the wind and the upwind wing rises', () => {
+  for (const cross of [-12, 12]) { const s = setCrosswind(applyScenario(createInitialState(), 'runway'), cross); assert.equal(s.gs, 0); s.autoRudder = false; Object.assign(s, { ias: 40 }); refresh(s); run(s, 1); assert.equal(Math.sign(s.hdg - 90), Math.sign(cross)); assert.equal(Math.sign(s.bank), -Math.sign(cross)); setYoke(s, 0, Math.sign(cross)); run(s, 1.5); within(Math.abs(s.bank), 0, 0.1, 'bank with aileron into the wind'); }
+});
+check('a stopped aeroplane stays put in any wind', () => { for (const w of WINDS) { const s = setCrosswind(applyScenario(createInitialState(), 'runway'), w.cross); run(s, 10); within(Math.abs(s.y), 0, 0.01, 'm'); within(Math.abs(s.hdg - 90), 0, 0.01, 'deg'); } });
+check('a crabbed touchdown slides, then follows its wheels', () => {
+  const s = setCrosswind(at(60, 60, 30, -200), -12); Object.assign(s, { x: 400, y: 0, alt: 45.5 }); refresh(s); s.aoa += 3; run(s, 5, () => s.onGround);
+  assert.ok(s.touchdown.drift > 9, `drift ${s.touchdown.drift}`); within(s.track, 88, 92, 'no jump of the path'); const h = s.hdg; run(s, 2); assert.ok(s.hdg > h + 4, 'the nose swings to the path'); within(Math.abs(s.track - s.hdg), 0, 1, 'no more sliding');
+});
+check('lift-off in a crosswind does not jump sideways', () => { const s = setCrosswind(applyScenario(createInitialState(), 'runway'), 12); s.ias = 60; refresh(s); setThrottle(s, 1); setYoke(s, 0.6, 0); let last = null; run(s, 6, () => { if (last !== null) within(Math.abs(s.track - last), 0, 0.5, 'path per step'); last = s.track; }); assert.ok(!s.onGround); });
+check('sound: louder with power, horn only when stalling in the air, silent wheels in the air', () => {
+  const s = at(3000, 90), of = (o) => mix({ ...s, ...o }, /** @type {any} */ ({}));
+  assert.ok(of({ throttle: 1, rpm: 2600 }).engine > 1.5 * of({ throttle: 0, rpm: 900 }).engine); assert.equal(of({ rpm: 2400 }).engineHz, 80); assert.equal(of({}).horn, 0); assert.equal(of({}).roll, 0); assert.ok(of({ stallWarn: true }).horn > 0 && of({ stallWarn: true, onGround: true }).horn === 0); assert.ok(of({ flapSel: 30 }).flaps > 0);
+  for (const v of Object.values(of({ ias: 200, rpm: 2700, throttle: 1, slip: 1, onGround: true, gs: 200 }))) assert.ok(Number.isFinite(v));
+});
 
 const HANDS_OFF = { runway: 1, cruise: 1, final: 1, downwind: 1 };
 for (const { id } of SCENARIO_LIST) check(`scenario ${id} starts steady`, () => {
