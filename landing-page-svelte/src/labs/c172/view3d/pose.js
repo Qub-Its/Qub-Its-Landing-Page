@@ -17,6 +17,8 @@ export function rotate([x, y, z], { yaw, pitch, roll }) {
 
 /** Metres from the centre of gravity down to the ground: the wheels stand on it when agl is 0. */
 export function groundDrop(s) { return GEAR_M + Math.max(0, num(s?.agl)) * FT; }
+/** The same down to the level of the runway, where the drawing of the world starts: over a valley or a hill the two differ. */
+export function levelDrop(s) { return Number.isFinite(s?.level) ? GEAR_M + s.level * FT : groundDrop(s); }
 
 /** Cameras as [right, up, forward] metres in the heading frame of the aeroplane; the tower stands on the field. */
 export const CAMERAS = { chase: [0, 3.2, -17], side: [15, 1.6, -1.5], tower: null };

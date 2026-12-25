@@ -3,7 +3,7 @@
 // the camera stays at the origin and everything moves around it, so nothing jitters.
 import {
   BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, Vector4, WebGLRenderer,
+  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { buildC172, OUTLINE_172, setC172Controls } from '../../shared/three/c172.js';
 import { buildSmoke } from '../../shared/three/fx.js';
@@ -14,10 +14,10 @@ import { buildWindsock } from '../../shared/three/windsock.js';
 import { runwayLayout } from '../../shared/world/runway.js';
 import { WINDSOCK } from '../../shared/world/windsock.js';
 import { GEAR_M, KT } from '../lib/aircraft.js';
-import { RUNWAY } from '../lib/world.js';
-import { cameraOffset, CAMERAS, FOCUS, groundDrop, liftOut, poseFrom, rotate, swing, towerFov, towerPosition } from './pose.js';
+import { AIRPORT, asSeen, toTrue } from '../lib/world.js';
+import { cameraOffset, CAMERAS, FOCUS, groundDrop, levelDrop, liftOut, poseFrom, rotate, swing, towerFov, towerPosition } from './pose.js';
 
-const THREE = { BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, EqualStencilFunc, Fog, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, Vector2, Vector3, Vector4 };
+const THREE = { BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, EqualStencilFunc, Fog, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, Texture, Vector2, Vector3, Vector4 };
 /** Puffs of dust of a crash: metres east and north of it, strength and seconds after it. */
 const DUST = [[-0.6, 0.4, 1, 0], [2.4, 1.7, 0.7, 0.05], [-3.4, -1.2, 0.5, 0.14], [1.3, -2.8, 0.85, 0.2], [-1.9, 3.3, 0.4, 0.3], [3.9, -0.7, 0.6, 0.4]];
 const FOV = 40, RAD = Math.PI / 180;
@@ -34,10 +34,11 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   } catch { throw new Error('webgl-unavailable'); }
   const ratio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(ratio);
 
-  const outdoor = buildOutdoor(THREE, { runway: RUNWAY, layout: runwayLayout(RUNWAY), rich: true }), { scene } = outdoor;
+  const outdoor = buildOutdoor(THREE, { runway: AIRPORT.view, layout: runwayLayout(AIRPORT.view), airport: AIRPORT.real, rich: true }), { scene } = outdoor;
   scene.add(new HemisphereLight(0xe6f1ff, 0x75805a, 1.75));
   const sun = new DirectionalLight(0xfff3dd, 2.6); sun.position.set(SUN[0], SUN[1], SUN[2]); scene.add(sun);
-  const field = new Group(), sock = buildWindsock(THREE); field.rotation.y = -RUNWAY.hdg * RAD; sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.add(sock.group); outdoor.add(field);
+  let airport = AIRPORT.id;
+  const field = new Group(), sock = buildWindsock(THREE); field.rotation.y = -AIRPORT.view.hdg * RAD; sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.add(sock.group); outdoor.add(field);
   const shadow = buildShadow(THREE, OUTLINE_172, SUN, 1.4), smoke = buildSmoke(THREE, 32), dust = buildSmoke(THREE, 96, [0.5, 0.44, 0.33, 0.5]); outdoor.add(shadow.mesh); outdoor.add(smoke); outdoor.add(dust);
   const body = new Group(), model = buildC172(THREE, SUN); body.rotation.order = 'YXZ'; body.add(model); scene.add(body);
 
@@ -50,9 +51,9 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   function place(s, p, dt) {
     // Another start: the camera goes straight to its place.
     if (s.t < seen) { trail = null; drag.yaw = drag.pitch = turned.yaw = turned.pitch = 0; } seen = s.t;
-    const drop = groundDrop(s); let look = 0;
+    const drop = levelDrop(s), above = groundDrop(s); let look = 0;
     if (camera === 'tower') {
-      const t = towerPosition(); off[0] = t.x - s.x; off[1] = t.z - drop; off[2] = -(t.y - s.y); tower = true;
+      const t = towerPosition(), [tx, ty] = toTrue(t.x, t.y); off[0] = tx - s.x; off[1] = t.z - drop; off[2] = -(ty - s.y); tower = true;
       // From kilometres away the near plane goes out too, or the depth buffer cannot tell the parts of the aeroplane apart.
       const dist = Math.hypot(off[0], off[1], off[2]); cam.fov = towerFov(dist); cam.near = Math.min(90, Math.max(0.5, dist * 0.1)); // the sky is a sphere of 100 m
     } else {
@@ -63,9 +64,9 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
       // The heading of the camera follows late, so a turn is seen before the picture comes round.
       trail = trail === null || reduced ? s.hdg : trail + angleDelta(trail, s.hdg) * damp(dt, 0.7);
       // A little further away in a steep bank, when the wing comes towards the camera.
-      const back = 1 + 0.25 * Math.sin(p.roll) ** 2, eye = swing(/** @type {any} */ (at.map((v) => v * back)), turned.yaw, turned.pitch), o = cameraOffset([eye[0], eye[1], eye[2] + focus], trail); off[0] = o[0]; off[1] = Math.max(o[1], 0.6 - drop); off[2] = o[2]; cam.fov = FOV; // never under the ground
+      const back = 1 + 0.25 * Math.sin(p.roll) ** 2, eye = swing(/** @type {any} */ (at.map((v) => v * back)), turned.yaw, turned.pitch), o = cameraOffset([eye[0], eye[1], eye[2] + focus], trail); off[0] = o[0]; off[1] = Math.max(o[1], 0.6 - above); off[2] = o[2]; cam.fov = FOV; // never under the ground
     }
-    const lift = liftOut(p, drop), mid = rotate([0, 0, -look], p);
+    const lift = liftOut(p, above), mid = rotate([0, 0, -look], p);
     cam.updateProjectionMatrix(); body.position.set(-off[0], lift - off[1], -off[2]); cam.lookAt(target.set(mid[0] - off[0], 0.3 + lift + mid[1] - off[1], mid[2] - off[2]));
     outdoor.setEye(s.x + off[0], s.y - off[2], drop + off[1], cam.fov, height);
   }
@@ -73,7 +74,8 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 0; last = now;
-    const s = getState(), p = poseFrom(s), going = !s.paused && !s.crashed, run = going ? dt : 0; clock += run;
+    if (airport !== AIRPORT.id) { airport = AIRPORT.id; outdoor.place(AIRPORT.view, runwayLayout(AIRPORT.view), AIRPORT.real); field.rotation.y = -AIRPORT.view.hdg * RAD; trail = null; }
+    const s = asSeen(getState()), p = poseFrom(s), going = !s.paused && !s.crashed, run = going ? dt : 0; clock += run;
     // After a crash the aeroplane comes to rest almost level, behind the dust.
     if (s.crashed) { wreck += (1 - wreck) * (reduced ? 1 : damp(dt, 0.3)); since += dt; const rest = (/** @type {number} */ v, /** @type {number} */ most) => v + (Math.max(-most, Math.min(most, v)) - v) * wreck; p.pitch = rest(p.pitch, 0.12); p.roll = rest(p.roll, 0.02); } else wreck = since = 0;
     body.rotation.set(p.pitch, p.yaw, p.roll);
@@ -85,10 +87,11 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
     if (!s.crashed) hit = []; else if (!hit.length) { contacts = []; hit = DUST.map(([x, y, strength, late]) => ({ t: s.t + late, x: s.x + x, y: s.y + y, vx: 0, vy: 0, strength })); }
     place(s, p, dt);
     setC172Controls(model, { aileron: s.yoke.roll, elevator: s.yoke.pitch, rudder: s.rudder, flaps: s.flaps, rpm: s.crashed ? 0 : s.rpm, dt: run, roll: s.onGround ? s.gs * KT * run : 0, t: clock, landing: s.agl < 1000, pxPerRad: height / (2 * Math.tan((cam.fov * RAD) / 2)) });
-    shadow.set(s.x, s.y, groundDrop(s) - GEAR_M, s.hdg, -p.roll / RAD, p.pitch / RAD);
+    // The shadow lies on the level of the runway: over other ground there is none.
+    shadow.mesh.visible = Math.abs(levelDrop(s) - groundDrop(s)) < 1; shadow.set(s.x, s.y, groundDrop(s) - GEAR_M, s.hdg, -p.roll / RAD, p.pitch / RAD);
     const wind = { x: -Math.sin(s.wind.dir * RAD) * s.wind.kt * KT, y: -Math.cos(s.wind.dir * RAD) * s.wind.kt * KT };
     smoke.userData.update(contacts, s.t, wind); dust.userData.update(hit, s.t + since, wind);
-    sock.set(s.wind, RUNWAY.hdg);
+    sock.set(s.wind, AIRPORT.view.hdg);
     renderer.render(scene, cam);
     frames++;
   }

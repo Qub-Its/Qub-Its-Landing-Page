@@ -4,12 +4,15 @@
 import { createInitialState } from './schema.js';
 import * as sim from './sim.js';
 import { applyScenario, SCENARIO_LIST, setCrosswind, windById, WINDS } from './scenarios.js';
+import { AIRPORT, AIRPORT_LIST, knownAirport, setAirport, setGround } from './world.js';
+import { createTerrain, loadPicture, terrainUrl } from '../../shared/world/terrain.js';
+import { offset } from '../../shared/world/airports.js';
 import { blend, FIELDS, snapshot } from './interp.js';
 import { applyInput, createApplied } from './input-profile.js';
 
 const DT = 1 / 60, MAX_STEPS = 4, SETTINGS_KEY = 'qubits.c172.settings.v1';
 export const SCENARIOS = SCENARIO_LIST;
-export { WINDS };
+export { AIRPORT_LIST, WINDS };
 
 const live = applyScenario(createInitialState(), 'cruise');
 /** Reactive mirror of the state. */
@@ -23,11 +26,11 @@ export const displayed = new Proxy(flight, { get: (t, k) => (SHOWN.has(/** @type
 /** auto = the instructor has the controls; padLost = the controller in use has been unplugged. */
 export const control = $state({ auto: false, padLost: false });
 
-/** @returns {{ autoRudder: boolean, readouts: boolean, baroUnit: 'inHg'|'hPa', wind: string, sound: boolean }} */
+/** @returns {{ autoRudder: boolean, readouts: boolean, baroUnit: 'inHg'|'hPa', wind: string, airport: string, sound: boolean }} */
 function loadSettings() {
   let o = /** @type {any} */ ({}); // the figures are shown by default where the dials are small
   try { o = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') ?? {}; } catch { /* storage unavailable or damaged: defaults */ }
-  return { autoRudder: o.autoRudder !== false, readouts: o.readouts ?? matchMedia('(max-width: 700px)').matches, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg', wind: windById(o.wind).id, sound: o.sound === true };
+  return { autoRudder: o.autoRudder !== false, readouts: o.readouts ?? matchMedia('(max-width: 700px)').matches, baroUnit: o.baroUnit === 'hPa' ? 'hPa' : 'inHg', wind: windById(o.wind).id, airport: knownAirport(o.airport), sound: o.sound === true };
 }
 export const settings = $state(loadSettings());
 live.autoRudder = flight.autoRudder = settings.autoRudder;
@@ -93,9 +96,21 @@ export function stop() { running = false; cancelAnimationFrame(raf); document.re
 
 /** Restarts the timing and the blend after the state has been replaced. */
 export function resync() { acc = 0; last = 0; snapshot(live, prev); snapshot(live, cur); publish(); }
-/** Replaces the state: `fn` writes on the simulation itself, and may turn the automatic rudder off. @param {(s: typeof live) => void} fn */
-export function setUp(fn) { live.paused = false; live.autoRudder = settings.autoRudder; fn(live); input?.release(); applied = createApplied(); control.padLost = false; resync(); }
-export function loadScenario(/** @type {string} */ id) { setUp((s) => { applyScenario(s, id); setCrosswind(s, windById(settings.wind).cross); }); }
+const asked = new Set();
+/** The hills of a real airport are solid once its picture arrives; the flight does not wait for it. @param {string} id */
+function loadGround(id) {
+  const real = AIRPORT_LIST.find((a) => a.id === id)?.real, url = terrainUrl(id);
+  if (!real?.site || !url || asked.has(id)) return;
+  asked.add(id); const [ox, oy] = offset(real.site.ref, /** @type {any} */ (real.runway)), h = (real.runway.hdg * Math.PI) / 180;
+  loadPicture(url).then(({ px }) => {
+    const t = createTerrain(px, 4, id);
+    // Some private browsing modes change the pixels a page reads: then the level runway is not level.
+    if ([0, 0.5, 1].every((k) => Math.abs(t.height(ox + k * real.runway.lengthM * Math.sin(h), oy + k * real.runway.lengthM * Math.cos(h))) < 2)) setGround(id, (x, y) => t.height(x + ox, y + oy));
+  }).catch(() => asked.delete(id));
+}
+/** Replaces the state: `fn` writes on the simulation itself, and may turn the automatic rudder off. @param {(s: typeof live) => void} fn @param {string} [airport] the lessons and manoeuvres use the practice runway */
+export function setUp(fn, airport = 'SQ01') { if (airport !== AIRPORT.id) setAirport(airport); loadGround(airport); live.paused = false; live.autoRudder = settings.autoRudder; fn(live); input?.release(); applied = createApplied(); control.padLost = false; resync(); }
+export function loadScenario(/** @type {string} */ id) { setUp((s) => { applyScenario(s, id); setCrosswind(s, windById(settings.wind).cross); }, settings.airport); }
 export function pause(/** @type {boolean} */ on) { live.paused = on; if (!on) control.padLost = false; input?.release(); last = 0; publish(); }
 export function togglePause() { pause(!live.paused); }
 /** Called after every step with the simulation itself. @param {(s: typeof live, dt: number) => void} fn @returns {() => void} */

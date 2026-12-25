@@ -123,13 +123,15 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 
 ## Real airports (landing simulator)
 
-- Free flight in `src/labs/ldg/` can be flown at the fictional SQ07 or at real runways: KSFO 28R, KJFK 31L, KSAN 27. Lessons always use SQ07. Test URL: `?airport=KSFO` (with `?scenario=`, `?autopilot=1`, `?debug`).
+- Free flight in `src/labs/ldg/` can be flown at the fictional SQ07 or at real runways: KSFO 28R, KJFK 31L, KSAN 27, MROC 07. Lessons always use SQ07. Test URL: `?airport=KSFO` (with `?scenario=`, `?autopilot=1`, `?debug`).
 - `src/labs/shared/world/airports.js` is the catalogue. Its numbers are in `airports.data.js`, written by `scripts/import-airports.mjs` from the FAA CIFP file (28-day cycles); do not edit them by hand. `Runway.hdg` is the true course; displays show `magnetic(hdg, runway)`.
 - `src/labs/shared/world/terrain/*.png` (sea near, sea far, height) come from `scripts/build-airport-terrain.mjs`; `terrain.js` reads them. One picture is loaded, only when its airport is chosen.
 - `src/labs/shared/three/site.js` draws sea, hills, city and the other runways; `outdoor.js` `place(runway, layout, airport)` swaps airports. Houses, terminal and towers are approximate.
 - `RUNWAY` in `ldg/lib/sim.js` keeps its identity; change it with `setRunway()`. Scenario winds are written for course 070 and turned with the runway; touchdown bands move with `aimM`. Best results use the key `KSFO:final3`; SQ07 keeps the plain scenario id.
 - Radio altitude is the height above the runway, also over hills.
 - The page's legal note must keep the FAA date, the USGS credit and "not for navigation".
+- Costa Rica (MROC here; MRPV 10 in the C172, `LIGHT_AIRPORTS`): numbers are typed by hand in `airports-cr.data.js` from the Costa Rican AIP (`AIP_AMENDMENT`, `AIP_EFFECTIVE`; index https://www.cocesna.org/aipca/history.html). To renew, compare runway names, thresholds, elevations and frequencies, then change the amendment. No reuse terms were found: restate facts, never copy charts or text. `CrNotice.svelte` (text in `cr-notice.js`) must be visible wherever one of these airports is chosen; this is the owner's condition.
+- Airports with `RELIEF` in `terrain.js` store signed heights around the runway and draw all the land from them (valleys below the runway). `rural`, `taxi`, `grass`, `clear`, `hangars` and `hall` in `airports.js` shape the surroundings. The runway itself is level; the MROC text says so.
 - Check: `node scripts/check-airports.mjs`.
 
 ## Published Departures (737 MAX takeoff)
@@ -147,6 +149,7 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 `/labs/c172-trainer/` is a Svelte 5 page (Vite entry `labs/c172-trainer/index.html` → `src/labs/c172/`): a hand-flown Cessna 172S with the analogue panel, lessons and graded manoeuvres. Docs: spec `docs/superpowers/specs/2026-12-24-c172-simulator-design.md`, plan `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
 
 - Model (pure JS, `lib/`): `aircraft.js` holds every number; `sim.js` (`step` at 1/60 s, setters, `trimFor`), `world.js` (fictional SQ01, runway 09), `scenarios.js`, `instructor.js` (flies the demos through the same setters as the visitor), `maneuvers.js`, `outside.js` (windshield projection), `layout.js` (panel geometry and scales), `input-profile.js`. A state with `crashed` set stops time.
+- Airport: free flight can use MRPV (`settings.airport`, `?airport=MRPV`); lessons and manoeuvres always go back to SQ01 (`setUp`). `AIRPORT`, `RUNWAY` and `PATTERN` in `world.js` keep their identity, change them with `setAirport()`. The simulation always flies in SQ01's frame (runway 09): `toTrue`, `asSeen` and `compass` turn it to the real one for maps and dials. `groundFt` gives the relief; hitting it is the crash `'hill'`. Check: `check-c172-airport.mjs`.
 - Store: `lib/flight.svelte.js` steps a plain object and mirrors it to `flight` (reactive) once per frame; views draw `displayed` (render-interpolated). Never write to the mirror: use the exported functions. `onTick` passes the simulation object itself. `lib/maneuver.svelte.js` is the manoeuvre session on top of the shared run engine `src/labs/shared/maneuvers/run.js`.
 - Input: keyboard, controllers and the on-screen pad all go through `src/labs/shared/input/` (`C172_PROFILE` changes the defaults; airliner actions are unbound). The yoke gets lighter with speed and reaches full travel when held.
 - Panel: `components/panel/` are pure SVG views in one 960 × 640 drawing; clickable parts carry `data-part` (text in `content/parts.js`), outlines in `layout.js` `outlineOf`.

@@ -3,6 +3,7 @@
   import { SCENARIO_LIST } from '../lib/scenarios.js';
   import { AIRPORTS } from '../../shared/world/airports.js';
   import { activeAirport, chooseAirport, chooseScenario, fly, lookUp, session, setRudderAssist, showLessons } from '../lib/session.svelte.js';
+  import CrNotice from '../../shared/world/CrNotice.svelte';
   import ControlsHelp from './ControlsHelp.svelte';
   import Lessons from './Lessons.svelte';
   let { t, lang, coarse, onhelp, onguide } = $props();
@@ -22,6 +23,7 @@
   {/each}
 </fieldset>
 <p>{activeAirport().text[lang]}{#if activeAirport().icao}{' '}{t.runwayFacts(activeAirport().runway.lengthM)}{/if}</p>
+{#if activeAirport().source === 'aip-cr'}<CrNotice {lang} />{/if}
 <fieldset class="scenarios">
   <legend>{t.scenarios}</legend>
   {#each list as s (s.id)}

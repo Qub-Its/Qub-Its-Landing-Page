@@ -7,6 +7,7 @@
   import { toggleSound } from '../lib/sound.svelte.js';
   import { VIEW_IDS } from '../lib/deck-pose.js';
   import { UI } from '../i18n.js';
+  import { scenarioName } from '../lib/scenarios.js';
 
   /** @type {{ lang: 'es'|'en', view: keyof typeof import('../lib/deck-pose.js').VIEWS, alarm: string, onview: (id: any) => void, onscenario: (id: string) => void, onclose: () => void, onreset: () => void, onfail: () => void,
    *   strip: import('svelte').Snippet, over: import('svelte').Snippet, figures: import('svelte').Snippet, controls: import('svelte').Snippet }} */
@@ -64,7 +65,7 @@
         {#each VIEW_IDS as id}<button type="button" class="btn" data-view={id} aria-pressed={view === id} onclick={() => onview(id)}>{t.cockpitView[id]}</button>{/each}
       </div>
       <select class="btn" aria-label={t.scenario} value={flight.scenario} onchange={(e) => { onscenario(e.currentTarget.value); e.currentTarget.blur(); }}>
-        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{sc.name[lang]}</option>{/each}
+        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{scenarioName(sc, lang, flight.airport)}</option>{/each}
       </select>
       <button type="button" class="btn" data-hands aria-pressed={hands} onclick={() => (hands = !hands)}>{t.controls}</button>
       <button type="button" class="btn" data-sound aria-pressed={settings.sound} title={t.soundTitle} onclick={toggleSound}>{settings.sound ? t.soundOn : t.soundOff}</button>

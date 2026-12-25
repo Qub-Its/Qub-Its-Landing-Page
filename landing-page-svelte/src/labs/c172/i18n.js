@@ -10,7 +10,7 @@ const n = (/** @type {number} */ v, lang) => Math.round(v).toLocaleString(lang =
 
 export const UI = {
   es: {
-    plate: 'LABS', title: 'Simulador C172', subtitle: 'Cessna 172 con panel analógico · datos ficticios',
+    plate: 'LABS', title: 'Simulador C172', subtitle: 'Cessna 172 con panel analógico · datos simplificados',
     explain: '? Modo explicar', explainTitle: 'Cuando está activo, tocar un instrumento o un mando lo explica', glossary: 'Glosario', guide: 'Guía', lessons: 'Lecciones', maneuvers: 'Maniobras', feedback: 'Feedback',
     back: '← Labs', backHref: '/labs/', g1000Link: 'G1000 →', g1000Href: '/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/labs/e6b-trainer/',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/c172-trainer/',
@@ -28,10 +28,10 @@ export const UI = {
     // controls
     controls: 'Mandos', yoke: 'Cuernos', yokePad: 'Cuernos: arrastra o usa las flechas del teclado', yokeHint: 'Abajo, morro arriba. Al soltar vuelve al centro.', push: 'EMPUJAR', pull: 'TIRAR', throttle: 'Gases', trim: 'Compensador', trimDownBtn: 'Compensar morro abajo', trimUpBtn: 'Compensar morro arriba', flaps: 'Flaps', brake: 'Frenos', mixture: 'Mezcla: rica', rudder: 'Pedales', rudderL: 'IZQ', rudderR: 'DCHA', rudderValue: (v) => (v ? `${Math.abs(v)} % ${v < 0 ? 'izquierda' : 'derecha'}` : 'centrados'), rudderLocked: '(apagado en este ejercicio)', rudderCrooked: (d) => `tocaste ${n(d, 'es')}° cruzado`,
     wind: 'Viento', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundTitle: 'Motor, aire, aviso de pérdida y ruedas (tecla M)',
-    scenario: 'Situación', pause: 'Pausa', resume: 'Reanudar', reset: 'Reiniciar', settings: 'Ajustes', autoRudder: 'Timón automático', readouts: 'Lecturas digitales', baroUnit: 'Altímetro en hPa', demoFlying: 'Vuela el instructor',
+    airport: 'Aeropuerto', notNav: 'Datos reales simplificados, sin garantía: no sirven para navegar.', scenario: 'Situación', pause: 'Pausa', resume: 'Reanudar', reset: 'Reiniciar', settings: 'Ajustes', autoRudder: 'Timón automático', readouts: 'Lecturas digitales', baroUnit: 'Altímetro en hPa', demoFlying: 'Vuela el instructor',
     padLost: 'Mando desconectado: simulación en pausa',
-    crashed: { hard: 'Impacto contra el suelo', nose: 'Tocaste con la rueda de morro', off: 'Fuera de la pista', stallGround: 'Pérdida cerca del suelo' },
-    crashedTip: { hard: 'Bajabas a demasiada velocidad vertical. Empieza la recogida a unos 20 ft y corta la potencia.', nose: 'Sube el morro poco a poco antes de tocar: las ruedas principales van primero.', off: 'En el suelo, mantén el eje con ← y →, o con los pedales (Q y E) si llevas el timón tú. En el aire, alinéate antes de llegar.', stallGround: 'Te quedaste sin velocidad. En final, no bajes de 60 kt.' },
+    crashed: { hard: 'Impacto contra el suelo', nose: 'Tocaste con la rueda de morro', off: 'Fuera de la pista', hill: 'Chocaste con el terreno', stallGround: 'Pérdida cerca del suelo' },
+    crashedTip: { hard: 'Bajabas a demasiada velocidad vertical. Empieza la recogida a unos 20 ft y corta la potencia.', nose: 'Sube el morro poco a poco antes de tocar: las ruedas principales van primero.', off: 'En el suelo, mantén el eje con ← y →, o con los pedales (Q y E) si llevas el timón tú. En el aire, alinéate antes de llegar.', hill: 'Aquí el suelo sube y baja. Gana altura antes de acercarte a las montañas y no bajes a los valles.', stallGround: 'Te quedaste sin velocidad. En final, no bajes de 60 kt.' },
     landed: { smooth: 'Toma suave', firm: 'Toma firme', hard: 'Toma dura' }, landedAt: (vs, m) => `${n(vs, 'es')} ft/min, a ${n(m, 'es')} m del umbral`,
     again: 'Reintentar',
     // lessons
@@ -46,10 +46,10 @@ export const UI = {
     manPct: (p) => `${p} % del tiempo dentro de tolerancia en el peor eje`, manLost: (ft) => `${n(ft, 'es')} ft perdidos`, manClean: 'Sin salir de tolerancias. Prueba a ocultar el barrido y repetirla.', manChart: (axis, pct, worst, unit) => `${axis}: ${pct} % dentro de tolerancia, peor desviación ${worst} ${unit}`, manChartNote: 'Desviación respecto al objetivo. Franja verde: tolerancia. Zonas claras: tramos que puntúan.',
     axis: { alt: 'Altitud', ias: 'Velocidad', hdg: 'Rumbo', bank: 'Alabeo', vs: 'Vertical' },
     glSearch: 'Buscar término', glEmpty: 'Sin resultados.', terms: (a, b) => (a === b ? `${b} términos` : `${a} de ${b} términos`),
-    disclaimer: 'Datos ficticios. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Cessna, Textron Aviation ni a ningún fabricante. “Cessna 172”, “C172” y “Skyhawk” se usan solo como referencia nominativa.',
+    disclaimer: 'Los datos del avión y la pista de práctica son ficticios. El aeropuerto real usa datos simplificados del AIP de Costa Rica, sin garantía: no sirven para navegar. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Cessna, Textron Aviation ni a ningún fabricante. “Cessna 172”, “C172” y “Skyhawk” se usan solo como referencia nominativa.',
   },
   en: {
-    plate: 'LABS', title: 'C172 Simulator', subtitle: 'Cessna 172 with the analogue panel · fictional data',
+    plate: 'LABS', title: 'C172 Simulator', subtitle: 'Cessna 172 with the analogue panel · simplified data',
     explain: '? Explain mode', explainTitle: 'When on, tapping an instrument or a control explains it', glossary: 'Glossary', guide: 'Guide', lessons: 'Lessons', maneuvers: 'Manoeuvres', feedback: 'Feedback',
     back: '← Labs', backHref: '/en/labs/', g1000Link: 'G1000 →', g1000Href: '/en/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/en/labs/e6b-trainer/',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/c172-trainer/',
@@ -65,10 +65,10 @@ export const UI = {
     rAlt: 'Altitude', rIas: 'Airspeed', rHdg: 'Heading', rVs: 'Vertical', rRpm: 'Engine',
     controls: 'Controls', yoke: 'Yoke', yokePad: 'Yoke: drag or use the arrow keys', yokeHint: 'Down is nose up. It centres when released.', push: 'PUSH', pull: 'PULL', throttle: 'Throttle', trim: 'Trim', trimDownBtn: 'Trim nose down', trimUpBtn: 'Trim nose up', flaps: 'Flaps', brake: 'Brakes', mixture: 'Mixture: rich', rudder: 'Pedals', rudderL: 'LEFT', rudderR: 'RIGHT', rudderValue: (v) => (v ? `${Math.abs(v)}% ${v < 0 ? 'left' : 'right'}` : 'centred'), rudderLocked: '(off in this exercise)', rudderCrooked: (d) => `you touched down ${n(d, 'en')}° crooked`,
     wind: 'Wind', soundOn: 'Sound: on', soundOff: 'Sound: off', soundTitle: 'Engine, air, stall warning and wheels (M key)',
-    scenario: 'Situation', pause: 'Pause', resume: 'Resume', reset: 'Reset', settings: 'Settings', autoRudder: 'Automatic rudder', readouts: 'Digital readouts', baroUnit: 'Altimeter in hPa', demoFlying: 'The instructor is flying',
+    airport: 'Airport', notNav: 'Real data, simplified and with no warranty: not for navigation.', scenario: 'Situation', pause: 'Pause', resume: 'Resume', reset: 'Reset', settings: 'Settings', autoRudder: 'Automatic rudder', readouts: 'Digital readouts', baroUnit: 'Altimeter in hPa', demoFlying: 'The instructor is flying',
     padLost: 'Controller disconnected: simulation paused',
-    crashed: { hard: 'Ground impact', nose: 'Nose wheel touched first', off: 'Off the runway', stallGround: 'Stalled near the ground' },
-    crashedTip: { hard: 'You were sinking too fast. Start the flare at about 20 ft and close the throttle.', nose: 'Raise the nose little by little before touching down: the main wheels go first.', off: 'On the ground, keep to the centre line with ← and →, or with the pedals (Q and E) when you handle the rudder. In the air, line up before you get there.', stallGround: 'You ran out of speed. On final, do not go below 60 kt.' },
+    crashed: { hard: 'Ground impact', nose: 'Nose wheel touched first', off: 'Off the runway', hill: 'You flew into the terrain', stallGround: 'Stalled near the ground' },
+    crashedTip: { hard: 'You were sinking too fast. Start the flare at about 20 ft and close the throttle.', nose: 'Raise the nose little by little before touching down: the main wheels go first.', off: 'On the ground, keep to the centre line with ← and →, or with the pedals (Q and E) when you handle the rudder. In the air, line up before you get there.', hill: 'Here the ground rises and falls. Climb before you get close to the mountains and do not go down into the valleys.', stallGround: 'You ran out of speed. On final, do not go below 60 kt.' },
     landed: { smooth: 'Smooth touchdown', firm: 'Firm touchdown', hard: 'Hard touchdown' }, landedAt: (vs, m) => `${n(vs, 'en')} ft/min, ${n(m, 'en')} m past the threshold`,
     again: 'Try again',
     levels: 'Levels', levelsNote: 'All levels are open. Each lesson puts the aeroplane where it is needed.', progressNote: 'Your progress is stored only in this browser.', level: (i) => `Level ${i}`, taskOf: (i, k) => `Lesson ${i} of ${k}`,
@@ -81,7 +81,7 @@ export const UI = {
     manPct: (p) => `${p}% of the time within tolerance on the worst axis`, manLost: (ft) => `${n(ft, 'en')} ft lost`, manClean: 'Never out of tolerance. Try hiding the scan and flying it again.', manChart: (axis, pct, worst, unit) => `${axis}: ${pct}% within tolerance, worst deviation ${worst} ${unit}`, manChartNote: 'Deviation from the target. Green band: tolerance. Lighter areas: graded segments.',
     axis: { alt: 'Altitude', ias: 'Airspeed', hdg: 'Heading', bank: 'Bank', vs: 'Vertical' },
     glSearch: 'Search terms', glEmpty: 'No results.', terms: (a, b) => (a === b ? `${b} terms` : `${a} of ${b} terms`),
-    disclaimer: 'Fictional data. This simulator is not for real flight training and is not affiliated with Cessna, Textron Aviation or any manufacturer. “Cessna 172”, “C172” and “Skyhawk” are used only as nominative references.',
+    disclaimer: 'The aircraft data and the practice runway are fictional. The real airport uses simplified data from the AIP of Costa Rica, with no warranty: not for navigation. This simulator is not for real flight training and is not affiliated with Cessna, Textron Aviation or any manufacturer. “Cessna 172”, “C172” and “Skyhawk” are used only as nominative references.',
   },
 };
 

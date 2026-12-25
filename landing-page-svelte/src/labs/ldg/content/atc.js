@@ -73,7 +73,8 @@ const REAL = [
 
 /** Everything that can be heard on the approach to a runway. @param {Runway} rw */
 export function frequency(rw) {
-  const practice = rw.id === AIRPORTS[0].runway.id, say = sayRunway(rw.id);
+  // Not by its number: San José has a runway 07 too.
+  const practice = rw.lat === undefined, say = sayRunway(rw.id);
   return {
     clearances: unique(WINDS.map((w) => clearance(rw, w))),
     readback: /** @type {Line} */ ({ id: `${rw.id}-readback`, by: 'copilot', say: `Cleared to land, runway ${say}, Qubit three two zero.`, es: `Autorizados a aterrizar, pista ${rw.id}, Qubit 320`, en: `Cleared to land, runway ${rw.id}, Qubit 320` }),

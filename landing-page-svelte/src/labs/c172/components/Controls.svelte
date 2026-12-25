@@ -2,15 +2,16 @@
   // Controls of the aeroplane: yoke pad, throttle, trim, flaps, brakes and pedals, plus the situation picker and settings.
   // The pad and the hold buttons write the shared input layer's pointer state; the keyboard and controllers never pass here.
   import { onDestroy } from 'svelte';
-  import { control, flight, SCENARIOS, saveSettings, setAutoRudder, setFlaps, setThrottle, settings, togglePause, WINDS } from '../lib/flight.svelte.js';
+  import { AIRPORT_LIST, control, flight, SCENARIOS, saveSettings, setAutoRudder, setFlaps, setThrottle, settings, togglePause, WINDS } from '../lib/flight.svelte.js';
   import { FLAPS } from '../lib/aircraft.js';
   import { outlineOf } from '../lib/layout.js';
   import { PARTS } from '../content/parts.js';
   import { UI } from '../i18n.js';
+  import { scenarioName } from '../lib/scenarios.js';
 
   /** @type {{ lang: 'es'|'en', pointer: ReturnType<typeof import('../../shared/input/input.js').createInput>['pointerState'], explain: boolean, highlight: string|null,
-   *   onpart: (id: string) => void, pedals: boolean, onscenario: (id: string) => void, onwind: (id: string) => void, onreset: () => void }} */
-  let { lang, pointer, explain, highlight, onpart, pedals, onscenario, onwind, onreset } = $props();
+   *   onpart: (id: string) => void, pedals: boolean, onscenario: (id: string) => void, onwind: (id: string) => void, onairport: (id: string) => void, onreset: () => void }} */
+  let { lang, pointer, explain, highlight, onpart, pedals, onscenario, onwind, onairport, onreset } = $props();
   const t = $derived(UI[lang]);
   /** The wind that blows now, which a lesson may have set. */
   const wind = $derived(WINDS.find((w) => Math.abs(w.cross) === flight.wind.kt && (w.cross === 0 || w.cross < 0 === (flight.wind.dir === 0)))?.id ?? 'calm');
@@ -100,9 +101,14 @@
   </div>
 
   <div class="c-admin">
+    <label class="sel"><span class="lbl">{t.airport}</span>
+      <select data-airport value={flight.airport} onchange={(e) => { onairport(e.currentTarget.value); e.currentTarget.blur(); }}>
+        {#each AIRPORT_LIST as a (a.id)}<option value={a.id}>{a.name[lang]}</option>{/each}
+      </select></label>
+    {#if flight.airport !== 'SQ01'}<p class="small not-nav">{t.notNav}</p>{/if}
     <label class="sel"><span class="lbl">{t.scenario}</span>
       <select value={flight.scenario} onchange={(e) => { onscenario(e.currentTarget.value); e.currentTarget.blur(); }}>
-        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{sc.name[lang]}</option>{/each}
+        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{scenarioName(sc, lang, flight.airport)}</option>{/each}
       </select></label>
     <label class="sel"><span class="lbl">{t.wind}</span>
       <select data-wind value={wind} onchange={(e) => { onwind(e.currentTarget.value); e.currentTarget.blur(); }}>

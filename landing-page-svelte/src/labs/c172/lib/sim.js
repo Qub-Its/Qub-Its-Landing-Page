@@ -7,7 +7,7 @@ import {
   ALPHA0, ALPHA_STALL, BETA_MAX, CD0, CD_FLAP, CD_IDLE_PROP, CD_SLIP, FLAP_TRIM, FLAPS, FT, G, K_INDUCED, KT, MASS_KG, MU_BRAKE, MU_ROLL, RHO0, RPM,
   THRUST_FULL, TOUCHDOWN, TRIM_ALPHA, V, VS_BY_FLAP, WEIGHT_N, WING_M2, YOKE_ALPHA, YOKE_PULL_EXTRA,
 } from './aircraft.js';
-import { AIRPORT, onRunway, RUNWAY } from './world.js';
+import { AIRPORT, groundFt, onRunway, RUNWAY } from './world.js';
 
 /** @typedef {import('./schema.js').C172State} C172State */
 const RAD = Math.PI / 180, MS_FPM = 60 / FT;
@@ -136,7 +136,7 @@ function fly(s, m, dt, thrust) {
   s.alt = clamp(s.alt + (vs / FT) * dt, -200, 20000);
   s.vs = vs * MS_FPM;
   s.tas = tas / KT; s.ias = s.tas * Math.sqrt(sigma(s.alt));
-  s.agl = s.alt - AIRPORT.elevFt;
+  s.agl = s.alt - AIRPORT.elevFt - groundFt(s.x, s.y);
   s.pitch = clamp(s.fpa + s.aoa * Math.cos(phi), -90, 90);
   if (s.agl <= 0) touch(s, m);
 }
@@ -157,16 +157,18 @@ function moveOver(s, along, dt) {
 }
 
 function touch(s, m) {
+  const ground = groundFt(s.x, s.y);
   const sink = Math.max(0, -s.vs), hit = classifySink(sink, TOUCHDOWN), kind = hit === 'crash' || onRunway(s.x, s.y) ? hit : 'off';
   s.touchdown = { t: s.t, vs: sink, ias: s.ias, pitch: s.pitch, bank: s.bank, crab: angleDiff(s.hdg, RUNWAY.hdg), cross: -s.y, along: s.x, drift: angleDiff(s.track, s.hdg),
     kind: kind === 'smooth' || kind === 'firm' || kind === 'hard' ? (s.pitch < -1 ? 'nose' : kind) : kind };
-  s.alt = AIRPORT.elevFt; s.agl = 0;
+  s.alt = AIRPORT.elevFt + ground; s.agl = 0;
+  if (Math.abs(ground) > 10) { s.touchdown.kind = 'crash'; s.crashed = 'hill'; return; }
   if (s.touchdown.kind === 'crash') { s.crashed = s.stalled ? 'stallGround' : 'hard'; return; }
   if (s.touchdown.kind === 'nose' || s.touchdown.kind === 'off') { s.crashed = s.touchdown.kind; return; }
   if (s.touchdown.kind === 'hard' && s.ias > 1.15 * byFlap(VS_BY_FLAP, s.flaps)) { s.fpa = 2; s.alt += 0.1; s.agl = 0.1; return; }
   s.onGround = true; s.fpa = 0; s.vs = 0; s.g = 1; s.turnRate = 0; m.rollRate = 0; m.fpaRate = 0; m.rolled = 0;
-  const ground = Math.max(0, s.tas - headwind(s)) * KT;
-  m.sx = m.vx - ground * Math.sin(s.hdg * RAD); m.sy = m.vy - ground * Math.cos(s.hdg * RAD);
+  const speed = Math.max(0, s.tas - headwind(s)) * KT;
+  m.sx = m.vx - speed * Math.sin(s.hdg * RAD); m.sy = m.vy - speed * Math.cos(s.hdg * RAD);
 }
 
 function roll(s, m, dt, thrust) {
@@ -217,7 +219,7 @@ export function setBrake(/** @type {C172State} */ s, v) { s.brake = Math.max(0, 
 
 /** Recomputes the derived fields after the state has been written by hand. */
 export function refresh(/** @type {C172State} */ s) {
-  s.agl = Math.max(0, s.alt - AIRPORT.elevFt);
+  s.agl = Math.max(0, s.alt - AIRPORT.elevFt - groundFt(s.x, s.y));
   s.tas = s.ias / Math.sqrt(sigma(s.alt));
   const v = s.tas * KT, gam = s.fpa * RAD, phi = s.bank * RAD;
   if (!s.onGround) {
