@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ITEMS } from '../src/labs/shared/overhead737/panel.js';
 import { PARTS as es } from '../src/labs/shared/overhead737/content/es.js';
 import { PARTS as en } from '../src/labs/shared/overhead737/content/en.js';
-import { TEXT } from '../src/labs/tko/content/overhead.js';
+import { TEXT } from '../src/labs/shared/overhead737/content/ui.js';
 
 let passed = 0, failed = 0;
 function check(name, fn) { try { const note = fn(); passed++; console.log(`  ok   ${name}${note ? `  [${note}]` : ''}`); } catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.message}`); } }

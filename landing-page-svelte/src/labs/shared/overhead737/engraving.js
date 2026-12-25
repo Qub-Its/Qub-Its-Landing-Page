@@ -12,6 +12,9 @@ const INK = { dark: '#1a2126', light: '#f2f5f5' }, PLATE = { back: '#39444d', da
 /** Lit lights: background and letters. */
 export const LIT = { amber: ['#a86200', '#ffe9b8'], blue: ['#1766b0', '#dff1ff'], green: ['#12813f', '#dcffe6'], white: ['#c9d1d3', '#14191c'] };
 const DEG = Math.PI / 180;
+/** Colours of the letters on paper: bright on the dark lights, dark on the white ones. */
+const PAPER = { amber: ['#ffb84d', '#8a5200'], blue: ['#7cc0ff', '#0b4f96'], green: ['#5fe08f', '#0b6b33'], white: ['#ffffff', '#111111'] };
+/** @typedef {{ names?: boolean, ink?: boolean, paper?: boolean }} Look  names: labels and positions; ink: white plates that save ink; paper: the lights keep the colour of their letters */
 
 /** Angles of the positions of a rotary control, deg clockwise from the top. @param {number} n */
 export function dialAngles(n) { const step = Math.min(42, 280 / Math.max(1, n - 1)); return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step); }
@@ -20,31 +23,32 @@ const text = (/** @type {string} */ s, /** @type {number} */ x, /** @type {numbe
 const lines = (/** @type {string} */ s, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size, /** @type {string} */ fill, /** @type {number} */ max) => s.split('\n').map((l, i, all) => text(l, x, y + (i - (all.length - 1) / 2) * size * 1.12, size, fill, 'center', max));
 
 /** @param {import('./panel.js').Item} i centred on (x, y) @param {boolean} lit @returns {Shape[]} */
-export function lampShapes(i, lit, x = i.x, y = i.y) {
-  const [bg, ink] = lit ? LIT[i.color ?? 'amber'] : [GLASS, FAINT];
-  return [{ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 0.7, fill: bg, stroke: '#05070a', sw: 0.5 }, ...lines(i.label, x, y, i.label.includes('\n') ? 2.75 : 3.3, ink, i.w - 1.6)];
+export function lampShapes(i, lit, x = i.x, y = i.y, /** @type {Look} */ o = {}) {
+  const c = i.color ?? 'amber', [bg, ink] = lit ? LIT[c] : o.ink ? ['#ffffff', PAPER[c][1]] : [GLASS, o.paper ? PAPER[c][0] : FAINT];
+  return [{ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 0.7, fill: bg, stroke: o.ink ? ink : '#05070a', sw: 0.5 }, ...o.names === false ? [] : lines(i.label, x, y, i.label.includes('\n') ? 2.75 : 3.3, ink, i.w - 1.6)];
 }
 
-/** Everything fixed on a plate. @param {import('./panel.js').PlateId} plate @returns {Shape[]} */
-export function engraving(plate) {
-  const out = /** @type {Shape[]} */ ([{ t: 'rect', x: 0, y: 0, w: PLATES[plate].w, h: PLATES[plate].h, fill: PLATE.back }]);
+/** Everything fixed on a plate. @param {import('./panel.js').PlateId} plate @param {Look} [o] @returns {Shape[]} */
+export function engraving(plate, o = {}) {
+  const out = /** @type {Shape[]} */ ([{ t: 'rect', x: 0, y: 0, w: PLATES[plate].w, h: PLATES[plate].h, fill: o.ink ? '#ffffff' : PLATE.back }]);
   for (const m of MODULES) {
     if (m.plate !== plate) continue;
-    const ink = m.pale ? INK.dark : INK.light;
-    out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12));
-    for (const [cx, cy] of [[3.6, 3.6], [m.w - 3.6, 3.6], [3.6, m.h - 3.6], [m.w - 3.6, m.h - 3.6]]) out.push({ t: 'circle', x: m.x + cx, y: m.y + cy, r: 1.5, fill: '#8b969b', stroke: '#2a3339', sw: 0.4 });
+    const ink = m.pale || o.ink ? INK.dark : INK.light;
+    out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: o.ink ? '#ffffff' : m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12));
+    if (!o.ink) for (const [cx, cy] of [[3.6, 3.6], [m.w - 3.6, 3.6], [3.6, m.h - 3.6], [m.w - 3.6, m.h - 3.6]]) out.push({ t: 'circle', x: m.x + cx, y: m.y + cy, r: 1.5, fill: '#8b969b', stroke: '#2a3339', sw: 0.4 });
     // The labels go before the lights, so that a long one never crosses a light.
     const own = ITEMS.filter((i) => i.module === m.id);
-    for (const i of own) out.push(...marks(i, ink));
-    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false)); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: GLASS, stroke: '#05070a', sw: 0.6 });
+    for (const i of own) out.push(...marks(i, ink, o));
+    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
   }
   return out;
 }
-/** Label and positions of a control. @param {import('./panel.js').Item} i @param {string} ink @returns {Shape[]} */
-function marks(i, ink) {
-  const out = /** @type {Shape[]} */ ([]), { x, y } = i, S = 3.1, L = 3.6;
+/** Label and positions of a control. @param {import('./panel.js').Item} i @param {string} ink @param {Look} look @returns {Shape[]} */
+function marks(i, ink, look) {
+  const f = (/** @type {string} */ dark) => (look.ink ? '#ffffff' : dark), edge = look.ink ? '#111111' : undefined, out = /** @type {Shape[]} */ ([]), { x, y } = i, S = 3.1, L = 3.6;
   if (i.kind === 'toggle') {
-    out.push({ t: 'circle', x, y, r: 4.4, fill: '#23292d', stroke: '#7d888d', sw: 0.8 });
+    out.push({ t: 'circle', x, y, r: 4.4, fill: f('#23292d'), stroke: edge ?? '#7d888d', sw: look.ink ? 0.4 : 0.8 });
+    if (look.names === false) return out;
     if (i.label) out.push(text(i.label, x, y - (i.across ? 8.6 : 13.2), L, ink));
     (i.positions ?? []).forEach((p, k, all) => {
       if (p === '·') return;
@@ -53,14 +57,34 @@ function marks(i, ink) {
     });
   } else if (i.kind === 'rotary') {
     const r = i.w / 2, all = i.positions ?? [];
-    out.push({ t: 'circle', x, y, r: r * 0.92, fill: '#2b3236' });
+    out.push({ t: 'circle', x, y, r: r * 0.92, fill: f('#2b3236'), stroke: edge, sw: 0.4 });
+    if (look.names === false) return out;
     dialAngles(all.length).forEach((a, k) => {
       const sx = Math.sin(a * DEG), cy = -Math.cos(a * DEG);
       out.push({ t: 'line', x: x + sx * r, y: y + cy * r, x2: x + sx * (r + 1.8), y2: y + cy * (r + 1.8), stroke: ink, sw: 0.5 }, text(all[k], x + sx * (r + 3), y + cy * (r + 3.6), S, ink, Math.abs(sx) < 0.2 ? 'center' : sx > 0 ? 'left' : 'right'));
     });
     if (i.label) out.push(text(i.label, x, y + r + (all.length > 5 ? 5.6 : 4), L, ink));
-  } else if (i.kind === 'dial') { out.push({ t: 'circle', x, y, r: 7, fill: '#2b3236' }, text(i.label, x, y + 11, L, ink)); }
-  else if (i.kind === 'button') { out.push({ t: 'circle', x, y, r: 5, fill: '#1c2125', stroke: '#8b969b', sw: 0.8 }, text(i.label, x, y + 8.4, S, ink)); }
+  } else if (i.kind === 'dial') { out.push({ t: 'circle', x, y, r: 7, fill: f('#2b3236'), stroke: edge, sw: 0.4 }); if (look.names !== false) out.push(text(i.label, x, y + 11, L, ink)); }
+  else if (i.kind === 'button') { out.push({ t: 'circle', x, y, r: 5, fill: f('#1c2125'), stroke: edge ?? '#8b969b', sw: look.ink ? 0.4 : 0.8 }); if (look.names !== false) out.push(text(i.label, x, y + 8.4, S, ink)); }
+  return out;
+}
+
+/** The part of a control that moves, seen from the front. @param {import('./panel.js').Item} i @param {string|number} at @param {boolean} [open] its guard @param {Look} [o] @returns {Shape[]} */
+export function controlShapes(i, at, open = true, o = {}) {
+  const { x, y } = i, n = (i.positions ?? []).indexOf(String(at)), all = i.positions?.length ?? 0, out = /** @type {Shape[]} */ ([]);
+  const body = o.ink ? '#ffffff' : '#343b40', edge = o.ink ? '#111111' : '#0d1114', mark = o.ink ? '#111111' : '#f2f5f5';
+  const pointer = (/** @type {number} */ deg, /** @type {number} */ r, /** @type {number} */ from) => { const s = Math.sin(deg * DEG), c = -Math.cos(deg * DEG); return /** @type {Shape} */ ({ t: 'line', x: x + s * r * from, y: y + c * r * from, x2: x + s * r, y2: y + c * r, stroke: mark, sw: 1.3 }); };
+  if (i.kind === 'toggle') {
+    const d = (all === 2 ? (n ? 1 : -1) : n - 1) * 6, [tx, ty] = i.across ? [x + d, y] : [x, y + d];
+    out.push({ t: 'line', x, y, x2: tx, y2: ty, stroke: o.ink ? '#111111' : '#aeb6ba', sw: o.ink ? 1.4 : 3 }, { t: 'circle', x: tx, y: ty, r: 2.7, fill: o.ink ? '#ffffff' : '#eef1f1', stroke: edge, sw: 0.4 });
+  } else if (i.kind === 'rotary') { const r = i.w * 0.4; out.push({ t: 'circle', x, y, r, fill: body, stroke: edge, sw: 0.5 }, pointer(dialAngles(all)[n] ?? 0, r * 0.95, 0.15)); }
+  else if (i.kind === 'dial') out.push({ t: 'circle', x, y, r: 6, fill: body, stroke: edge, sw: 0.5 }, pointer((Number(at) / Number(i.step)) * 15, 5.6, 0.4));
+  else if (i.kind === 'button') { const pressed = at !== 'out' && n !== 0; out.push({ t: 'circle', x, y, r: pressed ? 3.4 : 4.1, fill: pressed && !o.ink ? '#c9d1d3' : body, stroke: edge, sw: 0.5 }); }
+  if (i.guard) {
+    const colour = i.guardColor === 'red' ? '#c42a20' : o.ink || o.paper ? '#111111' : '#15191c', shut = !open && !o.paper && !o.ink;
+    out.push({ t: 'rect', x: x - 5.4, y: y - 9.4, w: 10.8, h: 18.8, r: 1, stroke: colour, sw: 0.9, ...(shut ? { fill: colour } : {}) });
+    if (shut) for (const q of [-5, 0, 5]) out.push({ t: 'line', x: x - 3.4, y: y + q, x2: x + 3.4, y2: y + q, stroke: '#ffffff40', sw: 0.6 });
+  }
   return out;
 }
 
@@ -118,3 +142,17 @@ export function paint(g, shapes, k, ox = 0, oy = 0) {
   }
   g.restore();
 }
+
+const esc = (/** @type {string} */ s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const no = (/** @type {number} */ v) => String(Math.round(v * 100) / 100);
+/** The same shapes as SVG. @param {Shape[]} shapes @returns {string} */
+export const svg = (shapes) => shapes.map((s) => {
+  if (s.t === 'text') {
+    if (!s.s) return '';
+    const tight = s.max && s.s.length * s.size * 0.62 > s.max ? ` textLength="${no(s.max)}" lengthAdjust="spacingAndGlyphs"` : '';
+    return `<text x="${no(s.x)}" y="${no(s.y + s.size * 0.36)}" font-size="${no(s.size)}" fill="${s.fill}"${s.anchor === 'left' ? '' : ` text-anchor="${s.anchor === 'right' ? 'end' : 'middle'}"`}${tight}>${esc(s.s)}</text>`;
+  }
+  if (s.t === 'line') return `<path d="M${no(s.x)} ${no(s.y)}L${no(s.x2)} ${no(s.y2)}" stroke="${s.stroke}" stroke-width="${no(s.sw)}" stroke-linecap="round"/>`;
+  const look = ` fill="${s.fill ?? 'none'}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${no(s.sw ?? 0.5)}"` : ''}`;
+  return s.t === 'circle' ? `<circle cx="${no(s.x)}" cy="${no(s.y)}" r="${no(s.r)}"${look}/>` : `<rect x="${no(s.x)}" y="${no(s.y)}" width="${no(s.w)}" height="${no(s.h)}"${s.r ? ` rx="${no(s.r)}"` : ''}${look}/>`;
+}).join('');

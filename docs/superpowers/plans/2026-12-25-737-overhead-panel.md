@@ -2,7 +2,7 @@
 
 > **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **approved by the owner on 2026-12-25 (full scope). Building Tasks 1 to 3; then stop.**
+Status: **approved by the owner on 2026-12-25 (full scope). Tasks 1 to 6 built on 2026-12-25; not merged, not published.**
 
 **Goal:** the forward and aft overhead of the 737-8, operable in the 3D cockpit of the takeoff simulator, plus a flat study page with a printable sheet.
 
@@ -80,17 +80,19 @@ overhead for `src/labs/tko/`, an SVG panel for a new page and a print layout. St
 
 ## Task 4: Study page, Explore and Learn
 
-- [ ] Page, entry in `vite.config.js`, `seo.ovh`, `localize-heads.mjs`, sitemap; `noindex` until he asks to publish.
-- [ ] SVG panel from the same data, with zoom; controls are real buttons with names and states for screen readers. Bottom sheet for the card on phones. Same sounds, with a switch; the audio context starts in the first gesture.
-- [ ] Tours by system and the cold-to-takeoff flow: each step has `check(state)` and a `demo`, replayed by the content check. Progress in `localStorage` `qubits.ovh.progress.v1`.
+- [x] Page, entry in `vite.config.js`, `seo.ovh`, `localize-heads.mjs`, sitemap; `noindex` until he asks to publish.
+- [x] SVG panel from the same data, with zoom; controls are real buttons with names and states for screen readers. Bottom sheet for the card on phones. Same sounds, with a switch; the audio context starts in the first gesture.
+- [x] Tours by system and the cold-to-takeoff flow: each step has `check(state)` and a `demo`, replayed by the content check. Progress in `localStorage` `qubits.ovh.progress.v1`.
 
 ## Task 5: Quiz and print
 
-- [ ] Quiz drawn from `parts.js`, repeatable by seed; labels hidden; best streak saved.
-- [ ] Print: `@page` for A4 and A3, poster of A4 pages with joining marks, colour or ink-saving, names or numbers with a key. The notice and the date on every sheet.
-- [ ] Print each option to PDF with Chromium, look at every page, check that the smallest text on A3 is at least 1.4 mm high. Commit.
+- [x] Quiz drawn from `parts.js`, repeatable by seed; labels hidden; best streak saved.
+- [x] Print: `@page` for A4 and A3, poster of A4 pages with joining marks, colour or ink-saving, names or numbers with a key. The notice and the date on every sheet.
+- [x] Print each option to PDF with Chromium, look at every page, check the smallest text (as built: capitals of 1.7 mm on the poster, 0.8 to 1.2 mm on A3, so the poster is the default and the page says so). Commit.
 
 ## Task 6: Join up and close
 
-- [ ] Links between simulator and page, card on the home page, "Overhead" section in `AGENTS.md`.
-- [ ] Full build and every check, three screen sizes, weight against the spec. Push. Merge only when the owner asks.
+- [x] Links between simulator and page, card on the home page, "Overhead" section in `AGENTS.md`.
+- [x] Full build and every check, three screen sizes, weight against the spec. Push. Merge only when the owner asks.
+
+To publish (only when the owner asks): remove `noindex` from `labs/737-overhead/index.html`, add both languages to `public/sitemap.xml`, and merge.

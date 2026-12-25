@@ -66,7 +66,7 @@
   function loadOverhead() {
     if (overhead || asked || !view) return;
     asked = true; overheadFailed = false; const mine = view;
-    Promise.all([import('./lib/overhead.svelte.js'), import('./components/OverheadBar.svelte'), import('./content/overhead.js'), lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')])
+    Promise.all([import('./lib/overhead.svelte.js'), import('./components/OverheadBar.svelte'), import('../shared/overhead737/content/ui.js'), lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')])
       .then(async ([m, bar, { TEXT }, { PARTS }]) => { const panel = await m.createPanel({ view: mine, bus: cockpit.bus, caption: cockpit.caption, sounds: TEXT[lang].sounds, coarse }); if (view !== mine) return; panelRun = control.runs; overhead = { panel, Bar: bar.default, parts: PARTS }; sizeOverhead(); })
       .catch(() => { asked = false; overheadFailed = true; });
   }
