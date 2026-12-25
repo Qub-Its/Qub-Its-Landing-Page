@@ -19,7 +19,7 @@
   </div>
   <div class="body">
     {#if item && part}
-      <ItemCard {item} {part} bind:ui={panel.ui} {lang} set={panel.set} turn={panel.turn} cover={panel.cover} show={panel.show} />
+      <ItemCard {item} {parts} pick={(id) => panel.select(id, true)} bind:ui={panel.ui} {lang} set={panel.set} turn={panel.turn} cover={panel.cover} show={panel.show} />
     {:else}
       <p>{t.none}</p><p class="note">{t.how}</p><p class="note">{t.frozen}</p><p class="note">{t.study}</p>
     {/if}

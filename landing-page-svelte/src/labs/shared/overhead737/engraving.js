@@ -28,6 +28,9 @@ export function lampShapes(i, lit, x = i.x, y = i.y, /** @type {Look} */ o = {})
   return [{ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 0.7, fill: bg, stroke: o.ink ? ink : '#05070a', sw: 0.5 }, ...o.names === false ? [] : lines(i.label, x, y, i.label.includes('\n') ? 2.75 : 3.3, ink, i.w - 1.6)];
 }
 
+/** A dial with needles; the others are windows. @param {import('./panel.js').Item} i */
+export const roundGauge = (i) => i.kind === 'gauge' && i.w === i.h && i.w >= 28;
+
 /** Everything fixed on a plate. @param {import('./panel.js').PlateId} plate @param {Look} [o] @returns {Shape[]} */
 export function engraving(plate, o = {}) {
   const out = /** @type {Shape[]} */ ([{ t: 'rect', x: 0, y: 0, w: PLATES[plate].w, h: PLATES[plate].h, fill: o.ink ? '#ffffff' : PLATE.back }]);
@@ -35,11 +38,15 @@ export function engraving(plate, o = {}) {
     if (m.plate !== plate) continue;
     const ink = m.pale || o.ink ? INK.dark : INK.light;
     out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: o.ink ? '#ffffff' : m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12));
-    if (!o.ink) for (const [cx, cy] of [[3.6, 3.6], [m.w - 3.6, 3.6], [3.6, m.h - 3.6], [m.w - 3.6, m.h - 3.6]]) out.push({ t: 'circle', x: m.x + cx, y: m.y + cy, r: 1.5, fill: '#8b969b', stroke: '#2a3339', sw: 0.4 });
+    if (!o.ink) { // bevelled edge: light from the upper left
+      const e = 0.9, [x0, y0, x1, y1] = [m.x + e, m.y + e, m.x + m.w - e, m.y + m.h - e], hi = m.pale ? '#ffffff8c' : '#ffffff38', lo = '#00000047';
+      out.push({ t: 'line', x: x0 + 1, y: y0, x2: x1 - 1, y2: y0, stroke: hi, sw: 0.7 }, { t: 'line', x: x0, y: y0 + 1, x2: x0, y2: y1 - 1, stroke: hi, sw: 0.7 }, { t: 'line', x: x0 + 1, y: y1, x2: x1 - 1, y2: y1, stroke: lo, sw: 0.8 }, { t: 'line', x: x1, y: y0 + 1, x2: x1, y2: y1 - 1, stroke: lo, sw: 0.8 });
+    }
+    if (!o.ink) for (const [cx, cy] of [[3.6, 3.6], [m.w - 3.6, 3.6], [3.6, m.h - 3.6], [m.w - 3.6, m.h - 3.6]]) out.push({ t: 'circle', x: m.x + cx, y: m.y + cy, r: 1.7, fill: '#8b969b', stroke: '#2a3339', sw: 0.5 }, { t: 'line', x: m.x + cx - 0.9, y: m.y + cy - 0.7, x2: m.x + cx + 0.9, y2: m.y + cy + 0.7, stroke: '#2a3339', sw: 0.5 });
     // The labels go before the lights, so that a long one never crosses a light.
     const own = ITEMS.filter((i) => i.module === m.id);
     for (const i of own) out.push(...marks(i, ink, o));
-    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
+    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (roundGauge(i)) out.push({ t: 'circle', x: i.x, y: i.y, r: i.w / 2, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 }); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
   }
   return out;
 }
@@ -68,6 +75,23 @@ function marks(i, ink, look) {
   else if (i.kind === 'button') { out.push({ t: 'circle', x, y, r: 5, fill: f('#1c2125'), stroke: edge ?? '#8b969b', sw: look.ink ? 0.4 : 0.8 }); if (look.names !== false) out.push(text(i.label, x, y + 8.4, S, ink)); }
   return out;
 }
+
+/**
+ * The same for the screen, taken apart so that the page can slide or turn it: what to draw as if in the middle or pointing up, and
+ * how it is moved now, as CSS around the centre of the control. @param {import('./panel.js').Item} i @param {string|number} at
+ */
+export function movingParts(i, at) {
+  const all = i.positions?.length ?? 0, n = (i.positions ?? []).indexOf(String(at)), { x, y } = i;
+  if (i.kind === 'toggle') {
+    const d = all === 2 ? (n ? 1 : -1) : n - 1, axis = i.across ? 'X' : 'Y';
+    return [{ shapes: /** @type {Shape[]} */ ([{ t: 'line', x, y, x2: i.across ? x + 6 : x, y2: i.across ? y : y + 6, stroke: '#aeb6ba', sw: 3 }]), move: `scale${axis}(${d})` }, { shapes: /** @type {Shape[]} */ ([{ t: 'circle', x, y, r: 2.7, fill: '#eef1f1', stroke: '#0d1114', sw: 0.4 }]), move: `translate${axis}(${d * 6}px)` }];
+  }
+  if (i.kind === 'rotary') return [{ shapes: controlShapes({ ...i, guard: undefined, positions: ['·'] }, '·'), move: `rotate(${dialAngles(all)[n] ?? 0}deg)` }];
+  if (i.kind === 'dial') return [{ shapes: controlShapes(i, 0), move: `rotate(${(Number(at) / Number(i.step)) * 15}deg)` }];
+  return [{ shapes: controlShapes({ ...i, guard: undefined }, i.positions?.[0] ?? 'out'), move: at !== 'out' && n !== 0 ? 'scale(.8)' : 'scale(1)' }];
+}
+/** The guard: its outline, which stays, and the lid, drawn shut. @param {import('./panel.js').Item} i @returns {[Shape[], Shape[]]} */
+export function guardParts(i) { const all = controlShapes(i, i.positions?.[0] ?? '', false), k = all.findIndex((q) => q.t === 'rect'), lid = all.slice(k), edge = /** @type {any} */ ({ ...lid[0] }); delete edge.fill; return [[edge], lid]; }
 
 /** The part of a control that moves, seen from the front. @param {import('./panel.js').Item} i @param {string|number} at @param {boolean} [open] its guard @param {Look} [o] @returns {Shape[]} */
 export function controlShapes(i, at, open = true, o = {}) {
@@ -102,7 +126,7 @@ function scale(o) {
 }
 /** Face of a gauge, centred on (0, 0). @param {import('./panel.js').Item} i @param {ReturnType<typeof import('./systems.js').gauges>} g @returns {Shape[]} */
 export function gaugeShapes(i, g) {
-  const box = /** @type {Shape} */ ({ t: 'rect', x: -i.w / 2, y: -i.h / 2, w: i.w, h: i.h, r: 1.5, fill: GLASS }), R = Math.min(i.w, i.h) / 2 - 1.2, cap = /** @type {Shape} */ ({ t: 'circle', x: 0, y: 0, r: R * 0.11, fill: '#c9d1d3' });
+  const box = /** @type {Shape} */ (roundGauge(i) ? { t: 'circle', x: 0, y: 0, r: i.w / 2, fill: GLASS } : { t: 'rect', x: -i.w / 2, y: -i.h / 2, w: i.w, h: i.h, r: 1.5, fill: GLASS }), R = Math.min(i.w, i.h) / 2 - 1.2, cap = /** @type {Shape} */ ({ t: 'circle', x: 0, y: 0, r: R * 0.11, fill: '#c9d1d3' });
   const digits = (/** @type {number|string} */ v, /** @type {number} */ x, /** @type {number} */ y, size = 7) => text(g.lit ? String(v) : '', x, y, size, SEG);
   switch (i.id) {
     case 'meters': {

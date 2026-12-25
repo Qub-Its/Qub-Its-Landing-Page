@@ -93,7 +93,7 @@ export function lights(s) {
   on('wbL', sw.ovhtTest === 'in'); on('wbR', sw.ovhtTest === 'in'); on('altn', sw.pressMode === 'ALTN'); on('manual', sw.pressMode === 'MAN');
   // Aft panel.
   for (const [n, k] of /** @type {[number, string][]} */ ([[0, 'L'], [1, 'R']])) { const mode = sw[`irs${k}`]; if (mode === 'OFF') continue; on(`align${k}`, mode === 'ALIGN' || (s.align[n] ?? Infinity) > s.t); on(`onDc${k}`, !p.ac || moving(`irs${k}`)); }
-  const test = sw.leTest === 'in', full = ctx.flaps > 5;
+  const test = sw.leTest === 'in', full = ctx.flaps > 25; // the slats of the -8 stay in the middle up to flaps 25
   for (let i = 1; i <= 8; i++) { on(`slatT${i}`, test || ctx.flapsMoving); on(`slatE${i}`, test || (!ctx.flapsMoving && ctx.flaps > 0 && !full)); on(`slatF${i}`, test || (!ctx.flapsMoving && full)); }
   for (let i = 1; i <= 4; i++) { on(`flapT${i}`, test || ctx.flapsMoving); on(`flapE${i}`, test || (!ctx.flapsMoving && ctx.flaps > 0)); }
   for (const k of ['L', 'N', 'R']) on(`gear${k}`, ctx.gear > 0.99);
@@ -110,7 +110,7 @@ export function gauges(s) {
   const p = power(s), { sw, ctx } = s, [left, right] = ducts(s), alt = Math.max(0, ctx.alt), cabin = ctx.onGround ? alt : Math.min(8000, alt * 0.2);
   const gen = { GEN1: s.source[0] === 'gen' && p.own[0], GEN2: s.source[1] === 'gen' && p.own[1], 'APU GEN': s.apu.state === 'running', 'GRD PWR': ctx.groundPower && ctx.onGround, 'STBY PWR': p.standby, INV: p.battery }, live = !!gen[/** @type {keyof typeof gen} */ (sw.acSel)];
   const tr = p.ac ? 28 : 0, dc = { 'STBY PWR': p.standby ? (p.ac ? 28 : 24) : 0, 'BAT BUS': p.dc ? (p.ac ? 28 : 24) : 0, BAT: 24, 'AUX BAT': 24, TR1: tr, TR2: tr, TR3: tr }, volts = dc[/** @type {keyof typeof dc} */ (sw.dcSel)] ?? 0;
-  const knots = { 'TK/GS': '070 000', PPOS: 'N10 W084', WIND: '000 000', 'HDG/STS': '070 0' }, aligned = sw.irsL !== 'OFF' && (s.align[0] ?? Infinity) <= s.t;
+  const knots = { TEST: '888 888', 'TK/GS': '070 000', PPOS: 'N10 W084', WIND: '000 000', 'HDG/STS': '070 0' }, aligned = sw.irsL !== 'OFF' && (s.align[0] ?? Infinity) <= s.t;
   return { lit: p.dc, meters: { dcVolts: volts, dcAmps: p.ac ? 22 : p.battery ? -18 : 0, hz: live ? 400 : 0, acVolts: live ? 115 : 0, acAmps: live && sw.acSel !== 'GRD PWR' ? 95 : 0 }, fuelTemp: 14, left, right, cabin, diff: Math.max(0, psi(cabin) - psi(alt)), cabinVs: 0, airTemp: p.ac ? 23 : 15,
     outflow: s.outflow, fltAlt: Number(sw.fltAlt), landAlt: Number(sw.landAlt), crewOxy: 1500, irs: p.dc && sw.irsL !== 'OFF' ? (aligned ? knots[/** @type {keyof typeof knots} */ (sw.dsplSel)] : '-- --') : '' };
 }

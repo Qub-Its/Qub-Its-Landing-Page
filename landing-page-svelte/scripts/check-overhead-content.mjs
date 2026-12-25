@@ -1,9 +1,12 @@
 // Checks for the texts of the 737 overhead panel. Run from landing-page-svelte/:
 //   node scripts/check-overhead-content.mjs
 import assert from 'node:assert/strict';
-import { ITEMS } from '../src/labs/shared/overhead737/panel.js';
+import { ITEMS, MODULES } from '../src/labs/shared/overhead737/panel.js';
 import { PARTS as es } from '../src/labs/shared/overhead737/content/es.js';
 import { PARTS as en } from '../src/labs/shared/overhead737/content/en.js';
+import { MORE as moreEs } from '../src/labs/shared/overhead737/content/more.es.js';
+import { MORE as moreEn } from '../src/labs/shared/overhead737/content/more.en.js';
+import { FROM, related, SOURCES, sourcesOf } from '../src/labs/shared/overhead737/help.js';
 import { TEXT } from '../src/labs/shared/overhead737/content/ui.js';
 
 let passed = 0, failed = 0;
@@ -20,6 +23,26 @@ check('MCAS is named in SPEED TRIM FAIL and nowhere else', () => { for (const al
 check('the card has the same words in both languages, with a mark for what is not confirmed', () => {
   const keys = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${p}${k}.`) : [p + k])); assert.deepEqual(keys(TEXT.es).sort(), keys(TEXT.en).sort()); assert.ok(TEXT.es.doubt && TEXT.en.doubt);
   return `${ITEMS.filter((i) => i.source === 'M').length} items marked`;
+});
+check('the long help covers every item and every position, in both languages', () => {
+  let n = 0;
+  for (const [lang, all] of Object.entries({ es: moreEs, en: moreEn })) {
+    assert.deepEqual(Object.keys(all).sort(), Object.keys(es).sort(), lang);
+    for (const [k, [text, at = {}]] of Object.entries(all)) {
+      assert.ok(text.length > 20 && text.length <= 330 && /[.!?]$/.test(text), `${lang} ${k}: ${text.length}`); assert.ok(!/MCAS/.test(text), k);
+      const used = [...new Set(ITEMS.filter((i) => i.text === k && i.kind !== 'dial').flatMap((i) => i.positions ?? []))].sort(); assert.deepEqual(Object.keys(at).sort(), used, `${lang} ${k}: positions`);
+      for (const [p, v] of Object.entries(at)) { n++; assert.ok(v.length > 2 && v.length <= 110 && /[.!?]$/.test(v), `${lang} ${k} ${p}`); }
+    }
+  }
+  for (const k of Object.keys(moreEs)) assert.notEqual(moreEs[k][0], moreEn[k][0], k); return `${n / 2} positions`;
+});
+check('every item has sources, and its related items exist, are others and are on its own side', () => {
+  for (const m of MODULES) assert.ok(FROM[m.id]?.length, `${m.id}: no sources`); assert.equal(Object.keys(FROM).length, MODULES.length);
+  const used = new Set(Object.values(FROM).flat()); assert.deepEqual([...used].sort(), Object.keys(SOURCES).sort());
+  for (const [name, url] of Object.values(SOURCES)) assert.ok(name.length < 70 && URL.canParse(url), url);
+  const side = (id) => (/[1L]$/.test(id) ? 1 : /[2R]$/.test(id) ? 2 : 0); let n = 0;
+  for (const i of ITEMS) { assert.ok(sourcesOf(i).length); const near = related(i); n += near.length ? 1 : 0; assert.equal(new Set(near.map((q) => q.id)).size, near.length, i.id); for (const q of near) { assert.ok(q && q.id !== i.id, i.id); if (/^(gen|bleed|pack|irs|eec|rev|win|disc)/.test(i.id) && side(i.id) && side(q.id)) assert.equal(side(q.id), side(i.id), `${i.id} with ${q.id}`); } }
+  return `${n} of ${ITEMS.length} with related items`;
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

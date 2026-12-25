@@ -1,8 +1,9 @@
 <script>
   // The whole panel, flat: moved and brought closer with fingers, mouse or keyboard. Everything is drawn from panel.js.
   import { onMount } from 'svelte';
+  import { fade } from 'svelte/transition';
   import { BY_ID, CONTROLS, GAUGES, itemAt, LIGHTS, MODULES, moduleAt, PLATES } from '../../shared/overhead737/panel.js';
-  import { controlShapes, engraving, gaugeShapes, lampShapes, svg } from '../../shared/overhead737/engraving.js';
+  import { engraving, gaugeShapes, guardParts, lampShapes, movingParts, svg } from '../../shared/overhead737/engraving.js';
   import { createGestures } from '../../shared/overhead737/gestures.js';
   import { STRIP, stripOf } from '../../shared/overhead737/view.js';
   import { damp } from '../../shared/three/motion.js';
@@ -15,6 +16,7 @@
   let view = $state({ x: 0, y: 0, w: 640 }), drawn = $state({ x: 0, y: 0, w: 640 }); const goal = { x: 0, y: 0, w: 640 };
   let fitted = /** @type {'fwd'|'aft'|'all'|null} */ ('fwd'), still = 0, before = 0;
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
+  const glow = calm.matches ? { duration: 0 } : { duration: 130 };
   const px = $derived(width / view.w), seen = (w = view.w) => (w * height) / width;
   const plain = $derived({ fwd: svg(engraving('fwd', { names })), aft: svg(engraving('aft', { names })) });
   const matrix = $derived(`translate(${(drawn.x - view.x) * px}px, ${(drawn.y - view.y) * px}px) scale(${drawn.w / view.w})`);
@@ -87,11 +89,12 @@
       <g transform="translate(0 {plate === 'fwd' ? STRIP.fwd : 0})">
         <g aria-hidden="true">{@html plain[plate]}</g>
         {#each GAUGES as g (g.id)}{#if g.plate === plate}<g transform="translate({g.x} {g.y})" aria-hidden="true">{@html svg(gaugeShapes(g, shown.now.gauges))}</g>{/if}{/each}
-        {#each LIGHTS as l (l.id)}{#if l.plate === plate && shown.now.lights[l.id] !== 'off'}<g opacity={shown.now.lights[l.id] === 'dim' ? 0.55 : 1} aria-hidden="true">{@html svg(lampShapes(l, true, l.x, l.y, { names }))}</g>{/if}{/each}
+        {#each LIGHTS as l (l.id)}{#if l.plate === plate && shown.now.lights[l.id] !== 'off'}<g transition:fade={glow} aria-hidden="true"><rect class="glow {l.color}" class:dim={shown.now.lights[l.id] === 'dim'} x={l.x - l.w / 2 - 1.6} y={l.y - l.h / 2 - 1.6} width={l.w + 3.2} height={l.h + 3.2} rx="2" /><g opacity={shown.now.lights[l.id] === 'dim' ? 0.55 : 1}>{@html svg(lampShapes(l, true, l.x, l.y, { names }))}</g></g>{/if}{/each}
         {#each CONTROLS as c (c.id)}{#if c.plate === plate}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <g class="control" role="button" tabindex="0" aria-label={say(c)} onfocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { if (!pick) select(c.id); find(c.id); } }} onkeydown={(e) => onkey(e, c.id)}>
-            {@html svg(controlShapes(c, shown.now.sw[c.id], shown.now.guards[c.id] ?? true))}<rect class="focus" x={c.x - c.w / 2 - 1} y={c.y - c.h / 2 - 1} width={c.w + 2} height={c.h + 2} rx="1.5" />
+            {#each movingParts(c, shown.now.sw[c.id]) as p, k (k)}<g class="part" style:transform={p.move} style:transform-origin="{c.x}px {c.y}px">{@html svg(p.shapes)}</g>{/each}
+            {#if c.guard}{@const [edge, lid] = guardParts(c)}{@html svg(edge)}<g class="lid" class:open={shown.now.guards[c.id]} style:transform-origin="{c.x}px {c.y - 9.4}px">{@html svg(lid)}</g>{/if}<rect class="focus" x={c.x - c.w / 2 - 1} y={c.y - c.h / 2 - 1} width={c.w + 2} height={c.h + 2} rx="1.5" />
           </g>
         {/if}{/each}
       </g>
@@ -108,6 +111,9 @@
   .control { outline: none; }
   .focus { fill: transparent; stroke: none; }
   .control:focus-visible .focus { stroke: #fff; stroke-width: 1.2; }
+  .part { transition: transform .11s cubic-bezier(.3, 1.3, .6, 1); } .lid { transition: transform .2s ease-in, opacity .12s .1s; } .lid.open { transform: scaleY(.08); opacity: 0; }
+  .glow { opacity: .3; } .glow.dim { opacity: .1; } .glow.amber { fill: #ffa531; } .glow.blue { fill: #55aaff; } .glow.green { fill: #37e07e; } .glow.white { fill: #fff; }
+  @media (prefers-reduced-motion: reduce) { .part, .lid { transition: none; } }
   .mark { fill: none; stroke: #4fd8ff; stroke-width: 1.3; pointer-events: none; }
   .mark.bad { stroke: #ff7d6e; }
 </style>
