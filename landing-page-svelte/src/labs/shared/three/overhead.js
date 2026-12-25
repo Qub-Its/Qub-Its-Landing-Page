@@ -11,8 +11,8 @@ import * as PART from './overhead-parts.js';
 const DEG = Math.PI / 180, SHEET = 1024;
 /** Lamp sheet: cells of a light, and the most px per mm. */
 export const CELL = { w: 127, h: 48, cols: 8, k: 5.05 };
-/** Px per mm of one lamp: the widest ones get a little less. @param {{ w: number }} l */
-export const lampScale = (l) => Math.min(CELL.k, (CELL.w - 2) / (l.w + 0.6));
+/** Px per mm of one lamp: the widest and the tallest ones get less. @param {{ w: number, h: number }} l */
+export const lampScale = (l) => Math.min(CELL.k, (CELL.w - 2) / (l.w + 0.6), (CELL.h - 2) / (l.h + 0.6));
 const THROW = 24; // deg that a lever leans to each side
 /** Heights above the plate, mm: later things cover earlier ones. */
 const LIFT = { sharp: 0.25, gauge: 0.5, shadow: 0.55, lamp: 0.6, glow: 0.9, frame: 1.2 };
@@ -50,7 +50,7 @@ export function angleOf(i, at) {
  * @param {{ sheet: (w: number, h: number) => { g: CanvasRenderingContext2D, map: any }, small?: boolean }} o sheet: makes a canvas and its texture; small: half the pixels for the plates
  */
 export function buildOverhead(THREE, kit, { sheet, small = false }) {
-  const { CONTROLS, GAUGES, ITEMS, LAMPS, PLATES } = kit.P, { FRAMES, point } = kit.V;
+  const { CONTROLS, ITEMS, LAMPS, PLATES } = kit.P, GAUGES = kit.P.GAUGES.filter((g) => !g.still), { FRAMES, point } = kit.V;
   const group = new THREE.Group(); group.name = `overhead${kit.id}`;
   const add = (/** @type {any} */ o, /** @type {string} */ name) => { o.name = name; o.frustumCulled = false; group.add(o); return o; };
   const geometry = (/** @type {number[]} */ pos, /** @type {Record<string, [number[], number]>} */ more = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); for (const [k, [v, n]] of Object.entries(more)) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(v), n)); return g; };

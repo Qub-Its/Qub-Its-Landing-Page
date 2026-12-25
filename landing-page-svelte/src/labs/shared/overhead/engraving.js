@@ -56,7 +56,7 @@ export function engraving(P, plate, o = {}) {
     // The labels go before the lights, so that a long one never crosses a light.
     const own = ITEMS.filter((i) => i.module === m.id);
     for (const i of own) out.push(...marks(i, ink, o));
-    for (const i of own) if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (roundGauge(i)) out.push({ t: 'circle', x: i.x, y: i.y, r: i.w / 2, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 }); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
+    for (const i of own) if (i.still) continue; else if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (roundGauge(i)) out.push({ t: 'circle', x: i.x, y: i.y, r: i.w / 2, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 }); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
   }
   return out;
 }
@@ -84,7 +84,7 @@ function marks(i, ink, look) {
   } else if (i.kind === 'dial') { out.push({ t: 'circle', x, y, r: 7, fill: f('#2b3236'), stroke: edge, sw: 0.4 }); if (look.names !== false) out.push(text(i.label, x, y + 11, L, ink)); }
   else if (i.kind === 'korry') {
     out.push({ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 1.2, fill: f(DARK), stroke: edge ?? '#1b2125', sw: 0.8 });
-    if (look.names !== false && i.label) { const all = i.label.split('\n'); all.forEach((l, k) => out.push(text(l, x, y - i.h / 2 - (i.guard ? 3.8 : 2.8) - (all.length - 1 - k) * 3.6, S, ink))); }
+    if (look.names !== false && i.label) { const all = i.label.split('\n'); all.forEach((l, k) => out.push(text(l, x, y - i.h / 2 - (i.guard ? 4.9 : 2.8) - (all.length - 1 - k) * 3.6, S, ink))); }
     for (const l of lampsOf(i)) out.push(...lampShapes(l, false, l.x, l.y, look));
   }
   else if (i.kind === 'button') { out.push({ t: 'circle', x, y, r: 5, fill: f('#1c2125'), stroke: edge ?? '#8b969b', sw: look.ink ? 0.4 : 0.8 }); if (look.names !== false) out.push(text(i.label, x, y + 8.4, S, ink)); }

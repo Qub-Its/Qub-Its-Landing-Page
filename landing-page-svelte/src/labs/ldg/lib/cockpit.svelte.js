@@ -67,6 +67,8 @@ export function createCockpit({ view, captions: CAPTION = {}, lang = 'es' } = {}
 
   return {
     ui, look, pose, wakeSound, toggleSound, toggleRadio, setView, feed,
+    /** Only the text of a sound. @param {string} text */ caption(text) { ui.caption = text; captionUntil = performance.now() + 2200; },
+    /** Where the overhead panel adds its sounds; null until the sound is loaded. */ bus: () => audio?.bus() ?? null,
     nextView() { setView(VIEW_IDS[(VIEW_IDS.indexOf(ui.view) + 1) % VIEW_IDS.length]); },
     /** A new run starts: the lever value that stands for the climb detent while the autothrust is on. */
     begin(lever) { trimmed = lever; ui.caption = ''; ui.message = ''; audio?.transmit(null); radio.begin(RUNWAY); },

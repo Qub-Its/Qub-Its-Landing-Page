@@ -9,10 +9,11 @@
 /**
  * @typedef {{ id: string, module: string, plate: PlateId, kind: 'toggle'|'rotary'|'dial'|'button'|'korry'|'light'|'gauge', label: string, x: number, y: number, w: number, h: number,
  *   source: 'S'|'M', text: string, positions?: string[], rest?: Record<string, string>, guard?: string, guardColor?: 'red'|'black', across?: boolean, latch?: boolean, tight?: number, color?: Colour, min?: number, max?: number, step?: number, big?: boolean,
- *   legends?: (Legend|null)[], pops?: boolean, called?: string }} Item
+ *   legends?: (Legend|null)[], pops?: boolean, called?: string, still?: boolean }} Item
  *   x, y = centre, on the plate; positions = from top to bottom (toggle) or clockwise (rotary); rest = where each sprung position goes back to;
  *   guard = position under the closed guard; across = the lever moves sideways; latch = the button stays; tight = room for the names of the positions, mm; text = key in content/;
- *   korry = push button with up to two lights in it, `legends` from top to bottom; pops = it comes out when it is pushed, as the FIRE ones; called = key of the word for it, when its kind does not say what it is
+ *   korry = push button with up to two lights in it, `legends` from top to bottom; pops = it comes out when it is pushed, as the FIRE ones; called = key of the word for it, when its kind does not say what it is;
+ *   still = never changes: its picture is part of its module's `art`
  */
 /** @typedef {{ id: string, plate: PlateId, x: number, y: number, w: number, h: number, label: string, color?: Colour, of?: string }} Lamp  a light, or a legend `of` a korry */
 /** @typedef {ReturnType<typeof indexPanel>} Panel */

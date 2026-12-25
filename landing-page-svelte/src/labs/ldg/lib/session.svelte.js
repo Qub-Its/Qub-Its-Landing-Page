@@ -26,6 +26,8 @@ export const session = $state({
   fullscreen: stored.fullscreen !== false,
   rudderAssist: stored.assists?.rudder !== false,
   portraitOk: stored.portraitOk === true,
+  /** The visitor is looking at the overhead panel: the flight waits. */
+  overhead: false,
   padLost: false,
   attempts: /** @type {Attempt[]} */ ([]),
   /** Grade of the latest run. */
@@ -61,7 +63,7 @@ export function dismissRotate() { session.portraitOk = true; saveSettings({ port
 
 function go() {
   session.mode = 'flying'; session.padLost = false;
-  freeze(false); setAwake(true);
+  freeze(session.overhead); setAwake(true);
   if (session.fullscreen && !control.pilot) enterFullscreen();
   /** @type {HTMLElement|null} */ (document.activeElement)?.blur();
 }
@@ -70,7 +72,10 @@ export function fly() { start(false); }
 export const restart = fly;
 /** The reference pilot flies the chosen situation. */
 export function demo() { start(true); }
-function start(/** @type {boolean} */ pilot) {
+/** Opens the overhead panel, or goes back to the flight. From the start screen, a flight begins and waits. @param {boolean} on */
+export function lookUp(on) { if (session.mode === 'briefing' && on) start(false, true); else if (session.mode === 'flying' && session.overhead !== on) { session.overhead = on; freeze(on); } }
+function start(/** @type {boolean} */ pilot, overhead = false) {
+  session.overhead = overhead;
   const lesson = lessonById(session.lesson);
   session.demo = pilot; setPilot(pilot || forced, lesson?.pilot); session.result = null; session.lessonEnd = null;
   load();
@@ -132,7 +137,7 @@ export function resume() { if (session.mode === 'paused') go(); }
 /** The pause key. Leaving full screen with Escape also pauses, and the same key press must not resume. */
 export function togglePause() { if (session.mode === 'flying') pause(); else if (session.mode === 'paused' && performance.now() - pausedAt > 400) resume(); }
 /** Back to the choice of situation. */
-export function toBriefing() { session.mode = 'briefing'; freeze(true); setAwake(false); leaveFullscreen(); load(); }
+export function toBriefing() { session.mode = 'briefing'; session.overhead = false; freeze(true); setAwake(false); leaveFullscreen(); load(); }
 /** The run has an outcome: grades it. */
 export function finish() {
   const t = flight.touchdown, mine = !control.pilot;

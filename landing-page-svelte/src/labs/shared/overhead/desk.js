@@ -21,7 +21,7 @@ export function deskOf(kit, { preset = kit.ready, play = () => {}, quiet = () =>
       desk.settle();
       if (!O.move(desk.s, id, next)) return false;
       desk.changed = true; const item = BY_ID[id]; play(clickOf(item));
-      const noise = kit.noise(item, next, playing()); if (noise === 'quiet') quiet(); else if (noise) play(noise);
+      const noise = kit.noise(item, next, playing(), desk.s); if (noise === 'quiet') quiet(); else if (noise) play(noise);
       moved(id, next);
       return true;
     },
