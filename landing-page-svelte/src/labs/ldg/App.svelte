@@ -210,9 +210,9 @@
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
   <header class="top" hidden={mode === 'flying' || mode === 'replay'}>
     <a href={t.backHref}>{t.back}</a><strong>{t.title}</strong>
-    <nav aria-label={t.nav}><a href={t.pfdHref}>PFD →</a><a href={t.mcduHref}>MCDU →</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
-    <button type="button" class="help-open" onclick={openHelp}><b aria-hidden="true">?</b> {t.help.open}</button>
-    {#if status === 'ready' && mode !== 'debrief'}<button type="button" class="help-open" onclick={openSettings}>{t.settings}</button>{/if}
+    <nav aria-label={t.nav}><a href={t.pfdHref}>PFD<span> →</span></a><a href={t.mcduHref}>MCDU<span> →</span></a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
+    <button type="button" class="help-open" aria-label={t.help.open} onclick={openHelp}><b aria-hidden="true">?</b><span> {t.help.open}</span></button>
+    {#if status === 'ready' && mode !== 'debrief'}<button type="button" class="help-open" aria-label={t.settings} onclick={openSettings}><b aria-hidden="true">⚙︎</b><span> {t.settings}</span></button>{/if}
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
   </header>
 

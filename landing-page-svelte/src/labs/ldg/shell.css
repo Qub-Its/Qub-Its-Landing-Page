@@ -5,6 +5,7 @@
 .top a:hover, .top button:hover { color: var(--cyan); }
 .top .help-open { padding: 5px 12px; border: 1px solid #ffffff4d; border-radius: 8px; }
 .top .help-open b { color: var(--cyan); }
+.top :is(nav, .help-open) span { margin-left: .3em; }
 .top nav { display: flex; gap: 16px; align-items: center; }
 .stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card, .stage[data-mode='lessonEnd'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
 .stage :is(a, button, input, summary):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -48,7 +49,7 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 .touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
 .touch .hold svg { display: block; fill: currentColor; }
 @media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 116px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage[data-touch] .tools { right: 76px; } main.stage .tools button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
-@media (max-width: 560px) { .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
+@media (max-width: 560px) { .top { flex-wrap: nowrap; gap: 8px; font-size: 13px; white-space: nowrap; } .top strong, .top :is(nav, .help-open) span { display: none; } .top nav { gap: 12px; margin-left: auto; } .top .help-open { min-width: 34px; padding-inline: 8px; } }
 .by-touch { display: none; }
 .stage[data-touch] .by-touch { display: block; }
 /* The main button stays in sight when the card is taller than the screen. */

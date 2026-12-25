@@ -5,6 +5,7 @@ import { createCallouts } from './callouts.js';
 import { createRadio } from './radio.js';
 import { createDeckPose, deckPose, LOOK_LIMITS, VIEW_IDS, VIEWS } from './deck-pose.js';
 import { prefs } from './prefs.svelte.js';
+import { RUNWAY } from './sim.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { damp } from '../../shared/three/motion.js';
 
@@ -68,7 +69,7 @@ export function createCockpit({ view, captions: CAPTION = {}, lang = 'es' } = {}
     ui, look, pose, wakeSound, toggleSound, toggleRadio, setView, feed,
     nextView() { setView(VIEW_IDS[(VIEW_IDS.indexOf(ui.view) + 1) % VIEW_IDS.length]); },
     /** A new run starts: the lever value that stands for the climb detent while the autothrust is on. */
-    begin(lever) { trimmed = lever; ui.caption = ''; ui.message = ''; audio?.transmit(null); radio.begin(); },
+    begin(lever) { trimmed = lever; ui.caption = ''; ui.message = ''; audio?.transmit(null); radio.begin(RUNWAY); },
     /** Once per frame. @param {any} s flight state @param {boolean} flying @param {number} aspect @param {boolean} [live] the flight itself, not its replay: the radio is heard @returns {number} vertical field of view */
     update(s, flying, aspect, live = false) {
       deckPose(s, trimmed, pose);

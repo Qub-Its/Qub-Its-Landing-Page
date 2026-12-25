@@ -2,7 +2,7 @@
 
 Date: 2026-12-24
 Status: **approved by the owner on 2026-12-24, starting with the runways. Stage 1 (KSFO 28R, KJFK 31L, KSAN 27 for the A320 landing) is built on
-`claude/project-thread-4ua53x`, not published. Stages 2 to 4 are not started.**
+`claude/project-thread-4ua53x` and published on 2026-12-25 with the tower radio, at the owner's request.**
 
 Differences from the proposal below: relief is already in stage 1, from USGS elevation data; the data lives in `shared/world/airports.data.js` and
 `shared/world/terrain/*.png`; the surroundings are drawn by `shared/three/site.js`. How it works is in `AGENTS.md`, "Real airports".

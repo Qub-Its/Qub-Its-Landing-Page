@@ -128,6 +128,10 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
 
+## Landing Simulator: touch controls and settings
+
+On-screen controls in `src/labs/ldg/components/TouchControls.svelte`: a new action that a lesson needs also needs a button there and its id in `TOUCH_KEYS` (`content/controls.js`; checked by `check-ldg-content.mjs`). Settings in `components/Settings.svelte` (texts in `content/settings.js`, valid values in `lib/settings.js`), controller set-up in `components/Bindings.svelte`. Details: the plan, section "Touch controls, settings and links".
+
 ## Landing Simulator: tower radio
 
-`/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson needs a new clearance clip. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.
+`/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson, or a new airport, needs new clips. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.
