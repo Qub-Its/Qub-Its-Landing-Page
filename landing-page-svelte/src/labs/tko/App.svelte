@@ -12,6 +12,7 @@
   import { attend, carryOn, chooseDeparture, chooseLesson, chooseScenario, closeReplay, dismissRotate, fly, forcePilot, lookUp, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from '../ldg/lib/immersive.js';
   import { eyePose } from '../ldg/lib/camera.js';
+  import { createFeel } from '../shared/flight/feel.js';
   import { createPerf } from '../ldg/lib/perf.js';
   import CockpitHud from '../ldg/components/CockpitHud.svelte';
   import { AC737, TAIL_DEG, V } from './lib/aircraft-737.js';
@@ -52,6 +53,8 @@
   const input = createInput({ target: window, profile: PROFILE });
   const perf = createPerf();
   const cockpit = createCockpit({ view: params.get('view'), captions: t.captions });
+  // The pilot's head moves with the aircraft: acceleration, seams of the runway, touchdown.
+  const feel = createFeel({ engine: 0.00025, runway: 0.0024 }), calm = matchMedia('(prefers-reduced-motion: reduce)'), turned = { yaw: 0, pitch: 0 };
   const eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
   const shot = { eye, fov: 60, head: /** @type {number[]|undefined} */ (undefined), state: /** @type {any} */ (s), pose: cockpit.pose, nav: /** @type {ReturnType<typeof nav>} */ (null) };
   let placed = /** @type {import('../shared/world/airports.js').Airport|null} */ (null); // airport that the view has built
@@ -155,7 +158,7 @@
   }
 
   function onframe() {
-    const at = performance.now();
+    const at = performance.now(), dt = Math.min(0.1, (at - before) / 1000);
     command();
     if (session.mode === 'replay') { playback(); measure(at); return; }
     before = at;
@@ -163,8 +166,10 @@
     const p = overhead?.panel, lifted = p?.update(s, up, cockpit.look, shot.fov);
     // A new run finds the panel set for takeoff again.
     if (p && panelRun !== control.runs) { panelRun = control.runs; p.reset(); }
-    shot.head = lifted?.head; if (lifted) shot.fov = lifted.fov;
-    eyePose(s, lifted?.look ?? cockpit.look, {}, eye, AC737.eye);
+    const f = calm.matches || lifted ? feel.rest() : feel.update({ gs: s.gs, nz: s.nz, onGround: s.onGround, power: s.n1 / 100, sink: s.touchdown?.vs }, session.mode === 'flying' ? dt : 0);
+    shot.head = lifted ? lifted.head : f.head; if (lifted) shot.fov = lifted.fov;
+    turned.yaw = cockpit.look.yaw + f.yaw; turned.pitch = cockpit.look.pitch + f.pitch;
+    eyePose(s, lifted?.look ?? turned, {}, eye, AC737.eye);
     publish(s); shot.nav = nav();
     if (view && placed !== airport()) view.place(placed = airport());
     view?.render(s, shot);

@@ -10,7 +10,9 @@ const CELL = 256, K = 1.5;
 export const UNIT = K / SHEET;
 const at = (/** @type {number} */ col, /** @type {number} */ row) => /** @type {[number, number]} */ ([(col + 0.5) * CELL / SHEET, (row + 0.5) * CELL / SHEET]);
 /** Centre of each picture on the sheet, as shares from its top left. `horizon` is two cells high. */
-export const CELLS = { asi: at(0, 0), attRing: at(1, 0), altimeter: at(2, 0), turnCoordinator: at(3, 0), card: at(0, 1), vsi: at(1, 1), tachometer: at(2, 1), horizon: /** @type {[number, number]} */ ([0.125, 0.75]), flaps: at(1, 2) };
+export const CELLS = { asi: at(0, 0), attRing: at(1, 0), altimeter: at(2, 0), turnCoordinator: at(3, 0), card: at(0, 1), vsi: at(1, 1), tachometer: at(2, 1), horizon: /** @type {[number, number]} */ ([0.125, 0.75]), flaps: at(1, 2), fuel: at(3, 1), oil: at(2, 2), vacuum: at(3, 2), compass: /** @type {[number, number]} */ ([0.625, 0.875]) };
+/** Degrees of heading → units of the panel drawing on the strip of the compass, whose middle is south. */
+export const COMPASS_UNIT = 1.1;
 /** Degrees of pitch → units of the panel drawing. */
 export const PITCH_UNIT = 2.1;
 
@@ -23,9 +25,9 @@ export function paintFaces(g, size) {
   const fill = (d, color) => { g.fillStyle = color; g.fill(new Path2D(d)); };
   const write = (str, x, y, px, color = C.white, weight = 400) => { g.fillStyle = color; g.font = `${weight} ${px}px "B612", ${C.font}`; g.fillText(String(str), x, y); };
   /** Draws around the centre of a cell in units of the panel drawing. */
-  const cell = (id, h, fn) => {
+  const cell = (id, h, fn, w = CELL) => {
     const [u, v] = CELLS[id]; g.save(); g.setTransform(s * K, 0, 0, s * K, u * size, v * size);
-    g.beginPath(); g.rect(-CELL / 2 / K, -h / 2 / K, CELL / K, h / K); g.clip(); fn(); g.restore();
+    g.beginPath(); g.rect(-w / 2 / K, -h / 2 / K, w / K, h / K); g.clip(); fn(); g.restore();
   };
   const dial = (id, fn) => cell(id, CELL, fn);
   const numbers = (list, r, angle, px, dy = 5, text = (n) => n) => { for (const n of list) { const p = polar(r, angle(n)); write(text(n), p[0], p[1] + dy, px); } };
@@ -66,6 +68,20 @@ export function paintFaces(g, size) {
     line(arc(62, tachAngle(RPM.greenLo), tachAngle(RPM.greenHi)), C.green, 6); line(ticks(range(0, 3500, 100).map(tachAngle), 59, 64), C.white, 1.1); line(ticks(range(0, 3500, 500).map(tachAngle), 54, 64), C.white, 2.2);
     line(ticks([tachAngle(RPM.max)], 50, 67), C.red, 4); numbers(range(0, 3500, 500), 43, tachAngle, 14, 5, (v) => v / 100); write('RPM', 0, 28, 8.5, C.grey); write('× 100', 0, 39, 8.5, C.grey);
   });
+  // Small engine gauges: two half scales each. Arcs from the POH of the 172S: oil pressure green 50 to 90 psi, 20 at idle.
+  const half = (side, title, marks, green) => {
+    const a = (v) => side * (150 - v * 120); // 0 at the bottom, 1 at the top
+    line(arc(68, Math.min(a(green[0]), a(green[1])), Math.max(a(green[0]), a(green[1]))), C.green, 8); line(ticks([0, 0.5, 1].map(a), 58, 74), C.white, 4);
+    marks.forEach((m, i) => { const p = polar(44, a(i)); write(m, p[0], p[1] + 7, 19); }); write(title, side * 24, 7, 15, C.grey, 700);
+  };
+  const still = (side, v) => { const a = side * (150 - v * 120), p = polar(62, a), q = polar(20, a); line(`M${q[0]} ${q[1]}L${p[0]} ${p[1]}`, C.white, 6); };
+  dial('fuel', () => { half(-1, 'L', ['E', 'F'], [0.08, 1]); half(1, 'R', ['E', 'F'], [0.08, 1]); still(-1, 0.8); still(1, 0.78); write('FUEL', 0, -38, 17, C.white, 700); });
+  dial('oil', () => { half(-1, '°F', ['', ''], [0.25, 0.9]); half(1, 'PSI', ['0', ''], [50 / 115, 90 / 115]); still(-1, 0.6); write('OIL', 0, -38, 17, C.white, 700); });
+  dial('vacuum', () => { half(-1, 'VAC', ['', ''], [0.4, 0.7]); half(1, 'AMP', ['−', '+'], [0.5, 0.75]); still(-1, 0.55); still(1, 0.55); });
+  cell('compass', 64, () => { // headings grow to the left; a little more than a turn, so that the window never leaves it
+    g.fillStyle = '#0c0e10'; g.fillRect(-256, -30, 512, 60);
+    for (let d = -45; d <= 405; d += 5) { const x = -(d - 180) * COMPASS_UNIT; line(`M${x} 13V${d % 10 ? 9 : 6}`, C.white, d % 10 ? 0.8 : 1.2); if (d % 30 === 0) { const n = (d + 360) % 360; write({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] ?? n / 10, x, 2.5, 13, C.white, 700); } }
+  }, 3 * CELL);
   dial('flaps', () => { // beside the flap lever: 0° at the top
     g.fillStyle = C.bezel; g.fillRect(-90, -90, 180, 180);
     for (const f of [0, 10, 20, 30]) { const y = -60 + f * 4; line(`M-22 ${y}H2`, C.white, 3); write(`${f}°`, 32, y + 9, 26); }

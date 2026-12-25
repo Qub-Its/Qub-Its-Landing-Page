@@ -58,3 +58,21 @@ export function sunlit(material, sun) {
   material.customProgramCacheKey = () => 'sunlit';
   return material;
 }
+
+/**
+ * Glass over a picture that faces the pilot: the sun flashes across it when it comes from behind, and the sky shows a
+ * little at a shallow angle. The camera must be near the origin.
+ * @param {any} material MeshBasicMaterial with a map @param {number[]} sun direction towards the sun, world axes
+ */
+export function glazed(material, sun) {
+  material.onBeforeCompile = (/** @type {any} */ shader) => {
+    shader.uniforms.uLabSun = { value: { x: sun[0], y: sun[1], z: sun[2] } };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLabP; varying vec3 vLabN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLabN = mat3(modelMatrix) * vec3(0.0, 0.0, 1.0); vLabP = (modelMatrix * vec4(position, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLabP; varying vec3 vLabN; uniform vec3 uLabSun;')
+      .replace('#include <opaque_fragment>', `{ vec3 seen = normalize(vLabP - cameraPosition), n = normalize(vLabN); float edge = pow(1.0 - max(-dot(n, seen), 0.0), 3.0);
+          outgoingLight += vec3(0.55, 0.65, 0.75) * 0.10 * edge + vec3(1.0, 0.95, 0.85) * 0.16 * pow(max(dot(reflect(seen, n), uLabSun), 0.0), 40.0); }
+        #include <opaque_fragment>`);
+  };
+  material.customProgramCacheKey = () => 'glazed';
+  return material;
+}

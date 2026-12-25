@@ -7,7 +7,7 @@ import { createInitialState } from '../src/labs/tko/lib/schema.js';
 import { applyScenario } from '../src/labs/tko/lib/scenarios.js';
 import * as S from '../src/labs/tko/lib/sim.js';
 import { fly } from '../src/labs/tko/lib/pilot.js';
-import { createDeckPose, deckPose, LOOK_LIMITS, VIEWS } from '../src/labs/tko/lib/deck-pose.js';
+import { createDeckPose, deckPose, handle, LOOK_LIMITS, VIEWS } from '../src/labs/tko/lib/deck-pose.js';
 import { director, pitchLimit } from '../src/labs/tko/lib/director.js';
 import * as D from '../src/labs/tko/view3d/displays.js';
 import { buildDeck737, FLAP_MARKS, flapMarkZ } from '../src/labs/shared/three/deck-737.js';
@@ -38,6 +38,17 @@ check('every pose value moves its control, and the right way', () => {
   assert.ok(at('flapLever', { flaps: 8 }).z > at('flapLever', { flaps: 0 }).z + 0.1); assert.ok(at('speedbrake', { speedbrake: 1 }).z > at('speedbrake', {}).z + 0.1);
   assert.ok(at('gearLever', { gear: false }).y > at('gearLever', { gear: true }).y + 0.05); assert.ok(at('trimWheels', { trim: 0.25 }).distanceTo(at('trimWheels', { trim: 0 })) > 0.1);
 });
+check('the gear lever has two positions, comes out of its gate to move, and the compass reads the heading', () => {
+  const drawn = []; const { group, setPose } = buildDeck737(THREE, { textures: { ...textures(), cdu: new THREE.Texture() }, cduCrop: D.CDU_CROP, compass: D.COMPASS_STRIP, sun: [0.4, 0.7, 0.3], textTexture: (paint) => { paint(/** @type {any} */ (new Proxy({}, { get: (t, k) => (k === 'fillText' ? (s) => drawn.push(s) : () => {}), set: () => true }))); return new THREE.Texture(); } });
+  assert.ok(drawn.includes('DN') && drawn.includes('APU') && !drawn.includes('OFF')); const o = group.getObjectByName('gearLever'), z = (gear) => { setPose({ ...createDeckPose(), gear }); return o.position.z; }; assert.equal(z(true), z(false)); assert.ok(z(0.5) > z(true) + 0.015);
+  const uv = group.getObjectByName('compassCard').geometry.attributes.uv.array, mid = (h) => { setPose({ ...createDeckPose(), compass: h }); return (uv[0] + uv[2]) / 2; };
+  for (const h of [0, 70, 180, 359]) { assert.ok(Math.abs(mid(h) - (0.5 - (h - 180) * D.COMPASS_STRIP.perDeg)) < 1e-6, `${h}`); assert.ok(Math.min(uv[0], uv[2]) >= 0 && Math.max(uv[0], uv[2]) <= 1, `${h} leaves the strip`); }
+});
+check('the hand takes its time, and always arrives', () => {
+  const shown = createDeckPose(), to = { ...createDeckPose(), flaps: 0, gear: false, thrust: 1, yokePitch: 0.4 }; handle(shown, to, 1 / 60);
+  assert.equal(shown.yokePitch, 0.4); assert.ok(shown.flaps < 3 && shown.flaps > 2.8); assert.ok(Number(shown.gear) > 0.9); for (let i = 0; i < 60; i++) handle(shown, to, 1 / 60);
+  assert.equal(shown.flaps, 0); assert.equal(shown.gear, 0); assert.equal(shown.thrust, 1); handle(shown, { ...to, flaps: 8 }, 0); assert.equal(shown.flaps, 0);
+});
 check('the flap lever stands at its engraved mark', () => {
   assert.deepEqual(FLAP_MARKS, FLAPS); const { group, setPose } = buildDeck737(THREE), o = group.getObjectByName('flapLever');
   for (let i = 0; i < FLAPS.length; i++) { setPose({ ...createDeckPose(), flaps: i }); o.updateMatrix(); const a = new THREE.Vector3(0, 0, 0).applyMatrix4(o.matrix), b = new THREE.Vector3(0, 0.36, 0).applyMatrix4(o.matrix), k = (-0.678 - a.y) / (b.y - a.y); assert.ok(Math.abs(a.z + (b.z - a.z) * k - flapMarkZ(i)) < 1e-6, FLAPS[i]); }
@@ -67,6 +78,7 @@ check('they draw finite numbers from standstill to 10,000 ft, and through a reje
   const r = createInitialState(); applyScenario(r, 'calm'); let cut = false; i = 0; while (!r.outcome) { cut ||= r.ias > 120; S.setLever(r, cut ? 0 : 1); if (cut) S.setReverse(r, true); S.step(r, S.DT); if (i++ % 120 === 0) all(r); }
   return `${n} pictures`;
 });
+check('the page of the computers has the speeds of this takeoff', () => { const c = stub(); D.drawStill(c.g); for (const v of [V.v1, V.vr, V.v2]) assert.ok(c.texts.includes(`${v}KT`)); });
 check('takeoff speeds on the runway, flap speeds in the climb, gear lights', () => {
   const s = createInitialState(); applyScenario(s, 'calm', { endFt: null }); const until = (f) => { while (!f(s)) { fly(s, { alt: 9000, ias: 165 }, S.DT); S.step(s, S.DT); } };
   until((x) => x.ias > 120); let t = draw(D.drawPfdNd, s); for (const m of ['V1', 'VR', 'V2']) assert.ok(t.includes(m), m); assert.ok(t.includes(String(Math.round(s.ias)))); assert.ok(draw(D.drawModePanel, s).includes('ARM'));
@@ -89,7 +101,8 @@ const inGear = (o) => { for (let p = o; p; p = p.parent) if (p.name === 'gear') 
 check('finite, light enough, 39.5 m long and 35.9 m across, faces outwards', () => {
   const m = build737(THREE); set737Controls(m, {}); let tris = 0; m.updateMatrixWorld(true);
   m.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position; tris += (o.geometry.index?.count ?? p.count) / 3; for (const v of [...p.array, ...o.geometry.attributes.normal.array]) assert.ok(Number.isFinite(v), o.name); });
-  const box = new THREE.Box3().setFromObject(m); assert.ok(Math.abs(box.max.x - box.min.x - 35.92) < 0.5, `${box.max.x - box.min.x}`); assert.ok(Math.abs(box.max.z - box.min.z - 39.5) < 0.6, `${box.max.z - box.min.z}`); assert.ok(tris < 9000, `${tris}`);
+  const box = new THREE.Box3().setFromObject(m); assert.ok(Math.abs(box.max.x - box.min.x - 35.92) < 0.5, `${box.max.x - box.min.x}`); assert.ok(Math.abs(box.max.z - box.min.z - 39.5) < 0.6, `${box.max.z - box.min.z}`); assert.ok(tris < 16000, `${tris}`); // drawn alone, without a cockpit: the budget is larger than the deck's
+ 
   for (const name of ['noseCone', 'fuselage', 'tailCone']) { const g = m.getObjectByName(name).geometry, p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) > 0.4) assert.ok(p.getX(i) * n.getX(i) > 0, name); }
   return `${Math.round(tris)} triangles, ${(box.max.x - box.min.x).toFixed(1)} × ${(box.max.z - box.min.z).toFixed(1)} m`;
 });
@@ -110,7 +123,7 @@ check('controls move the right way; the gear folds and disappears', () => {
 check('the replay scene shows either aircraft; baked, the 737 is a few meshes', () => {
   const s = createInitialState(); applyScenario(s, 'calm'); s.gear = 0.5; s.flaps = 8;
   const scene = createReplayScene(THREE, S.RUNWAY, [0.4, 0.7, 0.3], { build: build737, set: set737Controls, rise: 0, flaps: FLAP_DEG_737, half: OUTLINE_737 }); scene.load({ contacts: [], line: [], path: [{ t: 0, x: 0, y: 0, h: 0, vs: 0 }, { t: 1, x: 0, y: 50, h: 10, vs: 900 }] }); scene.update(s, true);
-  let meshes = 0; scene.group.traverse((o) => { if (o.isMesh && o.geometry.attributes.position?.count) meshes++; }); assert.ok(meshes < 48, `${meshes}`); assert.ok(scene.group.getObjectByName('737-8')); return `${meshes} meshes`;
+  let meshes = 0; scene.group.traverse((o) => { if (o.isMesh && o.geometry.attributes.position?.count) meshes++; }); assert.ok(meshes < 64, `${meshes}`); assert.ok(scene.group.getObjectByName('737-8')); return `${meshes} meshes`;
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

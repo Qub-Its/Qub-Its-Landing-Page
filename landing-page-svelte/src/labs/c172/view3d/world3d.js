@@ -33,7 +33,7 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
   const ratio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(ratio);
 
   const outdoor = buildOutdoor(THREE, { runway: RUNWAY, layout: runwayLayout(RUNWAY), rich: true }), { scene } = outdoor;
-  scene.add(new HemisphereLight(0xe6f1ff, 0x75805a, 2.1));
+  scene.add(new HemisphereLight(0xe6f1ff, 0x75805a, 1.75));
   const sun = new DirectionalLight(0xfff3dd, 2.6); sun.position.set(SUN[0], SUN[1], SUN[2]); scene.add(sun);
   const field = new Group(), sock = buildWindsock(THREE); field.rotation.y = -RUNWAY.hdg * RAD; sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.add(sock.group); outdoor.add(field);
   const shadow = buildShadow(THREE, OUTLINE_172, SUN), smoke = buildSmoke(THREE, 32); outdoor.add(shadow.mesh); outdoor.add(smoke);
