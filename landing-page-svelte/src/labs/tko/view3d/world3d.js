@@ -2,7 +2,7 @@
 // The drawing is shared (shared/three/cockpit-view.js and outdoor.js); here are the 737's deck and its displays.
 import {
   AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { createCockpitView, createPainter } from '../../shared/three/cockpit-view.js';
 import { buildDeck737 } from '../../shared/three/deck-737.js';
@@ -13,7 +13,7 @@ import { drawEngines, drawModePanel, drawPfdNd, H, LIGHTS_CROP, MODES_CROP, PANE
 
 const THREE = {
   AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 };
 
 /**

@@ -8,14 +8,20 @@ import { scoreLanding } from './scoring.js';
 import { loadLessons, loadProgress, saveLesson, saveProgress } from './progress.js';
 import { createLessonRun, papiWhites } from './lesson-run.js';
 import { LANDING_CUES, lessonAfter, lessonById, LESSONS, OUTCOMES } from '../content/lessons.js';
-import { RUNWAY } from './sim.js';
+import { RUNWAY, setRunway } from './sim.js';
+import { airportById, AIRPORTS } from '../../shared/world/airports.js';
 
 const stored = loadSettings();
 const known = (/** @type {string} */ id) => SCENARIO_LIST.some((s) => s.id === id);
+/** The practice runway keeps the plain ids it had before there were others. @param {string} airport @param {string} scenario */
+const resultKey = (airport, scenario) => (airport === AIRPORTS[0].id ? scenario : `${airport}:${scenario}`);
+const KEYS = new Set(AIRPORTS.flatMap((a) => SCENARIO_LIST.map((s) => resultKey(a.id, s.id))));
 /** @typedef {{ n: number, device: string, sink: number|null, along: number|null, grade: string|null }} Attempt */
 export const session = $state({
   mode: /** @type {'briefing'|'flying'|'paused'|'debrief'|'replay'|'lessonEnd'} */ ('briefing'),
   scenario: 'final15', seed: 1,
+  /** Airport of the free flight; the lessons are flown at the practice runway. */
+  airport: airportById(stored.airport)?.id ?? AIRPORTS[0].id,
   fullscreen: stored.fullscreen !== false,
   rudderAssist: stored.assists?.rudder !== false,
   portraitOk: stored.portraitOk === true,
@@ -27,7 +33,7 @@ export const session = $state({
   demo: false,
   /** The latest run is the best one so far in its situation. */
   record: false,
-  best: loadProgress(known),
+  best: loadProgress((id) => KEYS.has(id)),
   /** The lesson chosen or being flown; null in a free flight. */
   lesson: /** @type {string|null} */ (null),
   lessonsDone: loadLessons((id) => !!lessonById(id)),
@@ -41,7 +47,13 @@ export const session = $state({
 /** @typedef {import('../content/lessons.js').L10n} L10n */
 let pausedAt = -Infinity;
 
-export function chooseScenario(id) { if (known(id)) { session.lesson = null; session.scenario = id; loadScenario(id, session.seed); } }
+export function chooseScenario(id) { if (known(id)) { session.lesson = null; session.scenario = id; load(); } }
+/** @param {string|null} id @param {boolean} [keep] remember it for the next visit */
+export function chooseAirport(id, keep = true) { const a = airportById(id); if (!a) return; session.airport = a.id; if (keep) saveSettings({ airport: a.id }); load(); }
+/** Where the aircraft is now. */
+export const activeAirport = () => (session.lesson ? AIRPORTS[0] : airportById(session.airport) ?? AIRPORTS[0]);
+/** Key of the best result of the airport and situation chosen. */
+export const bestKey = () => resultKey(activeAirport().id, session.scenario);
 export function setRudderAssist(on) { session.rudderAssist = on; setAssist({ rudder: on }); saveSettings({ assists: { ...loadSettings().assists, rudder: on } }); }
 export function setFullscreen(on) { session.fullscreen = on; saveSettings({ fullscreen: on }); if (!on) leaveFullscreen(); else if (session.mode === 'flying') enterFullscreen(); }
 export function dismissRotate() { session.portraitOk = true; saveSettings({ portraitOk: true }); }
@@ -71,6 +83,7 @@ function start(/** @type {boolean} */ pilot) {
 /** Puts the aircraft at the start of the chosen lesson or situation. */
 function load() {
   const lesson = lessonById(session.lesson);
+  setRunway(activeAirport().runway);
   setAssist({ rudder: lesson ? lesson.rudderAssist !== false : session.rudderAssist });
   loadScenario(lesson?.scenario ?? session.scenario, session.seed, lesson ?? undefined);
 }
@@ -100,8 +113,8 @@ export function followLesson() {
   session.mode = 'lessonEnd'; freeze(true); setAwake(false);
   return true;
 }
-/** From the end of the test to its full result, which belongs to the free flight in the same situation. */
-export function openResult() { if (session.mode === 'lessonEnd' && session.result) { session.lesson = null; session.mode = 'debrief'; } }
+/** From the end of the test to its full result, which belongs to the free flight in the same situation and place. */
+export function openResult() { if (session.mode === 'lessonEnd' && session.result) { session.lesson = null; session.airport = AIRPORTS[0].id; session.mode = 'debrief'; } }
 let forced = false;
 /** The reference pilot flies every run (?autopilot=1). @param {boolean} on */
 export function forcePilot(on) { forced = on; setPilot(on); }
@@ -122,11 +135,11 @@ export function toBriefing() { session.mode = 'briefing'; freeze(true); setAwake
 /** The run has an outcome: grades it. */
 export function finish() {
   const t = flight.touchdown, mine = !control.pilot;
-  const result = scoreLanding({ recorder, outcome: flight.outcome ?? 'landed', wind: { ...flight.wind }, lengthM: RUNWAY.lengthM, assists: { ...flight.assist } });
-  const sink = t ? Math.round(Math.max(t.vs, t.hardestVs)) : null, before = session.best[session.scenario];
+  const result = scoreLanding({ recorder, outcome: flight.outcome ?? 'landed', wind: { ...flight.wind }, lengthM: RUNWAY.lengthM, aimM: RUNWAY.aimM, gpDeg: RUNWAY.gpDeg, assists: { ...flight.assist } });
+  const sink = t ? Math.round(Math.max(t.vs, t.hardestVs)) : null, key = bestKey(), before = session.best[key];
   session.result = result; session.mode = 'debrief'; setAwake(false);
   session.record = mine && !!result.grade && !!before && result.score > before.score;
-  if (mine) session.best = saveProgress(session.best, session.scenario, { grade: result.grade, score: result.score, sink });
+  if (mine) session.best = saveProgress(session.best, key, { grade: result.grade, score: result.score, sink });
   session.attempts.push({ n: session.attempts.length + 1, device: control.pilot ? 'pilot' : control.device, sink, along: t ? Math.round(t.along) : null, grade: result.grade });
 }
 export function openReplay() { if (session.mode === 'debrief' && recorder.n > 1) { session.mode = 'replay'; setAwake(true); } }

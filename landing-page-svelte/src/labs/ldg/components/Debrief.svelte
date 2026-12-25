@@ -2,7 +2,7 @@
   // Result of a run: grade, what to improve, the numbers behind the grade and the drawings of the flight.
   import { onMount } from 'svelte';
   import { recorder } from '../lib/flight.svelte.js';
-  import { demo, flyNext, nextScenario, openReplay, restart, session, toBriefing } from '../lib/session.svelte.js';
+  import { bestKey, demo, flyNext, nextScenario, openReplay, restart, session, toBriefing } from '../lib/session.svelte.js';
   import { BANDS } from '../lib/scoring.js';
   import { profileOf } from '../lib/profile.js';
   import { TIPS } from '../content/tips.js';
@@ -15,7 +15,7 @@
   let first = $state(/** @type {HTMLButtonElement|undefined} */ (undefined));
   onMount(() => first?.focus({ preventScroll: true }));
 
-  const td = r.touchdown, profile = profileOf(recorder, wind), next = nextScenario(), best = $derived(session.best[session.scenario]);
+  const td = r.touchdown, profile = profileOf(recorder, wind), next = nextScenario(), best = $derived(session.best[bestKey()]);
   const num = (/** @type {number} */ v, digits = 0) => (Math.abs(v) < 0.5 / 10 ** digits ? 0 : v).toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits });
   const title = $derived.by(() => {
     const o = d.outcome;
@@ -29,7 +29,7 @@
     /** @type {Record<string, [string, string]>} */
     const text = {
       sink: [`${num(c.sink?.value ?? 0)} ft/min`, `${u} ${BANDS.sink.A} ft/min`],
-      along: [`${num(c.along?.value ?? 0)} m`, range(BANDS.along.A, 'm')],
+      along: [`${num(c.along?.value ?? 0)} m`, range(r.along, 'm')],
       cross: [`${num(Math.abs(c.cross?.value ?? 0), 1)} m${Math.abs(c.cross?.value ?? 0) < 0.5 ? '' : ` ${(c.cross?.value ?? 0) > 0 ? d.right : d.left}`}`, `${u} ${BANDS.cross.A} m`],
       pitch: [`${num(c.pitch?.value ?? 0, 1)}°`, range(BANDS.pitch.A, '°').replace(' °', '°')],
       gate: [r.gate.stable === false ? d.no : d.yes, d.stable],

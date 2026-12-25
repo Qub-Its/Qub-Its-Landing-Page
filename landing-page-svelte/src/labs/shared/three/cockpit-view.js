@@ -30,10 +30,10 @@ export function createPainter(fast, slow, { fastMs = 30, slowMs = 90 } = {}) {
 
 /**
  * @param {any} THREE @param {HTMLCanvasElement} canvas
- * @param {{ runway: import('../world/runway.js').Runway, layout: ReturnType<typeof import('../world/runway.js').runwayLayout>,
+ * @param {{ runway: import('../world/runway.js').Runway, layout: ReturnType<typeof import('../world/runway.js').runwayLayout>, airport?: import('../world/airports.js').Airport,
  *   deck: (sheet: (w: number, h: number) => Sheet) => Deck, debugFail?: boolean }} o deck: builds the cockpit, once its font is ready
  */
-export async function createCockpitView(THREE, canvas, { runway, layout, deck: build, debugFail = false }) {
+export async function createCockpitView(THREE, canvas, { runway, layout, airport, deck: build, debugFail = false }) {
   let renderer;
   try {
     if (debugFail) throw new Error('forced');
@@ -44,7 +44,7 @@ export async function createCockpitView(THREE, canvas, { runway, layout, deck: b
   renderer.autoClear = false;
   renderer.info.autoReset = false;
 
-  const outdoor = buildOutdoor(THREE, { runway, layout }), sheets = /** @type {Sheet[]} */ ([]);
+  const outdoor = buildOutdoor(THREE, { runway, layout, airport }), sheets = /** @type {Sheet[]} */ ([]);
   const sheet = (/** @type {number} */ w, /** @type {number} */ h) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

@@ -65,8 +65,8 @@ export function createReplayScene(THREE, runway, sun, craft = A320) {
 
   const smoke = buildSmoke(THREE); group.add(smoke);
 
-  // Flat strips in the air, across the runway direction.
-  const across = [Math.cos(runway.hdg * RAD), Math.sin(runway.hdg * RAD)];
+  // Flat strips in the air, across the runway in use when the recording is loaded.
+  let across = [1, 0];
   /** @param {{ x: number, y: number, h: number, colour: number[] }[]} pts @param {number} width */
   const strip = (pts, width) => {
     const geo = new THREE.BufferGeometry(), pos = new Float32Array(pts.length * 6), col = new Float32Array(pts.length * 6), idx = [];
@@ -86,10 +86,11 @@ export function createReplayScene(THREE, runway, sun, craft = A320) {
   return {
     group,
     /**
-     * A new recording. path: wheels along the flight, metres, with the sink rate; line: the 3° path of the wheels.
+     * A new recording. path: wheels along the flight, metres, with the sink rate; line: the ideal path of the wheels.
      * @param {{ contacts: any[], path: { t: number, x: number, y: number, h: number, vs: number }[], line: { x: number, y: number, h: number }[] }} r
      */
     load(r) {
+      across = [Math.cos(runway.hdg * RAD), Math.sin(runway.hdg * RAD)];
       contacts = r.contacts; times = r.path.map((p) => p.t);
       flown.geometry.dispose(); flown.geometry = strip(r.path.map((p) => ({ ...p, h: Math.max(0.15, p.h), colour: sinkColour(p.vs) })), 1.6);
       ideal.geometry.dispose(); ideal.geometry = strip(r.line.map((p) => ({ ...p, h: Math.max(0.15, p.h), colour: [0.55, 0.85, 1] })), 0.8);

@@ -22,6 +22,7 @@ uniform vec4 uCentre;   // from, stripe, gap, half width
 uniform vec3 uTdz[6];   // at, pairs, –
 uniform vec2 uTdzSize;  // len, width
 uniform vec2 uRubber;
+uniform vec2 uDisplaced;  // paved metres before the threshold, and after the far threshold
 uniform vec2 uDigits;   // at, height
 uniform int uRows[21];
 uniform int uCount;
@@ -49,24 +50,33 @@ float digit(vec2 q) { // q in cells of the 5 × 7 bitmap row across all digits, 
 }
 void main() {
   float x = vR.x, y = vR.y, ax = abs(x), wx = max(fwidth(x), 1e-4), wy = max(fwidth(y), 1e-4);
-  float inside = box(y, 0.0, uLength, wy), half_ = 0.5 * uWidth;
+  float paved = box(y, -uDisplaced.x, uLength, wy), half_ = 0.5 * uWidth;
   float paint = 0.0;
+  // Metres from the far threshold, which can be short of the end.
+  float far_ = uLength - uDisplaced.y - y;
   // Threshold: stripes 1.8 m wide on both sides of the centre line, at both ends.
   float n = 0.5 * uStripes, pitch_ = (half_ - 3.0) / n;
   float bars = stripes(ax - 1.5, 0.55 * pitch_, pitch_, wx) * box(ax, 1.5, 1.5 + n * pitch_ - 0.4 * pitch_, wx);
-  paint = max(paint, bars * (box(y, 6.0, 36.0, wy) + box(y, uLength - 36.0, uLength - 6.0, wy)));
+  paint = max(paint, bars * (box(y, 6.0, 36.0, wy) + box(far_, 6.0, 36.0, wy)));
   // Centre line, stopping before the far threshold.
-  float cl = stripes(y - uCentre.x, uCentre.y, uCentre.y + uCentre.z, wy) * box(y, uCentre.x, uLength - uCentre.x, wy);
+  float cl = stripes(y - uCentre.x, uCentre.y, uCentre.y + uCentre.z, wy) * box(y, uCentre.x, uLength - uDisplaced.y - uCentre.x, wy);
   paint = max(paint, cl * box(ax, -uCentre.w, uCentre.w, wx));
   // Side stripes and the threshold line.
-  paint = max(paint, box(ax, half_ - 1.4, half_ - 0.5, wx) * inside);
+  paint = max(paint, box(ax, half_ - 1.4, half_ - 0.5, wx) * paved);
   // Aiming point and touchdown zone, for both landing directions.
-  float far_ = uLength - y;
   paint = max(paint, box(ax, uAim.w, uAim.w + uAim.z, wx) * (box(y, uAim.x, uAim.x + uAim.y, wy) + box(far_, uAim.x, uAim.x + uAim.y, wy)));
   for (int i = 0; i < 6; i++) {
     if (uTdz[i].y < 0.5) continue;
     float along = box(y, uTdz[i].x, uTdz[i].x + uTdzSize.x, wy) + box(far_, uTdz[i].x, uTdz[i].x + uTdzSize.x, wy);
     paint = max(paint, along * stripes(ax - uAim.w, uTdzSize.y * 0.6, uTdzSize.y, wx) * box(ax, uAim.w, uAim.w + (uTdz[i].y - 0.4) * uTdzSize.y, wx));
+  }
+  // Before a displaced threshold: the threshold bar, and arrows on the centre line that point to it.
+  for (int i = 0; i < 2; i++) {
+    float before = i == 0 ? -y : -far_, room = i == 0 ? uDisplaced.x : uDisplaced.y;
+    if (room < 1.0 || before < -5.0) continue;
+    float at = mod(before - 20.0, 60.0), on = box(before, 20.0, room - 10.0, wy);
+    float shaft = box(at, 12.0, 40.0, wy) * box(ax, 0.0, 0.45, wx), head = box(at, 0.0, 12.0, wy) * box(ax, at * 0.2 - 0.7, at * 0.2 + 0.2, wx);
+    paint = max(paint, max(on * max(shaft, head), box(before, 0.0, 3.0, wy) * box(ax, 0.0, half_, wx)));
   }
   // Designation: 5 × 7 characters, cells twice as tall as wide, averaged over the pixel.
   float cellY = uDigits.y / 7.0, cellX = cellY * 0.5, total = float(uCount * 7 - 2) * cellX;
@@ -86,10 +96,10 @@ void main() {
   col = mix(col, uPaint * (0.86 + 0.14 * grain), clamp(paint, 0.0, 1.0));
   col = mix(col, vec3(0.022), rubber * 0.8);
   // Paved shoulders and the strips before the threshold and after the end.
-  float body = box(ax, -half_, half_, wx) * inside;
+  float body = box(ax, -half_, half_, wx) * paved;
   vec3 sh = uShoulder * (0.92 + 0.16 * noise(vR / 9.0));
   float chevron = 0.0;
-  if (y < 0.0) chevron = stripes(-y - ax + 100.0, 1.6, 15.0, wx + wy) * box(ax, 0.0, half_ - 1.5, wx);
+  if (y < -uDisplaced.x) chevron = stripes(-y - uDisplaced.x - ax + 100.0, 1.6, 15.0, wx + wy) * box(ax, 0.0, half_ - 1.5, wx);
   sh = mix(sh, vec3(0.62, 0.45, 0.06), chevron * 0.75);
   col = mix(sh, col, body);
   float d = distance(vWorld.xz, cameraPosition.xz);
@@ -111,7 +121,7 @@ const GLYPHS = {
  * @returns {any} Mesh; place its origin on the threshold and turn it by −heading about y
  */
 export function buildRunway(THREE, layout, { fog = 0x9fc3e0, fogNear = 2000, fogFar = 16000 } = {}) {
-  const BLAST = 60, SIDE = 7.5, w = layout.width / 2 + SIDE, a0 = -BLAST, a1 = layout.length + BLAST;
+  const { near, far } = layout.displaced, BLAST = 60, SIDE = 7.5, w = layout.width / 2 + SIDE, a0 = -BLAST - near, a1 = layout.length + BLAST;
   const geo = new THREE.BufferGeometry();
   // Short segments: a triangle that reaches behind the camera is clipped, and a software rasteriser then shifts its
   // interpolated coordinates by up to a metre. At 10 m those triangles stay hidden under the glareshield.
@@ -133,7 +143,7 @@ export function buildRunway(THREE, layout, { fog = 0x9fc3e0, fogNear = 2000, fog
     uniforms: {
       uAsphalt: { value: new THREE.Color(0x5d6063) }, uShoulder: { value: new THREE.Color(0x6f6d64) }, uPaint: { value: new THREE.Color(0xeceeea) }, uFog: { value: new THREE.Color(fog) },
       uFogNear: { value: fogNear }, uFogFar: { value: fogFar }, uLength: { value: layout.length }, uWidth: { value: layout.width },
-      uStripes: { value: layout.threshold.stripes }, uAim: { value: new THREE.Vector4(aim.at, aim.len, aim.width, aim.offset) },
+      uDisplaced: { value: new THREE.Vector2(near, far) }, uStripes: { value: layout.threshold.stripes }, uAim: { value: new THREE.Vector4(aim.at, aim.len, aim.width, aim.offset) },
       uCentre: { value: new THREE.Vector4(c.from, c.stripe, c.gap, 0.45) }, uTdz: { value: tdz }, uTdzSize: { value: new THREE.Vector2(layout.tdzLen, layout.tdzWidth) },
       uRubber: { value: new THREE.Vector2(layout.rubber.from, layout.rubber.to) }, uDigits: { value: new THREE.Vector2(layout.designation.at, layout.designation.height) },
       uRows: { value: rows }, uCount: { value: Math.min(3, layout.designation.text.length) },

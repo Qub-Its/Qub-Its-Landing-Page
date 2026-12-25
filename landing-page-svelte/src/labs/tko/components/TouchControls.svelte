@@ -2,7 +2,7 @@
   // On-screen yoke, thrust lever and one button that does what comes next (lib/touch-action.js), for phones and tablets.
   // They write the shared input layer's pointer state.
   import { onDestroy } from 'svelte';
-  import { flight } from '../lib/flight.svelte.js';
+  import { control, flight } from '../lib/flight.svelte.js';
   import { TOUCH_INPUT } from '../lib/touch-action.js';
   /** @type {{ t: any, state: ReturnType<typeof import('../../shared/input/input.js').createInput>['pointerState'], onpause: () => void }} */
   let { t, state: p, onpause } = $props();
@@ -29,7 +29,7 @@
 
   // The button keeps the action it had when it was touched, although the next one may already be due.
   let holding = $state(/** @type {string|null} */ (null)), timer = /** @type {any} */ (0);
-  const next = $derived(flight.touch);
+  const next = $derived(control.pilot ? null : flight.touch); // in a demonstration the pilot does it
   function press(/** @type {PointerEvent & { currentTarget: HTMLElement }} */ e) {
     if (!next || holding) return;
     const id = TOUCH_INPUT[next]; holding = id; p.buttons.add(id);

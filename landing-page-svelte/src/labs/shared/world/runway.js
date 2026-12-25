@@ -5,7 +5,12 @@ const DEG = 180 / Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** @typedef {{ id: string, hdg: number, lengthM: number, widthM: number, aimM: number, elevFt: number, gpDeg: number,
- *   ils?: {ident: string, freq: string, course: number} }} Runway */
+ *   ils?: {ident: string, freq: string, course: number}, magVar?: number, displacedM?: number, farDisplacedM?: number, lat?: number, lon?: number }} Runway
+ * hdg is the TRUE course; magVar (+ east) gives the magnetic one that pilots read. lengthM goes from the landing threshold to the far end; displacedM is the
+ * paved part before the threshold, where nobody lands, and farDisplacedM the same at the other end. lat, lon: the threshold. */
+
+/** Magnetic heading for the displays, 0…360. @param {number} hdg true @param {Runway} [rw] */
+export const magnetic = (hdg, rw) => (hdg - (rw?.magVar ?? 0) + 720) % 360;
 
 export const SQ07 = {
   airport: { id: 'SQ07', name: 'PUNTA CORAL' },
@@ -97,8 +102,8 @@ const TDZ = [[150, 3], [300, 2], [450, 2], [600, 2], [750, 1], [900, 1]];
 export function runwayLayout(rw) {
   const k = rw.widthM / 45;
   return {
-    length: rw.lengthM, width: rw.widthM,
-    threshold: { from: 6, len: 30, stripes: rw.widthM >= 45 ? 12 : rw.widthM >= 30 ? 8 : 6 },
+    length: rw.lengthM, width: rw.widthM, displaced: { near: rw.displacedM ?? 0, far: rw.farDisplacedM ?? 0 },
+    threshold: { from: 6, len: 30, stripes: rw.widthM >= 60 ? 16 : rw.widthM >= 45 ? 12 : rw.widthM >= 30 ? 8 : 6 },
     designation: { text: rw.id, at: 48, height: 18 },
     centre: { from: 78, stripe: 30, gap: 20 },
     aim: { at: rw.aimM, len: 45, width: 10 * k, offset: 9 * k },
