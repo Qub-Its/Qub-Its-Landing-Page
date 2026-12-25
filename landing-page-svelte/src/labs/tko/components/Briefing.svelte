@@ -3,7 +3,7 @@
   import { SCENARIO_LIST } from '../lib/scenarios.js';
   import DeparturePicker from '../../shared/departures/DeparturePicker.svelte';
   import { sid } from '../lib/departure.svelte.js';
-  import { chooseDeparture, chooseScenario, demo, fly, session, setRudderChoice, showLessons } from '../lib/session.svelte.js';
+  import { chooseDeparture, chooseScenario, demo, fly, lookUp, session, setRudderChoice, showLessons } from '../lib/session.svelte.js';
   import ControlsHelp from './ControlsHelp.svelte';
   import Lessons from './Lessons.svelte';
   /** @type {{ t: any, lang: 'es'|'en', coarse: boolean, onhelp: () => void }} */
@@ -28,6 +28,6 @@
 <p>{t.warnTail}</p>
 <label class="switch"><input type="checkbox" checked={session.rudderAid} onchange={(e) => setRudderChoice(e.currentTarget.checked)} /><span><b>{t.rudder}</b> {t.rudderText}</span></label>
 <button type="button" class="go" onclick={fly}>{t.fly}</button>
-<div class="actions"><button type="button" onclick={demo}>{t.lessons.show}</button></div>
+<div class="actions"><button type="button" onclick={demo}>{t.lessons.show}</button><button type="button" onclick={() => lookUp(true)}>{t.overhead.open}</button></div>
 <ControlsHelp {t} {onhelp} />
 {/if}

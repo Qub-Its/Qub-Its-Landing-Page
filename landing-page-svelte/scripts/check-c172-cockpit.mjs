@@ -8,7 +8,7 @@ import { altAngles, asiAngle, tachAngle, vsiAngle } from '../src/labs/c172/lib/l
 import { createInitialState } from '../src/labs/c172/lib/schema.js';
 import { applyScenario } from '../src/labs/c172/lib/scenarios.js';
 import { trimFor } from '../src/labs/c172/lib/sim.js';
-import { CELLS, paintFaces, PITCH_UNIT, UNIT } from '../src/labs/c172/view3d/faces.js';
+import { CELLS, COMPASS_UNIT, paintFaces, PITCH_UNIT, UNIT } from '../src/labs/c172/view3d/faces.js';
 import { buildDeckC172, buildPropC172 } from '../src/labs/shared/three/deck-c172.js';
 import { eyePose } from '../src/labs/ldg/lib/camera.js';
 
@@ -17,7 +17,7 @@ function check(name, fn) {
   try { const note = fn(); passed++; console.log(`  ok   ${name}${note ? `  [${note}]` : ''}`); } catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.message}`); }
 }
 const near = (a, b, eps, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} ${a} ≉ ${b}`);
-const DEG = Math.PI / 180, { group, setPose } = buildDeckC172(THREE, { cells: CELLS, unit: UNIT, pitchUnit: PITCH_UNIT });
+const DEG = Math.PI / 180, { group, setPose } = buildDeckC172(THREE, { cells: CELLS, unit: UNIT, pitchUnit: PITCH_UNIT, compassUnit: COMPASS_UNIT, sun: [0.4, 0.7, 0.3] });
 const show = (o) => { const s = { ...createInitialState(), ...o }; setPose(deckPose(s, createDeckPose())); return s; };
 /** Angle of a mesh, clockwise from 12 o'clock as the pilot sees it, against another one: difference in degrees. */
 const off = (name, deg) => { const d = -group.getObjectByName(name).rotation.z / DEG - deg; return Math.abs(((d % 360) + 540) % 360 - 180); };
@@ -49,11 +49,20 @@ check('controls move the right way: pull = towards the pilot, full throttle = in
   show({ yoke: { pitch: 0, roll: 1 } }); assert.ok(group.getObjectByName('yoke').rotation.z < -0.8);
 });
 
+check('ailerons and flaps outside follow the yoke and the flaps; the compass shows the heading', () => {
+  const box = (n) => new THREE.Box3().setFromObject(group.getObjectByName(n));
+  show({}); const rest = ['aileronLeft', 'aileronRight', 'wingFlaps'].map((n) => box(n).min.y); show({ yoke: { pitch: 0, roll: 1 }, flaps: 30 }); group.updateMatrixWorld(true);
+  assert.ok(box('aileronLeft').min.y < rest[0] - 0.05, 'left one down'); assert.ok(box('aileronRight').max.y > 0.42, 'right one up'); assert.ok(box('wingFlaps').min.y < rest[2] - 0.15);
+  const uv = group.getObjectByName('compassCard').geometry.attributes.uv.array;
+  for (const hdg of [0, 90, 200, 359.9]) { show({ hdg }); near((uv[0] + uv[2]) / 2, CELLS.compass[0] - (hdg - 180) * COMPASS_UNIT * UNIT, 1e-6); assert.ok(Math.min(uv[0], uv[2]) > 0.25 && Math.max(uv[0], uv[2]) <= 1, `${hdg} leaves the strip`); }
+  show({});
+});
+
 console.log('Model');
 check('finite and light', () => {
   let tris = 0, meshes = 0; const root = new THREE.Group(); root.add(group, buildPropC172(THREE).group);
   root.traverse((o) => { if (!o.isMesh) return; meshes++; const p = o.geometry.attributes.position; tris += (o.geometry.index?.count ?? p.count) / 3; for (const a of Object.values(o.geometry.attributes)) for (const v of a.array) assert.ok(Number.isFinite(v), o.name); });
-  root.remove(group); assert.ok(tris < 8000, `${tris} triangles`); assert.ok(meshes <= 42, `${meshes} meshes`); return `${tris} triangles, ${meshes} meshes`;
+  root.remove(group); assert.ok(tris < 9000, `${tris} triangles`); assert.ok(meshes <= 52, `${meshes} meshes`); return `${tris} triangles, ${meshes} meshes`;
 });
 check('faces: finite marks and readable texts', () => {
   const real = globalThis.Path2D; let calls = 0;

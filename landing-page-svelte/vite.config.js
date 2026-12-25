@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { resolve } from 'node:path'
 
 // https://vite.dev/config/
-// Multi-page: the landing (index.html), the MCDU, PFD and E6B trainers, the G1000 course, the landing, takeoff and C172 simulators are separate entries.
+// Multi-page: the landing (index.html), the MCDU, PFD and E6B trainers, the G1000 course, the landing, takeoff and C172 simulators and the 737 overhead page are separate entries.
 export default defineConfig({
   plugins: [svelte()],
   build: {
@@ -20,6 +20,7 @@ export default defineConfig({
         ldg: resolve(import.meta.dirname, 'labs/landing-trainer/index.html'),
         c172: resolve(import.meta.dirname, 'labs/c172-trainer/index.html'),
         tko: resolve(import.meta.dirname, 'labs/takeoff-trainer/index.html'),
+        ovh: resolve(import.meta.dirname, 'labs/737-overhead/index.html'),
       },
     },
   },

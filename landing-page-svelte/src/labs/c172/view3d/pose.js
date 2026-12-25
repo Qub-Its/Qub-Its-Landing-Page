@@ -28,3 +28,9 @@ export function cameraOffset([r, u, f], hdg) { const h = rad(num(hdg)); return [
 
 /** Field of view, in degrees, that keeps the aeroplane readable from the tower. */
 export function towerFov(/** @type {number} */ dist) { return Math.min(45, Math.max(1.6, (2 * Math.atan(16 / Math.max(1, dist)) * 180) / Math.PI)); }
+
+/** The same camera carried around the aeroplane by a drag: offset, degrees to the right around it and degrees up. @param {number[]} offset @param {number} yaw @param {number} pitch */
+export function swing([r, u, f], yaw, pitch) {
+  const dist = Math.hypot(r, u, f), az = Math.atan2(r, f) + rad(yaw), el = Math.min(rad(80), Math.max(rad(-8), Math.asin(u / dist) + rad(pitch)));
+  return [dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az)];
+}

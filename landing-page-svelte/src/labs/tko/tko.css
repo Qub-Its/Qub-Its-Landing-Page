@@ -12,3 +12,5 @@
 main.stage .caption { top: calc(max(12px, env(safe-area-inset-top)) + clamp(62px, 8vw, 88px) + 34px); }
 @media (max-width: 760px) and (orientation: portrait) { main.stage .caption { top: 142px; } }
 @media (max-height: 460px) { main.stage .caption { top: 98px; left: 57%; } }
+/* With four views, the help and the sound go to a second row, clear of the touch pause button. */
+@media (max-width: 760px) and (orientation: portrait) { main.stage[data-touch] .tools { flex-wrap: wrap; justify-content: flex-start; } main.stage[data-touch] .caption { top: 182px; } }
