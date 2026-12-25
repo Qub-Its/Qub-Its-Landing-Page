@@ -1,7 +1,7 @@
 # C172 Simulator, second version: pedals, crosswind and sound
 
 Date: 2026-12-25
-Status: built on branch `claude/project-thread-yr8gzw`; not merged. Scope approved in
+Status: built on branch `claude/project-thread-yr8gzw`; published on 2026-12-25. Scope approved in
 `2026-12-24-c172-simulator.md` ("MVP2" and "Decisions"): pedal lessons, crosswind, opt-in sound.
 
 ## What it adds

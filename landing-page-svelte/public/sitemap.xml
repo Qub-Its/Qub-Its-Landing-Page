@@ -95,7 +95,7 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/c172-trainer/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/c172-trainer/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/c172-trainer/" />
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -104,7 +104,7 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/c172-trainer/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/c172-trainer/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/c172-trainer/" />
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -113,7 +113,7 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/landing-trainer/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/landing-trainer/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/landing-trainer/" />
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -122,7 +122,25 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/landing-trainer/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/landing-trainer/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/landing-trainer/" />
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.qub-its.com/labs/takeoff-trainer/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/takeoff-trainer/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/takeoff-trainer/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/takeoff-trainer/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.qub-its.com/en/labs/takeoff-trainer/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/takeoff-trainer/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/takeoff-trainer/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/takeoff-trainer/" />
+    <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

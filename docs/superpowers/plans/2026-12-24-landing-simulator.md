@@ -1,7 +1,7 @@
 # Landing Simulator — implementation plan
 
 Date: 2026-12-24
-Status: the lessons of Phase 4 are built (see "Lessons"), and so are the touch controls, the settings and the links (see "Touch controls, settings and links"). Phases 0, 1 and 3 implemented on a branch (not merged), together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0", "Corrections made in Phase 1" and "Corrections made in Phase 3". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
+Status: the lessons of Phase 4 are built (see "Lessons"), and so are the touch controls, the settings and the links (see "Touch controls, settings and links"). All of it is published (2026-12-25). Phases 0, 1 and 3 were implemented together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0", "Corrections made in Phase 1" and "Corrections made in Phase 3". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
 
 **Goal:** ship `/labs/landing-trainer/` (ES) and `/en/labs/landing-trainer/` (EN): a browser simulator in which the
 visitor hand-flies an A320-type airliner down the last miles of an approach, flares, lands and stops, seen from the
