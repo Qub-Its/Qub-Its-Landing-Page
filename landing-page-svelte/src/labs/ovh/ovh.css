@@ -9,6 +9,7 @@ html, body { margin: 0; height: 100%; background: #0b0f12; color: var(--fg); fon
 .board { grid-area: board; position: relative; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--line); }
 .board.paper { overflow: auto; padding: 16px; background: #2a3338; }
 .zoom { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; gap: 6px; } .page .zoom button { min-width: 44px; padding-inline: 8px; font-size: 13px; background: #0b0f12e0; }
+.top .pilot-chip { padding: 6px 12px; border: 1px solid #ffffff40; border-radius: 8px; }
 @media (orientation: landscape) { .zoom { flex-direction: column; right: 6px; } }
 .caption { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); margin: 0; padding: 0 14px; border-radius: 8px; background: #0b0f12e6; font: 700 20px/1.6 'IBM Plex Sans', system-ui, sans-serif; white-space: nowrap; pointer-events: none; } .caption:empty { visibility: hidden; }
 h2 { margin: 0 0 8px; font-size: 17px; line-height: 1.25; } p { margin: 0 0 10px; } .note, .legal { color: var(--muted); font-size: 14px; } .legal { font-size: 12px; margin-top: 16px; }
@@ -22,10 +23,10 @@ fieldset label { position: relative; cursor: pointer; } fieldset input { positio
 .check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } .check input { width: 20px; height: 20px; accent-color: var(--cyan); }
 .state { display: grid; place-items: center; position: fixed; inset: 0; padding: 20px; text-align: center; }
 @media (orientation: portrait) {
-  .page { grid-template: auto auto minmax(0, 1fr) minmax(0, 42dvh) / 1fr; grid-template-areas: 'top' 'modes' 'board' 'card'; } .board { border-left: 0; border-top: 1px solid var(--line); margin-top: 8px; } .card { border-top: 1px solid var(--line); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .page { grid-template: auto auto minmax(0, 1fr) minmax(0, 42dvh) / minmax(0, 1fr); grid-template-areas: 'top' 'modes' 'board' 'card'; } .board { border-left: 0; border-top: 1px solid var(--line); margin-top: 8px; } .card { border-top: 1px solid var(--line); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .modes { padding-top: 8px; } .board .panel { bottom: 56px; } .zoom { bottom: 6px; } .caption { font-size: 17px; }
 }
-@media (max-width: 620px) { .top { gap: 10px; font-size: 13px; white-space: nowrap; } .top h1 { overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .top nav { gap: 10px; } .top .sim { display: none; } }
+@media (max-width: 620px) { .top { gap: 10px; font-size: 13px; white-space: nowrap; } .top h1 { overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .top nav { gap: 10px; } .top .sim, .top .pilot-chip span { display: none; } .top .pilot-chip { padding: 14px; } }
 @media (max-height: 460px) and (orientation: landscape) { .page { grid-template-columns: 290px 1fr; } .top { padding-block: 2px; } .modes { padding-top: 6px; } .page .modes button { font-size: 12.5px; padding-inline: 2px; } .card { padding-top: 8px; } }
 
 /* ---- Sheets: preview on the screen, real size on paper ---- */

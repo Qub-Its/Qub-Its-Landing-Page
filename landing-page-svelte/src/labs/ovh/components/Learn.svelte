@@ -4,19 +4,21 @@
   import { BY_ID } from '../../shared/overhead737/panel.js';
   import { guard } from '../../shared/overhead737/systems.js';
   import { stepDone, TOURS } from '../content/tours.js';
-  import { desk, movers, reset, save, select, shown, stored } from '../lib/store.svelte.js';
+  import { saveTour } from '../lib/progress.js';
+  import { desk, movers, reset, select, shown, study } from '../lib/store.svelte.js';
   /** @type {{ t: any, lang: 'es'|'en', parts: Record<string, [string, string]>, find: (id: string, always?: boolean) => void }} */
   let { t, lang, parts, find } = $props();
-  let tour = $state.raw(/** @type {import('../content/tours.js').Tour|null} */ (null)), n = $state(0), made = $state.raw(/** @type {Set<string>} */ (new Set())), passed = $state(false), over = $state(false), seen = $state(stored.tours ?? []);
+  let tour = $state.raw(/** @type {import('../content/tours.js').Tour|null} */ (null)), n = $state(0), made = $state.raw(/** @type {Set<string>} */ (new Set())), passed = $state(false), over = $state(false), helped = $state(false);
+  const done = $derived(study.progress);
   const step = $derived(tour?.steps[n]), pending = $derived(!!step?.do && !passed);
   /** Every move is made, and something still has to happen. */
   const waiting = $derived(pending && !!step?.do?.every(([id, to]) => shown.now.sw[id] === to || made.has(`${id}=${to}`)));
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
 
   function go(/** @type {number} */ to) { n = to; made = new Set(); passed = false; const s = tour?.steps[to]; if (!s) return; if (s.ctx) { Object.assign(desk.s.ctx, s.ctx); desk.changed = true; } select(s.show); find(s.show, true); title?.focus({ preventScroll: true }); }
-  function begin(/** @type {import('../content/tours.js').Tour} */ x) { tour = x; over = false; reset(x.from); go(0); }
-  function finish() { over = true; if (tour && !seen.includes(tour.id)) { seen = [...seen, tour.id]; save({ tours: seen }); } }
-  function demo() { for (const [id, to] of step?.do ?? []) if (desk.s.sw[id] !== to && !made.has(`${id}=${to}`)) { guard(desk.s, id, true); desk.set(id, to); } }
+  function begin(/** @type {import('../content/tours.js').Tour} */ x) { tour = x; over = helped = false; reset(x.from); go(0); }
+  function finish() { over = true; if (tour) study.progress = saveTour($state.snapshot(study.progress), tour.id, !helped); }
+  function demo() { helped = true; for (const [id, to] of step?.do ?? []) if (desk.s.sw[id] !== to && !made.has(`${id}=${to}`)) { guard(desk.s, id, true); desk.set(id, to); } }
   export function leave() { tour = null; over = false; reset('takeoff'); select(null); }
   onMount(() => { const note = (/** @type {string} */ id, /** @type {string|number} */ to) => { made = new Set([...made, `${id}=${to}`]); }; movers.add(note); return () => { movers.delete(note); }; });
   $effect(() => { const now = shown.now, m = made; if (step?.do && stepDone(step, m, desk.s, now.lights)) untrack(() => { passed = true; }); });
@@ -24,9 +26,9 @@
 
 {#if !tour}
   <h2>{t.tours}</h2>
-  <ul>{#each TOURS as x (x.id)}<li><button type="button" class="tour" onclick={() => begin(x)}><b>{x.name[lang]}</b><span>{x.about[lang]}</span>{#if seen.includes(x.id)}<i>✓ {t.done}</i>{/if}</button></li>{/each}</ul>
+  <ul>{#each TOURS as x (x.id)}<li><button type="button" class="tour" onclick={() => begin(x)}><b>{x.name[lang]}</b><span>{x.about[lang]}</span>{#if done.tours[x.id]}<i>✓ {done.own[x.id] ? t.done : t.doneHelped}</i>{/if}</button></li>{/each}</ul>
 {:else if over}
-  <h2>{t.finished}</h2><p>{tour.name[lang]}</p>
+  <h2>{t.finished}</h2><p>{tour.name[lang]}</p>{#if !done.own[tour.id]}<p class="note">{t.helped}</p>{/if}
   <div class="row"><button type="button" class="main" onclick={leave}>{t.leave}</button><button type="button" onclick={() => tour && begin(tour)}>{t.again}</button></div>
 {:else if step}
   <p class="note" bind:this={title} tabindex="-1">{tour.name[lang]} · {t.step(n + 1, tour.steps.length)}</p>

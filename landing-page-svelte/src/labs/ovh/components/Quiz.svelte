@@ -2,13 +2,15 @@
   // Ten questions with the labels of the panel hidden.
   import { BY_ID, MODULES } from '../../shared/overhead737/panel.js';
   import { isRight, makeRound, ROUND } from '../lib/quiz.js';
-  import { save, stored } from '../lib/store.svelte.js';
+  import { saveRound } from '../lib/progress.js';
+  import { study } from '../lib/store.svelte.js';
   /** @type {{ t: any, parts: Record<string, [string, string]>, find: (id: string, always?: boolean) => void, whole: () => void, live: boolean, marks: { id: string, good: boolean }[], pick: ((id: string) => void)|null }} live, marks, pick: what the panel has to show */
   let { t, parts, find, whole, live = $bindable(), marks = $bindable(), pick = $bindable() } = $props();
-  let scope = $state(/** @type {'all'|'fwd'|'aft'} */ ('all')), round = $state.raw(/** @type {import('../lib/quiz.js').Question[]} */ ([])), n = $state(0), answer = $state(/** @type {string|null} */ (null)), right = $state(0), missed = $state(/** @type {string[]} */ ([])), best = $state(stored.best ?? 0);
+  let scope = $state(/** @type {'all'|'fwd'|'aft'} */ ('all')), round = $state.raw(/** @type {import('../lib/quiz.js').Question[]} */ ([])), n = $state(0), answer = $state(/** @type {string|null} */ (null)), right = $state(0), missed = $state(/** @type {string[]} */ ([]));
+  const best = $derived(study.progress.best[scope] ?? 0);
   const q = $derived(round[n]), good = $derived(!!q && answer !== null && isRight(q, answer)), place = $derived(q ? MODULES.find((m) => m.id === BY_ID[q.id].module)?.title : '');
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
-  function ask(/** @type {number} */ to) { n = to; answer = null; marks = []; pick = null; const x = round[to]; if (!x) { live = false; if (right > best) { best = right; save({ best }); } return; } live = true; if (x.type === 'what') { marks = [{ id: x.id, good: true }]; find(x.id, true); } else { pick = reply; whole(); } title?.focus({ preventScroll: true }); }
+  function ask(/** @type {number} */ to) { n = to; answer = null; marks = []; pick = null; const x = round[to]; if (!x) { live = false; study.progress = saveRound($state.snapshot(study.progress), scope, right); return; } live = true; if (x.type === 'what') { marks = [{ id: x.id, good: true }]; find(x.id, true); } else { pick = reply; whole(); } title?.focus({ preventScroll: true }); }
   function begin() { round = makeRound(Math.floor(Math.random() * 2 ** 31), { plate: scope, names: parts }); right = 0; missed = []; ask(0); }
   function reply(/** @type {string} */ a) {
     if (!q || answer !== null) return; answer = a; pick = null; const ok = isRight(q, a); if (ok) right++; else missed = [...missed, q.text];
@@ -22,7 +24,7 @@
   <p>{t.quizIntro}</p>
   <fieldset><legend>{t.scope}</legend>{#each Object.entries(t.scopes) as [k, name] (k)}<label><input type="radio" name="scope" value={k} bind:group={scope} /><span>{name}</span></label>{/each}</fieldset>
   <div class="row"><button type="button" class="main" onclick={begin}>{t.begin}</button></div>
-  {#if best}<p class="note">{t.best}: {t.score(best, ROUND)}</p>{/if}
+  {#if best}<p class="note">{t.best} ({t.scopes[scope]}): {t.score(best, ROUND)}</p>{/if}
 {:else if q}
   <p class="note" bind:this={title} tabindex="-1">{t.question(n + 1, round.length)} · {t.score(right, n + Number(answer !== null))}</p>
   <h2>{q.type === 'where' ? t.where : t.what}</h2>
@@ -31,7 +33,7 @@
   <div role="status">{#if answer !== null}<p><b class={good ? 'yes' : 'no'}>{good ? t.right : t.wrong}</b> {#if !good && q.type === 'where'}{t.here} {place}.{/if}</p><p class="note">{parts[q.text][1]}</p>{/if}</div>
   <div class="row">{#if answer !== null}<button type="button" class="main" onclick={() => ask(n + 1)}>{t.next}</button>{/if}<button type="button" onclick={stop}>{t.stop}</button></div>
 {:else}
-  <h2>{t.result}: {t.score(right, round.length)}</h2><p class="note">{t.best}: {t.score(best, ROUND)}</p>
+  <h2>{t.result}: {t.score(right, round.length)}</h2><p class="note">{t.best} ({t.scopes[scope]}): {t.score(best, ROUND)}</p>
   {#if missed.length}<p>{t.review}:</p><ul>{#each missed as m (m)}<li>{parts[m][0]}</li>{/each}</ul>{/if}
   <div class="row"><button type="button" class="main" onclick={begin}>{t.again}</button><button type="button" onclick={stop}>{t.stop}</button></div>
 {/if}

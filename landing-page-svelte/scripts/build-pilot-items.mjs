@@ -14,6 +14,8 @@ import { LESSONS as LDG } from '../src/labs/ldg/content/lessons.js';
 import { SCENARIO_LIST as LDG_FLIGHTS } from '../src/labs/ldg/lib/scenarios.js';
 import { LESSONS as TKO } from '../src/labs/tko/content/lessons.js';
 import { SCENARIO_LIST as TKO_FLIGHTS } from '../src/labs/tko/lib/scenarios.js';
+import { TOURS } from '../src/labs/ovh/content/tours.js';
+import { UI as OVH } from '../src/labs/ovh/i18n.js';
 import { AIRPORTS } from '../src/labs/shared/world/airports.js';
 import { DEPARTURES } from '../src/labs/shared/world/departures.js';
 import { LEVELS as MCDU, count } from '../src/labs/mcdu/levels.js';
@@ -39,6 +41,10 @@ export const CONTENT = {
   tko: {
     lesson: list(TKO), grade: list(TKO_FLIGHTS),
     departure: DEPARTURES.map((d) => [d.icao, { es: `Salida publicada de ${d.airport.name.es}`, en: `Published departure from ${d.airport.name.en}` }]),
+  },
+  ovh: {
+    lesson: list(TOURS),
+    grade: Object.keys(OVH.es.scopes).map((k) => [k, { es: `${OVH.es.mode.quiz}: ${OVH.es.scopes[k].toLowerCase()}`, en: `${OVH.en.mode.quiz}: ${OVH.en.scopes[k].toLowerCase()}` }]),
   },
   e6b: { task: list(E6B, (e) => e.task) },
 };

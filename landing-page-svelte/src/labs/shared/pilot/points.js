@@ -21,7 +21,7 @@ export const RANKS = [
 /** @param {number} total */
 export const rankOf = (total) => RANKS.findLastIndex((r) => total >= r.from);
 
-/** Letter of an MCDU flight, stored from 0 to 100: the limits of the landing simulator. @param {number} n */
+/** Letter of an MCDU flight or a round of questions, from 0 to 100: the limits of the landing simulator. @param {number} n */
 const letterOf = (n) => (n >= 88 ? 'A' : n >= 72 ? 'B' : n >= 55 ? 'C' : 'D');
 
 /** Every item of every trainer: `key` is its name in the score. */
@@ -50,6 +50,8 @@ function pointsOf(p, lab, kind, id) {
     case 'tko.lesson': return p.tkoLessons[id] ? LESSON : 0;
     case 'tko.grade': return GRADE[p.tko[id]?.grade] ?? 0;
     case 'tko.departure': return GRADE[p.sid[id]] ?? 0;
+    case 'ovh.lesson': return p.ovh.own[id] ? LESSON : 0;
+    case 'ovh.grade': return p.ovh.best[id] ? GRADE[letterOf(p.ovh.best[id] * 10)] : 0;
     case 'e6b.task': return p.e6b.done[id] ? TASK : 0;
     default: return 0;
   }
