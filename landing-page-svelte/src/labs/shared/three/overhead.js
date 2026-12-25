@@ -3,7 +3,7 @@
 // the view is opened. Takes THREE as a parameter (needs BufferAttribute, BufferGeometry, Color, DoubleSide,
 // Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial).
 import { isIn } from '../overhead/panel.js';
-import { dialAngles, engraving, guardBox, lampShapes, paint, roundGauge } from '../overhead/engraving.js';
+import { dialAngles, engraving, guardBox, isCage, lampShapes, paint, roundGauge } from '../overhead/engraving.js';
 import { buildDeckShape, COL } from './deck-shape.js';
 import { damp } from './motion.js';
 import * as PART from './overhead-parts.js';
@@ -59,7 +59,7 @@ export function angleOf(i, at) {
  * @param {{ sheet: (w: number, h: number) => { g: CanvasRenderingContext2D, map: any }, small?: boolean }} o sheet: makes a canvas and its texture; small: half the pixels for the plates
  */
 export function buildOverhead(THREE, kit, { sheet, small = false }) {
-  const { CONTROLS, ITEMS, LAMPS, PLATES } = kit.P, GAUGES = kit.P.GAUGES.filter((g) => !g.still), { FRAMES, point } = kit.V;
+  const { CONTROLS, ITEMS, LAMPS, PLATES } = kit.P, GAUGES = kit.P.SCREENS, { FRAMES, point } = kit.V;
   const group = new THREE.Group(); group.name = `overhead${kit.id}`;
   const add = (/** @type {any} */ o, /** @type {string} */ name) => { o.name = name; o.frustumCulled = false; group.add(o); return o; };
   const geometry = (/** @type {number[]} */ pos, /** @type {Record<string, [number[], number]>} */ more = {}) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); for (const [k, [v, n]] of Object.entries(more)) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(v), n)); return g; };
@@ -139,9 +139,9 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   };
   const solid = (/** @type {PART.Shape} */ q) => geometry(q.pos, { color: [q.col, 3], normal: [q.nor, 3] });
   const many = (/** @type {any} */ geo, /** @type {number} */ n, /** @type {string} */ name, material = lit) => add(new THREE.InstancedMesh(geo, material, Math.max(1, n)), name);
-  const of = (/** @type {string} */ kind) => CONTROLS.filter((c) => c.kind === kind), toggles = of('toggle'), knobs = of('rotary'), dials = of('dial'), buttons = of('button'), guards = CONTROLS.filter((c) => c.guard), korrys = of('korry');
-  const levers = many(solid(PART.lever()), toggles.length, 'levers'), knob = many(solid(PART.selector()), knobs.length, 'knobs'), dial = many(solid(PART.dial()), dials.length, 'dials'), button = many(solid(PART.button()), buttons.length, 'buttons'), cover = many(solid(PART.guard()), guards.length, 'guards');
-  guards.forEach((c, i) => cover.setColorAt(i, new THREE.Color(...(c.guardColor === 'red' ? [0.72, 0.045, 0.03] : [0.06, 0.066, 0.072]))));
+  const of = (/** @type {string} */ kind) => CONTROLS.filter((c) => c.kind === kind), toggles = of('toggle'), knobs = of('rotary'), dials = of('dial'), buttons = of('button'), guards = CONTROLS.filter((c) => c.guard), lids = guards.filter((c) => !isCage(c)), cages = guards.filter(isCage), korrys = of('korry');
+  const levers = many(solid(PART.lever()), toggles.length, 'levers'), knob = many(solid(PART.selector()), knobs.length, 'knobs'), dial = many(solid(PART.dial()), dials.length, 'dials'), button = many(solid(PART.button()), buttons.length, 'buttons'), cover = many(solid(PART.guard()), lids.length, 'guards'), cage = cages.length ? many(solid(PART.cage()), cages.length, 'cages') : null;
+  for (const [list, mesh] of /** @type {[any[], any][]} */ ([[lids, cover], [cages, cage]])) list.forEach((c, i) => mesh.setColorAt(i, new THREE.Color(...(c.guardColor === 'red' ? [0.72, 0.045, 0.03] : [0.06, 0.066, 0.072]))));
   // What stays still: nuts, collars, hinges and the frames of the gauges.
   const still = (/** @type {PART.Shape} */ q, /** @type {any[]} */ list, /** @type {string} */ name, dy = 0) => { const m = many(solid(q), list.length, name); list.forEach((c, n) => m.setMatrixAt(n, place(c, dy))); };
   /** The guards are drawn for a switch; the ones of the korrys are stretched. */
@@ -190,7 +190,7 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   /** @param {string|null} id */
   function choose(id) {
     const i = ITEMS.find((q) => q.id === id); ring.visible = !!i; if (!i) return;
-    const e = i.kind === 'toggle' ? 0.2 : i.kind === 'light' ? 1 : 1.8, t = 0.9, w = i.w + 2 * e, h = i.h + 2 * e, x = i.x - w / 2, y = i.y - h / 2, a = ring.geometry.attributes.position;
+    const e = i.kind === 'toggle' ? 0.2 : i.kind === 'light' ? 1 : i.kind === 'korry' ? (i.guard ? 1.7 : 0.4) : i.kind === 'button' ? 0.4 : 1.8, t = 0.9, w = i.w + 2 * e, h = i.h + 2 * e, x = i.x - w / 2, y = i.y - h / 2, a = ring.geometry.attributes.position;
     a.array.set([[x - t, y - t, w + 2 * t, t], [x - t, y + h, w + 2 * t, t], [x - t, y, t, h], [x + w, y, t, h]].flatMap(([p, q, r, u]) => quad(i.plate, p, q, r, u, LIFT.frame))); a.needsUpdate = true;
   }
 
@@ -205,7 +205,7 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   moves(dials, dial, 's', PACE.dial, (i, a) => place(i).multiply(R.makeRotationZ(-a * DEG)), (i) => shadow(i, 0.8, -1, 1.8, -2.6, 20));
   moves(buttons, button, 's', PACE.button, (i, a) => place(i, 0, a), (i) => shadow(i, 0.4, -0.5, 0.9, -1.4, 16));
   moves(korrys, caps, 's', PACE.button, (i, a) => { lift(korrys.indexOf(i), a); return place(i, 0, a).multiply(T.makeScale(i.w - 1, i.h - 1, 1)); }, (i, a) => { if (!guarded(i)) shadow(i, 0.3 * a, -0.4 * a, 0.35 * a, -0.5 * a, i.w + 3 + a); });
-  moves(guards, cover, 'g', PACE.guard, (i, a) => { const k = lid(i), m = place(i, k.at).multiply(T.makeTranslation(0, 0, 3.4 * k.z)).multiply(R.makeRotationX(a * -112 * DEG)); return k.x === 1 ? m.multiply(T.makeTranslation(0, 0, -3.4)) : m.multiply(T.makeScale(k.x, k.y, k.z)).multiply(T.makeTranslation(0, 0, -3.4)); }, (i, a) => { if (a <= 0.3) { const y = 9 - 18 * (1 - a), k = lid(i); shadow(i, 1.6, 8 * k.y, 2, (y - 3) * k.y, 17 * k.x); } else byKey[`s${i.id}`].put(byKey[`s${i.id}`]); });
+  for (const [list, mesh] of /** @type {[any[], any][]} */ ([[lids, cover], [cages, cage]])) moves(list, mesh, 'g', PACE.guard, (i, a) => { const k = lid(i), m = place(i, k.at).multiply(T.makeTranslation(0, 0, 3.4 * k.z)).multiply(R.makeRotationX(a * -112 * DEG)); return k.x === 1 ? m.multiply(T.makeTranslation(0, 0, -3.4)) : m.multiply(T.makeScale(k.x, k.y, k.z)).multiply(T.makeTranslation(0, 0, -3.4)); }, (i, a) => { if (a <= 0.3) { const y = 9 - 18 * (1 - a), k = lid(i); shadow(i, 1.6, 8 * k.y, 2, (y - 3) * k.y, 17 * k.x); } else byKey[`s${i.id}`].put(byKey[`s${i.id}`]); });
   /** Lights: how bright each one is, and what it goes to. */
   const lampNow = LAMPS.map(() => 0), lampTo = LAMPS.map(() => 0); let busy = true;
 
@@ -225,7 +225,7 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
     if (!busy) return false; busy = false;
     for (const p of movers) {
       if (p.at === p.to) continue;
-      const far = p.to - p.at, end = Math.abs(far) < (p.mesh === cover ? 0.004 : 0.15);
+      const far = p.to - p.at, end = Math.abs(far) < (p.mesh === cover || p.mesh === cage ? 0.004 : 0.15);
       if (calm || end || Number.isNaN(p.at)) p.at = p.to; else { p.at += far * damp(dt, p.pace); busy = true; }
       p.put(p);
     }

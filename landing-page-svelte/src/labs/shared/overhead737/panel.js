@@ -142,4 +142,4 @@ module('aft', 'warn', 430, 192, 206, 104, 'FLIGHT RECORDER · WARNING TESTS', [
 ]);
 
 export { ITEMS, MODULES };
-export const { BY_ID, LIGHTS, GAUGES, CONTROLS, LAMPS, itemAt, moduleAt } = indexPanel(PLATES, MODULES, ITEMS);
+export const { BY_ID, LIGHTS, GAUGES, SCREENS, CONTROLS, LAMPS, itemAt, moduleAt } = indexPanel(PLATES, MODULES, ITEMS);

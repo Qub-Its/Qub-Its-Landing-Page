@@ -17,7 +17,7 @@ const LETTERS = { amber: '#ffb02e', blue: '#62c6ff', green: '#4df08f', white: '#
 const DEG = Math.PI / 180;
 /** Colours of the letters on paper: bright on the dark lights, dark on the white ones. */
 const PAPER = { amber: ['#ffb84d', '#8a5200'], blue: ['#7cc0ff', '#0b4f96'], green: ['#5fe08f', '#0b6b33'], white: ['#ffffff', '#111111'], red: ['#ff7d70', '#a3140c'] };
-/** @typedef {{ names?: boolean, ink?: boolean, paper?: boolean }} Look  names: labels and positions; ink: white plates that save ink; paper: the lights keep the colour of their letters */
+/** @typedef {{ names?: boolean, ink?: boolean, paper?: boolean, titles?: boolean }} Look  names: labels and positions; titles: names of the modules; ink: white plates that save ink; paper: the lights keep the colour of their letters */
 
 /** Angles of the positions of a rotary control, deg clockwise from the top. @param {number} n */
 export function dialAngles(n) { const step = Math.min(42, 280 / Math.max(1, n - 1)); return Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * step); }
@@ -29,7 +29,7 @@ const lines = (/** @type {string} */ s, /** @type {number} */ x, /** @type {numb
 export function lampShapes(i, lit, x = i.x, y = i.y, /** @type {Look} */ o = {}) {
   const c = i.color ?? 'amber';
   if (i.of) { // half of a korry
-    const ink = lit ? LETTERS[c] : o.ink ? PAPER[c][1] : o.paper ? PAPER[c][0] : '#4d5559';
+    const ink = lit ? LETTERS[c] : o.ink ? PAPER[c][1] : o.paper ? PAPER[c][0] : '#6d777c';
     return [...(lit ? [/** @type {Shape} */ ({ t: 'rect', x: x - i.w / 2, y: y - i.h / 2, w: i.w, h: i.h, r: 0.5, fill: DARK })] : []), ...o.names === false && !lit ? [] : lines(i.label, x, y, i.label.includes('\n') ? 2.6 : Math.min(3.9, i.h * 0.62), ink, i.w - 1.4)];
   }
   const [bg, ink] = lit ? LIT[c] : o.ink ? ['#ffffff', PAPER[c][1]] : [GLASS, o.paper ? PAPER[c][0] : FAINT];
@@ -46,7 +46,7 @@ export function engraving(P, plate, o = {}) {
   for (const m of MODULES) {
     if (m.plate !== plate) continue;
     const ink = m.pale || o.ink ? INK.dark : INK.light;
-    out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: o.ink ? '#ffffff' : m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12));
+    out.push({ t: 'rect', x: m.x, y: m.y, w: m.w, h: m.h, r: 2, fill: o.ink ? '#ffffff' : m.pale ? PLATE.pale : PLATE.dark, stroke: '#1d252b', sw: 0.6 }, ...(o.titles === false ? [] : [text(m.title, m.x + m.w / 2, m.y + 4.6, 3.6, ink, 'center', m.w - 12)]));
     if (!o.ink) { // bevelled edge: light from the upper left
       const e = 0.9, [x0, y0, x1, y1] = [m.x + e, m.y + e, m.x + m.w - e, m.y + m.h - e], hi = m.pale ? '#ffffff8c' : '#ffffff38', lo = '#00000047';
       out.push({ t: 'line', x: x0 + 1, y: y0, x2: x1 - 1, y2: y0, stroke: hi, sw: 0.7 }, { t: 'line', x: x0, y: y0 + 1, x2: x0, y2: y1 - 1, stroke: hi, sw: 0.7 }, { t: 'line', x: x0 + 1, y: y1, x2: x1 - 1, y2: y1, stroke: lo, sw: 0.8 }, { t: 'line', x: x1, y: y0 + 1, x2: x1, y2: y1 - 1, stroke: lo, sw: 0.8 });
@@ -59,6 +59,20 @@ export function engraving(P, plate, o = {}) {
     for (const i of own) if (i.still) continue; else if (i.kind === 'light') out.push(...lampShapes(i, false, i.x, i.y, o)); else if (roundGauge(i)) out.push({ t: 'circle', x: i.x, y: i.y, r: i.w / 2, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 }); else if (i.kind === 'gauge') out.push({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h, r: 1.5, fill: o.ink ? '#ffffff' : GLASS, stroke: '#05070a', sw: 0.6 });
   }
   return out;
+}
+/** Free height above the first label of each module, mm. @type {WeakMap<object, number>} */
+const strips = new WeakMap();
+/** Names of the modules of a plate, larger when the panel is seen from far away, as much as their plate allows. @param {import('./panel.js').Panel} P @param {import('./panel.js').PlateId} plate @param {number} px per mm @returns {Shape[]} */
+export function titles(P, plate, px) {
+  return P.MODULES.filter((m) => m.plate === plate).map((m) => {
+    let free = strips.get(m);
+    if (free === undefined) {
+      const ink = '#fff', all = [...P.ITEMS.filter((i) => i.module === m.id).flatMap((i) => [...marks(i, ink, {}), ...(i.kind === 'light' || i.kind === 'gauge' ? [/** @type {Shape} */ ({ t: 'rect', x: i.x - i.w / 2, y: i.y - i.h / 2, w: i.w, h: i.h })] : [])]), ...(m.art ?? []).map((a) => ({ ...a, x: a.x + m.x, y: a.y + m.y, ...(a.t === 'line' ? { x2: a.x2 + m.x, y2: a.y2 + m.y } : {}) })).filter((a) => a.x >= m.x && a.x <= m.x + m.w)];
+      free = Math.min(...all.map((q) => (q.t === 'text' ? q.y - q.size * 0.45 : q.t === 'circle' ? q.y - q.r : q.t === 'line' ? Math.min(q.y, q.y2) : q.y)).filter((y) => y >= m.y)) - m.y; strips.set(m, free);
+    }
+    const size = Math.max(3.6, Math.min(12 / px, 9, (free - 3) / 0.85, (m.w - 14) / (m.title.length * 0.66)));
+    return text(m.title, m.x + m.w / 2, m.y + Math.max(4.6, 1.2 + size * 0.42), size, m.pale ? INK.dark : INK.light, 'center', m.w - 12);
+  });
 }
 /** Label and positions of a control. @param {import('./panel.js').Item} i @param {string} ink @param {Look} look @returns {Shape[]} */
 function marks(i, ink, look) {
@@ -112,6 +126,11 @@ export function guardParts(i) { const all = controlShapes(i, i.positions?.[0] ??
 /** Width and height of the guard of a control, mm. @param {{ kind: string, w: number, h: number }} i */
 export const guardBox = (i) => (i.kind === 'korry' ? [i.w + 2.6, i.h + 2.6] : [10.8, 18.8]);
 
+/** Whether what is under its guard can be seen: a frame over a button with lights, solid over the others. @param {import('./panel.js').Item} i */
+export const isCage = (i) => i.kind === 'korry' && !!i.guard && lampsOf(i).length > 0;
+/** Size of the frame around a chosen item, mm: it leaves the names in sight. @param {import('./panel.js').Item} i @returns {[number, number]} */
+export function frameBox(i) { if (i.across) return [24, 15]; const [w, h] = i.kind === 'korry' && i.guard ? guardBox(i) : [i.w, i.h], e = i.kind === 'korry' || i.kind === 'button' ? 1.3 : 2.4; return [w + e, h + e]; }
+
 /** The part of a control that moves, seen from the front. @param {import('./panel.js').Item} i @param {string|number} at @param {boolean} [open] its guard @param {Look} [o] @returns {Shape[]} */
 export function controlShapes(i, at, open = true, o = {}) {
   const { x, y } = i, n = (i.positions ?? []).indexOf(String(at)), all = i.positions?.length ?? 0, out = /** @type {Shape[]} */ ([]);
@@ -126,6 +145,12 @@ export function controlShapes(i, at, open = true, o = {}) {
   else if (i.kind === 'korry') { const inside = isIn(i, at), k = o.paper || o.ink ? 0 : 0.6; out.push({ t: 'rect', x: x - i.w / 2 + k, y: y - i.h / 2 + k, w: i.w - 2 * k, h: i.h - 2 * k, r: 1.1, stroke: o.ink ? '#111111' : i.pops ? '#c42a20' : inside ? '#59646a' : '#c3ccd0', sw: i.pops ? 1.2 : 0.7 }); }
   if (i.guard) {
     const [gw, gh] = guardBox(i), colour = i.guardColor === 'red' ? '#c42a20' : o.ink || o.paper ? '#111111' : '#15191c', shut = !open && !o.paper && !o.ink;
+    if (shut && isCage(i)) { // a frame: its lights are seen through it
+      const t = 2.4, frame = i.guardColor === 'red' ? colour : '#2c353a';
+      out.push({ t: 'rect', x: x - gw / 2, y: y - gh / 2, w: gw, h: gh, r: 1, stroke: colour, sw: 0.9, fill: '#ffffff12' }, { t: 'rect', x: x - gw / 2 + t / 2, y: y - gh / 2 + t / 2, w: gw - t, h: gh - t, r: 1, stroke: frame, sw: t });
+      out.push({ t: 'line', x: x - gw / 2 + 1.6, y: y - gh / 2 + 0.9, x2: x + gw / 2 - 1.6, y2: y - gh / 2 + 0.9, stroke: '#ffffff59', sw: 0.6 }, { t: 'rect', x: x - 2.6, y: y + gh / 2 - 1, w: 5.2, h: 2.4, r: 1, fill: frame });
+      return out;
+    }
     out.push({ t: 'rect', x: x - gw / 2, y: y - gh / 2, w: gw, h: gh, r: 1, stroke: colour, sw: 0.9, ...(shut ? { fill: colour } : {}) });
     if (shut) for (const q of [-5, 0, 5]) out.push({ t: 'line', x: x - 3.4, y: y + q, x2: x + 3.4, y2: y + q, stroke: '#ffffff40', sw: 0.6 });
   }

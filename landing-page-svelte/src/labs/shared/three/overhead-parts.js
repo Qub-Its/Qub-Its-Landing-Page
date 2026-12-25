@@ -71,5 +71,11 @@ export const guard = () => made((c) => {
   for (let i = 0; i + 1 < side.length; i++) { const [a, b] = [side[i], side[i + 1]], f = [[w, a[0], a[1]], [-w, a[0], a[1]], [-w, b[0], b[1]], [w, b[0], b[1]]]; c.face([...f].reverse(), INK.white); c.face(f, INK.white); }
   for (const y of [-5, -8.8, -12.6]) c.block(0, y, 8, 1.5, 14, 15.2, INK.white.map((v) => v * 0.62), 0.5);
 });
+/** The same guard as a frame, for the buttons whose lights are seen through it. */
+export const cage = () => made((c) => {
+  for (const s of [-1, 1]) { c.block(s * 4.85, -9.2, 0.9, 18.4, 3, 7.6, INK.white, 0.2); }
+  for (const y of [-0.9, -17.5]) c.block(0, y, 10.6, 1.8, 3, 7.6, INK.white, 0.2);
+  c.block(0, -19, 4, 1.6, 4.5, 7, INK.white, 0.3);
+});
 /** Hinge of a guard, fixed to the plate. */
 export const hinge = () => made((c) => { for (const x of [-5.9, 5.9]) c.block(x, 0, 1.4, 4, 0, 4.6, INK.dull); c.block(0, 1.2, 10.4, 1.6, 0, 2.4, INK.dull); });

@@ -1,7 +1,7 @@
 // The panels of the A320 overhead that are only drawn: audio, radio, keyboard, breakers, door and data loading (pure). Shapes in
-// mm from the corner of their module; panel.js engraves them on the plate, because nothing on them ever changes.
+// mm from the corner of their module; panel.js engraves them on the plate, because only their windows ever change (faces.js).
 /** @typedef {any} Shape */
-const KEY = '#1c2226', EDGE = '#8b969b', GLASS = '#101417', SEG = '#ffd27a', GREEN = '#4fbf6a', DARK = '#14191c';
+const KEY = '#1c2226', EDGE = '#8b969b', GLASS = '#101417', GREEN = '#4fbf6a', DARK = '#14191c';
 const word = (/** @type {string} */ s, /** @type {number} */ x, /** @type {number} */ y, size = 2.6, fill = '') => ({ t: 'text', s, x, y, size, ...(fill ? { fill } : {}) });
 const key = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h, fill = KEY) => ({ t: 'rect', x: x - w / 2, y: y - h / 2, w, h, r: 1, fill, stroke: EDGE, sw: 0.4 });
 const knob = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => [{ t: 'circle', x, y, r, fill: '#2b3236', stroke: EDGE, sw: 0.5 }, { t: 'line', x, y, x2: x, y2: y - r + 0.6, stroke: '#f2f5f5', sw: 0.7 }];
@@ -16,7 +16,7 @@ export const audio = () => [
 ];
 /** Radio management panel. @returns {Shape[]} */
 export const radio = () => [
-  key(38, 20, 44, 13, GLASS), word('118.100', 38, 20.4, 7, SEG), word('ACTIVE', 38, 30), key(118, 20, 44, 13, GLASS), word('121.500', 118, 20.4, 7, SEG), word('STBY/CRS', 118, 30), key(78, 20, 13, 11), word('< >', 78, 20, 4),
+  key(38, 20, 44, 13, GLASS), word('ACTIVE', 38, 30), key(118, 20, 44, 13, GLASS), word('STBY/CRS', 118, 30), key(78, 20, 13, 11), word('< >', 78, 20, 4),
   ...['VHF1', 'VHF2', 'VHF3', 'HF1', 'HF2', 'AM'].flatMap((s, n) => { const x = 15 + (n % 3) * 17, y = 42 + Math.floor(n / 3) * 15; return [key(x, y, 13, 10), word(s, x, y - 0.6, 3), light(x, y + 3)]; }),
   { t: 'rect', x: 6, y: 66, w: 116, h: 19, r: 1.5, fill: '#2f3a42', stroke: EDGE, sw: 0.4 },
   ...['NAV', 'VOR', 'ILS', 'MLS', 'ADF', 'BFO'].flatMap((s, n) => { const x = 16 + n * 19; return [key(x, 75.5, 13, 10), word(s, x, 75, 3), light(x, 78.6)]; }),
@@ -46,4 +46,4 @@ const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({ t: 'circle
 /** Status of the cockpit door. @returns {Shape[]} */
 export const door = () => [word('STRIKE', 22, 15, 3), word('CKPT DOOR CONT', 78, 29, 3.6), word('CHAN', 134, 15, 3), ...['TOP', 'MID', 'BOT'].flatMap((s, n) => [spot(14, 22 + n * 9), word(s, 26, 22 + n * 9, 3)]), ...['1', '2'].flatMap((s, n) => [spot(130, 24 + n * 12), word(s, 140, 24 + n * 12, 3)])];
 /** Data loading selector. @returns {Shape[]} */
-export const loading = () => [...['NEXT', 'PREV', 'SEL CTL'].flatMap((s, n) => [key(20, 25 + n * 19, 20, 12), word(s, 20, 25 + n * 19, 3)]), key(78, 40, 72, 18, GLASS), word('SYSTEM', 62, 40, 4.4, '#7fc79a'), key(136, 40, 9, 15), word('ON', 136, 28), word('OFF', 136, 52)];
+export const loading = () => [...['NEXT', 'PREV', 'SEL CTL'].flatMap((s, n) => [key(20, 25 + n * 19, 20, 12), word(s, 20, 25 + n * 19, 3)]), key(78, 40, 72, 18, GLASS), key(136, 40, 9, 15), word('ON', 136, 28), word('OFF', 136, 52)];

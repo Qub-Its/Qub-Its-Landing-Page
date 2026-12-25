@@ -38,7 +38,7 @@
 
 {#if failed || !parts}<p class="state" role="status">{failed ? t.failed : t.loading}</p>{:else}
 <main class="page" class:printing={mode === 'print' && late.print}>
-  <header class="top"><a href={t.backHref}>{t.back}</a><h1>{t.title}</h1><nav aria-label={t.nav}><a class="sim" href={t.simHref}>{t.sim}</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav><button type="button" onclick={toggleSound}>{ui.sound ? t.soundOn : t.soundOff}</button></header>
+  <header class="top"><a href={t.backHref}>{t.back}</a><h1><span class="long">{t.title}</span><span class="short">{t.short}</span></h1><nav aria-label={t.nav}><a class="sim" href={t.simHref}>{t.sim}</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav><button type="button" class="sound" aria-label={ui.sound ? t.soundOn : t.soundOff} onclick={toggleSound}><span>{ui.sound ? t.soundOn : t.soundOff}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />{#if ui.sound}<path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{:else}<path class="wave" d="m15.5 9.5 5 5m0-5-5 5" />{/if}</svg></button></header>
   <div class="modes" role="group" aria-label={t.modes}>{#each MODES as m (m)}<button type="button" aria-pressed={mode === m} onclick={() => setMode(m)}>{t.mode[m]}</button>{/each}</div>
   <section class="card" aria-label={t.mode[mode]}>
     {#if mode === 'explore'}
