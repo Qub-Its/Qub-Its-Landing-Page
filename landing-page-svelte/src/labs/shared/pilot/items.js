@@ -9,7 +9,7 @@ export const ITEMS = {
   tko: {"lesson":["roll","rotate","gear","clean","rejectLow","rejectV1","crosswind","exam"],"grade":["calm","xwind10"],"departure":["KSFO","KJFK","KSAN"]},
   ovh: {"lesson":["colours","electrical","fuel","hydraulics","air","ice","aft","flow"],"grade":["all","fwd","aft"]},
   ovh320: {"lesson":["colours","electrical","emergency","fuel","hydraulics","fire","air","ice","inertial","flow"],"grade":["all","fwd","aft"]},
-  chart: {"lesson":["scale","terrain","airports","airspace"]},
+  chart: {"lesson":["scale","terrain","airports","airspace","course","wind","pilotage","lost"]},
   e6b: {"task":["know-faces","know-speed-index","know-decimal","know-align10","know-hours","know-ticks","know-grommet","tsd-set60","tsd-dist","tsd-time","tsd-speed","tsd-seconds","tsd-multiply","tsd-hours","fuel-burn","fuel-endurance","fuel-rate","conv-sm","conv-km","conv-lb","conv-ft","conv-temp","tas-set","tas-read","tas-full","da-calc","da-why","tas-sea","wind-dir","wind-mark","wind-slide","wind-gs","wind-th","wind-full","wind-sign","wind-find"]},
 };
 /** Tasks of each MCDU level. @type {Record<string, number>} */

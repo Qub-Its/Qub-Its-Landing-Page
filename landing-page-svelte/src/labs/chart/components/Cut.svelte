@@ -9,7 +9,7 @@
   let { t, lang, terrain, inside = false } = $props();
   const N = 120, H = 150, L = 30, BEFORE = 1800;
   let wide = $state(338); const W = $derived(Math.max(150, wide));
-  const ends = $derived.by(() => { const { leg, plane } = board.show; if (leg) { const [a, b] = leg, k = BEFORE / Math.hypot(b[0] - a[0], b[1] - a[1]); return /** @type {[Metres, Metres]} */ ([[a[0] - (b[0] - a[0]) * k, a[1] - (b[1] - a[1]) * k], b]); } return plane ? /** @type {[Metres, Metres]} */ ([[plane[0] - 9000, plane[1]], [plane[0] + 9000, plane[1]]]) : null; });
+  const ends = $derived.by(() => { const { leg, plane, route, bare } = board.show; if (route || bare) return null; if (leg) { const [a, b] = leg, k = BEFORE / Math.hypot(b[0] - a[0], b[1] - a[1]); return /** @type {[Metres, Metres]} */ ([[a[0] - (b[0] - a[0]) * k, a[1] - (b[1] - a[1]) * k], b]); } return plane ? /** @type {[Metres, Metres]} */ ([[plane[0] - 9000, plane[1]], [plane[0] + 9000, plane[1]]]) : null; });
   const ceiling = $derived(board.alt > 5800 ? 11000 : 6000), x = (/** @type {number} */ i) => L + (i / N) * (W - L), y = (/** @type {number} */ ft) => H - 4 - (Math.max(0, ft) / ceiling) * (H - 10);
   const points = $derived(ends ? Array.from({ length: N + 1 }, (_, i) => /** @type {Metres} */ ([ends[0][0] + ((ends[1][0] - ends[0][0]) * i) / N, ends[0][1] + ((ends[1][1] - ends[0][1]) * i) / N])) : []);
   const low = $derived(points.map((p) => (terrain ? terrain.height(...p) / FT : 0)));

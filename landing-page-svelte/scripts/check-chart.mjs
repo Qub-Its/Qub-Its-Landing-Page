@@ -7,6 +7,7 @@ import { ZONES } from '../src/labs/chart/data/airspace.js';
 import { classAt, clip, legOf, meets, withMast, zonesOver } from '../src/labs/chart/lib/airspace.js';
 import { between, FAR, FLATTEST, HOME, limit, metresPerPx, NEAR, pan, turn, zoom } from '../src/labs/chart/lib/camera.js';
 import { COLS, EAST, EDITION, formatLatLon, inside, milesBetween, NORTH, ROWS, SOUTH, toLatLon, toMetres, WEST } from '../src/labs/chart/lib/geo.js';
+import { ahead, arrowsOf, bearing, beside, deg3, drift, magnetic, navlog, planeOf, turnTo } from '../src/labs/chart/lib/plotter.js';
 import { loadProgress, saveLesson } from '../src/labs/chart/lib/progress.js';
 import { describe, isRight, makeRound, RULES } from '../src/labs/chart/lib/rounds.js';
 
@@ -53,7 +54,7 @@ check('every game gives its number of questions, each with an answer that is rig
     for (let seed = 0; seed < 300; seed++) {
       const all = makeRound(/** @type {any} */ (kind), seed); assert.equal(all.length, rule.n, `${kind} ${seed}`);
       for (const q of all) {
-        seen.add(q.ask.es + String(q.near ?? q.look ?? q.plane?.at)); assert.ok(q.ask.es && q.ask.en && q.why.es && q.why.en); assert.ok(!/undefined|NaN|\bde el /.test(`${q.ask.es}${q.ask.en}${q.why.es}${q.why.en}`), q.why.es);
+        seen.add(q.ask.es + JSON.stringify(q.near ?? q.look ?? q.plane?.at ?? q.log ?? "")); assert.ok(q.ask.es && q.ask.en && q.why.es && q.why.en); assert.ok(!/undefined|NaN|\bde el /.test(`${q.ask.es}${q.ask.en}${q.why.es}${q.why.en}`), q.why.es);
         if (q.options) { assert.equal(new Set(q.options.map((o) => o.es)).size, q.options.length, `${kind} ${seed}: two equal options`); assert.ok(isRight(q, /** @type {number} */ (q.right))); assert.ok(!isRight(q, (/** @type {number} */ (q.right) + 1) % q.options.length)); }
         else { assert.ok(q.near && inside(q.near)); assert.ok(isRight(q, q.near)); assert.ok(!isRight(q, [q.near[0] + 15000, q.near[1]])); }
       }
@@ -68,5 +69,18 @@ check('progress: help finishes the lesson without points, points are never lost,
   for (const bad of ['{', 'null', '[]', '{"done":7,"own":{"a":1}}']) assert.deepEqual(loadProgress(/** @type {any} */ ({ getItem: () => bad })), { done: {}, own: {} });
 });
 check('a mast counts until 500 ft over its tip, and only near it', () => { const m = { at: AIRPORT.SEE.at, ft: 2000 }, h = withMast(null, m); near(h(...m.at), 2500 * 0.3048, 1e-6); assert.equal(h(m.at[0] + 1000, m.at[1]), 0); });
+check('courses are measured from true north, clockwise, and said in three figures', () => {
+  for (const [to, d] of /** @type {const} */ ([[[0, 1], 0], [[1, 0], 90], [[0, -1], 180], [[-1, 0], 270]])) near(bearing([0, 0], [to[0], to[1]]), d, 1e-9);
+  const { RNM, SEE } = AIRPORT, tc = bearing(RNM.at, SEE.at); near(tc, 193, 0.5); near(milesBetween(RNM.at, SEE.at), 13.1, 0.1); near(magnetic(tc), 182, 0.5); near(turnTo(350, 10), 20, 1e-9); near(turnTo(10, 350), -20, 1e-9);
+  assert.deepEqual([0, 7, 359.7, -10].map(deg3), ['360°', '007°', '360°', '350°']); const p = ahead(RNM.at, tc, 5), b = beside(p, RNM.at, SEE.at); near(b.along, 5, 1e-6); near(b.side, 0, 1e-6); assert.ok(beside([RNM.at[0] - 5000, 20000], RNM.at, SEE.at).side > 0, 'flying south, west is on the right');
+});
+check('the wind triangle closes: with the heading of the log, the drift ends at the destination', () => {
+  const { RNM, SEE } = AIRPORT;
+  for (const wdir of [30, 120, 240, 310]) for (const wspd of [10, 25]) { const o = { from: RNM.at, to: SEE.at, tas: 100, wdir, wspd, gph: 8.5 }, p = navlog(o), { end } = drift(RNM.at, p.th, { dir: wdir, kt: wspd, tas: 100, min: p.min }); assert.ok(milesBetween(end, SEE.at) < 0.01, `${wdir}/${wspd}: ${milesBetween(end, SEE.at)}`); near(p.gal, (p.min / 60) * 8.5, 1e-9); }
+  const calm = navlog({ from: RNM.at, to: SEE.at, tas: 100, wdir: 0, wspd: 0, gph: 8.5 }); near(calm.gs, 100, 1e-9); near(calm.wca, 0, 1e-9);
+});
+check('an aeroplane under way is where the clock says, and stops at the end', () => {
+  const leg = /** @type {[[number, number], [number, number]]} */ ([[0, 0], [0, 18520]]), show = { trip: { leg, gs: 120 } }; near(planeOf(show, 0, 2.5)?.at[1] ?? 0, 9260, 1e-6); near(planeOf(show, 0, 60)?.at[1] ?? 0, 18520, 1e-6); assert.equal(planeOf({}, 0, 0), null); assert.equal(arrowsOf(show, 0).length, 1);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

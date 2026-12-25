@@ -4,6 +4,8 @@
   import { clip, legOf, withMast, zoneAt } from '../lib/airspace.js';
   import { metresPerPx } from '../lib/camera.js';
   import { EAST, FT, NORTH, SOUTH, TILE_H, TILE_W, WEST } from '../lib/geo.js';
+  import { arrowsOf, planeOf, ROSE } from '../lib/plotter.js';
+  import { paintRose } from '../lib/rose.js';
   import { PIECES, WHOLE, WHOLE_M } from '../lib/pieces.js';
   import { board } from '../lib/store.svelte.js';
   /** @type {{ view: import('../lib/camera.js').View, w: number, h: number, terrain: { height: (e: number, n: number) => number }|null }} */
@@ -17,7 +19,10 @@
   const leg = $derived(show.leg ? legOf(...show.leg, alt, show.mast ? withMast(terrain?.height ?? null, show.mast) : terrain?.height ?? null, 48).map((p, i, all) => { const [a, b] = /** @type {any} */ (show.leg), n = all.length, q = (/** @type {number} */ k) => [a[0] + ((b[0] - a[0]) * k) / n, -(a[1] + ((b[1] - a[1]) * k) / n)]; return { a: q(i + 0.1), b: q(i + 0.9), ok: p.meets === 'none' }; }) : []);
   /** The lower the floor of a class B, the deeper its blue: as in the relief model. */
   const tint = (/** @type {typeof ZONES[number]} */ z) => { const k = Math.max(0, 1 - z.floor / 6800); return z.cls === 'D' ? undefined : `fill-opacity:${(0.1 + 0.36 * k).toFixed(2)}`; };
-  const plane = $derived(show.plane ?? show.leg?.[0]), holds = $derived(plane && show.holds ? zoneAt(plane, alt)?.id : ''), heading = $derived(show.leg ? (Math.atan2(show.leg[1][0] - show.leg[0][0], show.leg[1][1] - show.leg[0][1]) * 180) / Math.PI : 36);
+  const me = $derived(planeOf(show, board.dial, board.clock)), plane = $derived(me?.at), holds = $derived(plane && show.holds ? zoneAt(plane, alt)?.id : ''), heading = $derived(me?.hdg ?? 0);
+  /** Lines of the plotter: body, and the triangle of its tip. */
+  const lines = $derived(arrowsOf(show, board.dial).map(({ a, b, kind }) => { const x = b[0] - a[0], y = a[1] - b[1], d = Math.hypot(x, y) || 1, [u, v] = [x / d, y / d], k = kind === 'route' ? 0 : Math.min(17 * m, d), q = [b[0] - u * k, -b[1] - v * k], s = 8 * m; return { kind, d: `M${a[0]} ${-a[1]}L${q[0]} ${q[1]}`, tip: k ? `M${b[0]} ${-b[1]}L${q[0] - v * s} ${q[1] + u * s}L${q[0] + v * s} ${q[1] - u * s}Z` : '' }; }));
+  const rose = $derived(show.rose ? paintRose(!!show.mag).toDataURL() : '');
 
   /** Ground above the altitude, in red. */
   const N = 256;
@@ -35,6 +40,8 @@
   {#if red}<image href={red} x={WEST} y={-NORTH} width={EAST - WEST} height={NORTH - SOUTH} preserveAspectRatio="none" />{/if}
   {#each zones as z (z.id)}<path class={z.cls} style={tint(z)} d={path(z.line)} />{/each}
   {#if holds}{#each zones.filter((z) => z.id === holds) as z (z.id)}<path class="holds" d={path(z.line)} />{/each}{/if}
+  {#if rose && show.rose}<image href={rose} x={show.rose[0] - ROSE} y={-show.rose[1] - ROSE} width={ROSE * 2} height={ROSE * 2} />{/if}
+  {#each lines as l, i (i)}<path class="halo" d={l.d} />{#if l.tip}<path class="halo" d={l.tip} />{/if}<path class="line {l.kind}" d={l.d} />{#if l.tip}<path class="tip {l.kind}" d={l.tip} />{/if}{/each}
   {#each leg as p, i (i)}<path class="leg" class:bad={!p.ok} d="M{p.a.join(' ')}L{p.b.join(' ')}" />{/each}
   {#if to && show.from}<path class="ruler" d="M{show.from[0]} {-show.from[1]}L{to[0]} {-to[1]}" />{/if}
   {#each [...(show.rings ?? []), ...(show.from ? [show.from] : [])] as at (String(at))}<circle class="ring" cx={at[0]} cy={-at[1]} r={13 * m} />{/each}
@@ -48,6 +55,7 @@
   path, circle { vector-effect: non-scaling-stroke; }
   .holds { fill: none; stroke: #ff9d1c; stroke-width: 5; } .B { fill: #1057b5; stroke: #0c4f94; stroke-width: 2; } .D { fill: #12a5dc3d; stroke: #0b7fb0; stroke-width: 2; stroke-dasharray: 7 5; }
   .ring, .mark { fill: none; stroke: #e0218a; stroke-width: 4; } .mark { stroke: #fff; stroke-width: 5; } .mark.good { stroke: #14b866; } .mark.bad { stroke: #ff3d2e; }
+  .halo { fill: none; stroke: #fff; stroke-width: 8; stroke-linejoin: round; } .line { fill: none; stroke: var(--ink); stroke-width: 4.5; } .tip { fill: var(--ink); } .route, .aim { --ink: #e0218a; } .heading { --ink: #1f6fff; } .wind { --ink: #f07800; } .track { --ink: #0f9d55; }
   .mast { fill: #ff3d2e22; stroke: #a3160c; stroke-width: 2; stroke-dasharray: 4 4; }
   .ruler { stroke: #e0218a; stroke-width: 4; stroke-dasharray: 9 5; } .leg { stroke: #14b866; stroke-width: 6; } .leg.bad { stroke: #ff3d2e; stroke-width: 11; }
   .plane { fill: #fff; stroke: #10202c; stroke-width: 1.5; }

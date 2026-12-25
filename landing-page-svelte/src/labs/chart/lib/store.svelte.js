@@ -14,6 +14,10 @@ class Board {
   to = $state.raw(null);
   /** The chart lies on the table, without heights. */
   low = $state(false);
+  /** Angle set with the dial, degrees from true north. */
+  dial = $state(0);
+  /** Minutes flown on show.trip. */
+  clock = $state(0);
   /** What a tap on the board does. @type {((at: Metres) => void)|null} */
   tap = $state.raw(null);
 }

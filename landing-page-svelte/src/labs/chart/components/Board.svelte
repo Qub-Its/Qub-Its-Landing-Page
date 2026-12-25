@@ -8,6 +8,7 @@
   import { GRID } from '../content/lessons.js';
   import { between, FOV, HOME, limit, metresPerPx, pan, turn, zoom } from '../lib/camera.js';
   import { inside, milesBetween } from '../lib/geo.js';
+  import { arrowsOf, deg3, planeOf } from '../lib/plotter.js';
   import { board } from '../lib/store.svelte.js';
   import Cut from './Cut.svelte';
   import Flat from './Flat.svelte';
@@ -36,7 +37,7 @@
   export function fly([e, n, dist, yaw = 0, pitch = 60]) {
     if (!w || !h) { waiting = () => fly([e, n, dist, yaw, pitch]); return; }
     // Flat, the side view covers a corner: the route or the aeroplane goes beside it.
-    const { leg, plane } = board.show; if (!solid && leg) { frame([...leg]); return; } if (!solid && plane) { frame([[plane[0] - 5500, plane[1] - 5500], [plane[0] + 5500, plane[1] + 5500]]); return; } 
+    const { leg, plane, trip } = board.show; if (!solid && trip) { frame([...trip.leg]); return; } if (!solid && leg) { frame([...leg]); return; } if (!solid && plane) { frame([[plane[0] - 5500, plane[1] - 5500], [plane[0] + 5500, plane[1] + 5500]]); return; } 
     // On a low board the names of the parallels need room under the note: farther away, and looking more to the north.
     const low = !!board.show.grid && h < 300; go(limit({ e: e * 1000, n: (low ? Math.max(n, 12) : n) * 1000, dist: fit(dist * 1000) * (low ? 1.2 : 1), yaw, pitch }));
   }
@@ -44,7 +45,7 @@
   /** Shows all these places from above, clear of the buttons. @param {Metres[]} points */
   export function frame(points) {
     if (!w || !h) { waiting = () => frame(points); return; }
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || board.show.plane), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 34 : 66, top = solid ? 62 : 34, low = bar ? 64 : 16;
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 34 : 66, top = solid ? (bar ? 40 : 62) : 34, low = bar ? 64 : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
@@ -94,15 +95,18 @@
   $effect(() => { model?.run(solid && !document.hidden); });
   $effect(() => { if (w && h) model?.resize(w, h); });
   $effect(() => { model?.look(view); });
-  $effect(() => { model?.set({ show: board.show, alt: board.alt, marks: board.marks, to: board.to }, board.low, calm); });
+  $effect(() => { model?.set({ show: board.show, alt: board.alt, dial: board.dial, clock: board.clock, marks: board.marks, to: board.to }, board.low, calm); });
+
+  // On a flight seen from behind, the view goes with the aeroplane.
+  $effect(() => { const { trip } = board.show, at = trip?.chase && solid && board.clock > 0 ? planeOf(board.show, 0, board.clock)?.at : null; if (at) untrack(() => { stop(); view = limit({ ...view, e: at[0], n: at[1] }); }); });
 
   /** How to move, until the first touch. On a phone it gives way to the names of the lines. */
-  const hint = $derived(solid && status === 'ready' && !used && !(w <= 620 && board.show.grid));
+  const hint = $derived(solid && status === 'ready' && !used && !(w <= 620 && (board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip)));
 
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
   const heights = $derived.by(() => {
-    const { plane, leg, zones, mast } = board.show, at = plane ?? leg?.[0]; if (!at) return [];
+    const { plane, leg, zones, mast, route, bare } = board.show, at = plane ?? leg?.[0]; if (!at || route || bare) return [];
     const runs = /** @type {{ at: Metres, ft: number, text: string, tone: string }[]} */ ([]);
     if (leg) {
       const all = legOf(...leg, board.alt, mast ? withMast(terrain?.height ?? null, mast) : terrain?.height ?? null, 48);
@@ -112,7 +116,9 @@
     const marks = Array.isArray(zones) ? [at, ...(leg ? [leg[1]] : [])].flatMap((p) => zonesOver(p).filter((z) => zones.includes(z.id)).map((z) => ({ at: p, ft: z.cls === 'D' ? z.top : z.floor, text: `${z.cls} ${z.cls === 'D' ? t.upTo : t.from} ${feet(z.cls === 'D' ? z.top : z.floor)[lang]}`, tone: z.cls }))) : [];
     return [...marks, ...runs, ...(mast ? [{ at: mast.at, ft: mast.ft ?? 0, text: `${t.mast} ${feet(mast.ft ?? 0)[lang]}`, tone: 'mast' }] : []), { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
   });
-  const words = $derived([...(board.to && board.show.from ? [{ at: /** @type {Metres} */ ([(board.to[0] + board.show.from[0]) / 2, (board.to[1] + board.show.from[1]) / 2]), text: `${milesBetween(board.to, board.show.from).toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} NM`, big: true }] : []), ...heights]);
+  /** Names of the arrows of the wind triangle. On a phone they are only in the legend of the card. */
+  const arrowNames = $derived(w <= 620 ? [] : arrowsOf(board.show, board.dial).filter((x) => x.kind !== 'route' && x.kind !== 'aim').map(({ a, b, kind }) => ({ at: kind === 'wind' ? /** @type {Metres} */ ([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : b, ft: NaN, tone: kind, text: kind === 'wind' ? `${t.arrows.wind} ${board.show.wind?.dir}°/${board.show.wind?.kt} kt` : kind === 'heading' ? `${t.arrows.heading} ${deg3(board.dial)}` : t.arrows.track })));
+  const words = $derived([...(board.to && board.show.from ? [{ at: /** @type {Metres} */ ([(board.to[0] + board.show.from[0]) / 2, (board.to[1] + board.show.from[1]) / 2]), text: `${milesBetween(board.to, board.show.from).toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} NM`, big: true }] : []), ...heights, ...arrowNames]);
   const tags = $derived.by(() => {
     void beat; const m = metresPerPx(shown, h), spot = (/** @type {Metres} */ at, /** @type {number} */ ft = NaN) => (solid ? model?.where(at, Number.isNaN(ft) ? undefined : ft) ?? { x: 0, y: 0, seen: false } : { x: w / 2 + (at[0] - view.e) / m, y: h / 2 - (at[1] - view.n) / m, seen: true });
     // The name of a line goes on its first stretch that is clear of the edges, the notes and the buttons.
@@ -120,7 +126,7 @@
     const dots = [...board.marks.map((k) => spot(k.at)), ...(board.show.rings ?? []).map((k) => spot(k))], put = /** @type {{ at: Metres, text: string, x: number, y: number, seen: boolean }[]} */ ([]);
     const free = (/** @type {{ x: number, y: number }} */ p) => !dots.some((d) => Math.abs(d.x - p.x) < 52 && Math.abs(d.y - p.y) < 26) && !put.some((d) => Math.abs(d.x - p.x) < 84 && Math.abs(d.y - p.y) < 24);
     if (board.show.grid) for (const g of GRID) { const at = g.line.map((p) => ({ p, ...spot(p) })).find((p) => clear(p) && free(p)); if (at) put.push({ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }); }
-    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
+    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || x.tone === 'heading' || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
     // Nor do they go under the buttons at the bottom of a phone.
@@ -150,7 +156,7 @@
   .table { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; } .table:active { cursor: grabbing; } .table:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: in .5s ease-out; } .off { display: none; } @keyframes in { from { opacity: 0; } }
   .tag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 6px; background: #0b0f12d9; font-size: 13px; white-space: nowrap; pointer-events: none; } .tag.big { background: #e0218a; color: #fff; font-weight: 600; font-size: 15px; }
-  .tag.at::before { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid currentColor; } .tag.B, .tag.D { border-left: 3px solid; } .tag.at::before { right: 100%; } .tag.left::before { right: auto; left: 100%; width: 27px; } .tag.B { color: #8cc8ff; } .tag.D { color: #8fe6ff; } .tag.me { background: #fff; color: #10202c; font-weight: 700; } .tag.mast { color: #ffd0a6; } .tag.bad { background: #c3170c; color: #fff; font-weight: 600; } .tag.me::before { border-color: #fff; }
+  .tag.at::before { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid currentColor; } .tag.B, .tag.D { border-left: 3px solid; } .tag.at::before { right: 100%; } .tag.left::before { right: auto; left: 100%; width: 27px; } .tag.B { color: #8cc8ff; } .tag.D { color: #8fe6ff; } .tag.me { background: #fff; color: #10202c; font-weight: 700; } .tag.mast { color: #ffd0a6; } .tag.bad { background: #c3170c; color: #fff; font-weight: 600; } .tag.me::before { border-color: #fff; } .tag.heading { color: #9cc2ff; } .tag.wind { color: #ffb469; } .tag.track { color: #7fe3a9; }
   .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0008; pointer-events: none; }
   .notes { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 74px); display: grid; justify-items: start; gap: 4px; pointer-events: none; } .notes p { margin: 0; padding: 3px 9px; border-radius: 7px; background: #0b0f12d9; font-size: 13px; }
   .wait { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 14px; pointer-events: none; } .wait { bottom: 50%; }
