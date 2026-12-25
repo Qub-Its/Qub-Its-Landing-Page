@@ -23,7 +23,7 @@ export const cell = {
     g.strokeStyle = 'rgba(160,220,255,.65)'; g.setLineDash([7, 6]); g.beginPath(); g.moveTo(0, Y(16000)); g.lineTo(W, Y(16000)); g.stroke(); g.setLineDash([]);
     if (down > 0.05) { shaft(g, x, Y(4400), top(x) + 6, cw * 0.46 * (0.7 + 0.3 * down), 0.95 * down, 0, '58,72,94'); }
     // The tower turns into a storm with its anvil little by little.
-    const ripe = smooth(12, 21, m), young = 1 - smooth(0.45, 1, ripe);
+    const ripe = smooth(14, 22, m), young = 1 - smooth(0.45, 1, ripe);
     if (young > 0.01) { drawCloud(g, 'tcu', x, Y(4000), Math.min(cw * mix(0.26, 0.62, grown), high * 1.3), { h: high, dark: 0.1 + 0.2 * grown, alpha: young }); drawCloud(g, 'cu', x - cw * 0.24, Y(4000), cw * 0.24, { seed: 2, dark: 0.08, alpha: young }); drawCloud(g, 'cu', x + cw * 0.25, Y(4000), cw * 0.2, { seed: 3, dark: 0.05, alpha: young }); }
     if (ripe > 0.01) { drawCloud(g, 'cb', x, Y(4000), cw * mix(0.7, 1.06, smooth(12, 40, m)), { h: high, dark: 0.32 - 0.22 * old, alpha: smooth(0, 0.6, ripe) * (1 - 0.36 * old) }); if (old < 0.7) drawCloud(g, 'sc', x - cw * 0.02, Y(3200), cw * 0.62, { dark: 0.6, alpha: 0.8 * (1 - old) * ripe, h: H * 0.07 }); }
     if (lit > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; const q = g.createRadialGradient(x - cw * 0.04, Y(17000), 0, x - cw * 0.04, Y(17000), cw * 0.42); q.addColorStop(0, `rgba(176,196,255,${0.6 * lit})`); q.addColorStop(1, 'rgba(176,196,255,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.restore(); bolt(g, x + cw * 0.09, Y(4200), top(x), lit, Math.floor(t / 7)); }
@@ -76,7 +76,7 @@ export const ice = {
     // Cold side of the picture.
     const q = g.createLinearGradient(0, 0, 0, Y(s.zero)); q.addColorStop(0, 'rgba(70,140,230,.36)'); q.addColorStop(1, 'rgba(90,170,240,.16)'); g.fillStyle = q; g.fillRect(0, 0, W, Y(s.zero)); g.strokeStyle = '#dff4ff'; g.lineWidth = 2; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(0, Y(s.zero)); g.lineTo(W, Y(s.zero)); g.stroke(); g.setLineDash([]);
     const x = W * (W < 520 ? 0.36 : 0.46), y = Y(s.alt), size = clamp(W * 0.24, 112, 200); if (inside) { const cold = ice.temp(s) <= 0; for (let i = 0; i < 90; i++) { const px = W * 1.05 - ((i * 137.5 + (env.still ? 0 : t * (150 + (i % 5) * 26))) % (W * 1.1)), py = y + (((i * 53) % 100) / 100 - 0.5) * H * 0.5, r = 1 + (i % 3) * 0.7; if (py < Y(ice.top) || py > Y(ice.base)) continue; g.fillStyle = cold ? 'rgba(255,255,255,.95)' : 'rgba(74,134,176,.85)'; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); } }
-    const amount = wet ? (env.still ? 0.8 : 0.45 + 0.55 * ((t % 9) / 9)) : 0; plane(g, x, y, size, { t, ice: amount, pitch: wet ? amount * 3 : 0 }); scale(g, [5000, 10000, 15000, 20000], Y, env.lang);
+    const amount = wet ? (env.still ? 0.8 : 0.45 + 0.55 * ((t % 9) / 9)) : 0; plane(g, x, y, size, { t, ice: amount, pitch: wet ? amount * 3 : 0 }); scale(g, H < 280 ? [10000, 15000, 20000] : [5000, 10000, 15000, 20000], Y, env.lang);
     // Section of the wing, enlarged.
     const { R, lx, ly } = ice.lens(W, H); g.save(); g.beginPath(); g.arc(lx, ly, R, 0, 7); g.fillStyle = '#0d1a22'; g.fill(); g.strokeStyle = '#dff4ff'; g.lineWidth = 2; g.stroke(); g.clip(); g.translate(lx + R * 0.16, ly); g.scale(-1, 1); const foil = () => { g.beginPath(); g.moveTo(-R * 0.62, 0); g.bezierCurveTo(-R * 0.62, -R * 0.36, 0, -R * 0.38, R * 1.4, -R * 0.02); g.lineTo(R * 1.4, R * 0.06); g.bezierCurveTo(R * 0.4, R * 0.16, -R * 0.56, R * 0.2, -R * 0.62, 0); };
     if (k === 'clear') { // One smooth, see-through skin that runs back along the wing.

@@ -118,9 +118,9 @@ function draw(g, W, H, state, t, env) {
   }
   /** Arrows laid on the ground: from where the wind comes, and longer the harder it blows. */
   function arrows() {
-    if (!c.wind || !c.wind.kt) return; const dir = ((c.wind.dir ?? 70) + 180 - (s.runway ?? 70)) * (Math.PI / 180), ux = Math.sin(dir), uz = Math.cos(dir), len = 48 + c.wind.kt * 0.9; g.save(); g.fillStyle = 'rgba(243,176,74,.92)'; g.strokeStyle = 'rgba(32,19,0,.55)'; g.lineWidth = 1;
+    if (!c.wind || !c.wind.kt) return; const dir = ((c.wind.dir ?? 70) + 180 - (s.runway ?? 70)) * (Math.PI / 180), ux = Math.sin(dir), uz = Math.cos(dir), len = Math.min(82, 48 + c.wind.kt * 0.9); g.save(); g.fillStyle = 'rgba(243,176,74,.92)'; g.strokeStyle = 'rgba(32,19,0,.55)'; g.lineWidth = 1;
     { // One big arrow on the axis, in front of the threshold.
-      const x0 = 0, z0 = 232, slide = env.still ? 0 : Math.sin(t * 1.6) * 3, fade = 1, at = (/** @type {number} */ along, /** @type {number} */ across) => { const x = x0 + ux * (along + slide) + uz * across, z = z0 + (uz * along - ux * across + uz * slide) * 1.5; return [X(x, z), Y(1.5, z)]; }; g.globalAlpha = clamp(fade); g.beginPath(); [[-len / 2, -4], [len / 2 - 22, -5], [len / 2 - 22, -14], [len / 2, 0], [len / 2 - 22, 14], [len / 2 - 22, 5], [-len / 2, 4]].forEach(([p, q], i) => { const [a, b] = at(p, q); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.stroke(); }
+      const fits = (f * CAM) / Math.max(20, H - 12 - hor) + 52, z0 = Math.max(232, fits), x0 = z0 > 290 ? -0.27 * z0 : 0, slide = env.still ? 0 : Math.sin(t * 1.6) * 3, fade = 1, at = (/** @type {number} */ along, /** @type {number} */ across) => { const x = x0 + ux * (along + slide) + uz * across, z = z0 + (uz * along - ux * across + uz * slide) * 1.5; return [X(x, z), Y(1.5, z)]; }; g.globalAlpha = clamp(fade); g.beginPath(); [[-len / 2, -4], [len / 2 - 22, -5], [len / 2 - 22, -14], [len / 2, 0], [len / 2 - 22, 14], [len / 2 - 22, 5], [-len / 2, 4]].forEach(([p, q], i) => { const [a, b] = at(p, q); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.stroke(); }
     g.restore();
   }
   /** Lines on the ground at known distances; the ones with no room for their number are left out. */
@@ -139,11 +139,11 @@ const L = (/** @type {string} */ es, /** @type {string} */ en) => ({ es, en });
 export const airfield = {
   id: 'airfield', draw,
   /** @param {any} s @param {'es'|'en'} lang */
-  labels(state, lang) {
+  labels(state, lang, W = 800, H = 600) {
     const s = { ...look(state), focus: state.focus };
     /** @type {Conditions} */ const c = s.sky, es = lang === 'es', out = [], top = ceiling(c), focus = s.focus;
     if (focus === 'wind' && c.wind) { const w = c.wind, /* the arrow lies below */ k = components(s.runway ?? 70, w.dir ?? 70, w.kt), side = Math.abs(k.cross) > Math.abs(k.head); out.push({ x: 0.5, y: 0.07, tone: 'amber', text: w.dir === null ? (es ? `Variable, ${w.kt} kt` : `Variable, ${w.kt} kt`) : !w.kt ? (es ? 'En calma' : 'Calm') : `${String(w.dir).padStart(3, '0')}°, ${w.kt} kt: ${side ? (k.cross > 0 ? (es ? 'llega por la derecha' : 'from the right') : es ? 'llega por la izquierda' : 'from the left') : k.head > 0 ? (es ? 'viene de frente' : 'headwind') : es ? 'viene de cola' : 'tailwind'}` }); }
-    if (focus === 'vis') out.push({ x: 0.5, y: 0.93, tone: (c.vis ?? 9999) < 1500 ? 'red' : (c.vis ?? 9999) < 5000 ? 'amber' : 'green', text: `${es ? 'Se ve hasta' : 'You can see up to'} ${visWords(c.vis ?? 9999, lang)}` });
+    void W; if (focus === 'vis') out.push({ x: 0.5, y: H < 260 ? 0.07 : 0.93, tone: (c.vis ?? 9999) < 1500 ? 'red' : (c.vis ?? 9999) < 5000 ? 'amber' : 'green', text: `${es ? 'Se ve hasta' : 'You can see up to'} ${visWords(c.vis ?? 9999, lang)}` });
     if (focus === 'cloud') { const list = c.clouds ?? []; list.forEach((x, i) => out.push({ x: 0.03, y: 0.3 + 0.1 * (list.length - 1 - i) - 0.05 * (list.length - 1), side: 'left', tone: x.ft === top ? 'amber' : 'white', text: `${x.amount} · ${nf(x.ft, lang)} ft${x.ft === top ? (es ? ': es el techo' : ': the ceiling') : ''}` })); if (list.length && !Number.isFinite(top)) out.push({ x: 0.5, y: 0.93, tone: 'green', text: es ? 'No hay techo: queda más de medio cielo libre' : 'No ceiling: more than half of the sky is open' }); }
     if (focus === 'weather') c.weather.forEach((w, i) => out.push({ x: 0.5, y: 0.93 - i * 0.09, tone: 'amber', text: weatherWords(w, lang).replace(/^./, (x) => x.toUpperCase()) }));
     if (state.maybe !== false && s.maybe?.length && !state.worst) out.push({ x: 0.5, y: 0.93, tone: 'amber', text: es ? 'A ratos puede estar peor: míralo con «lo peor»' : 'At times it may be worse: see it with “the worst”' });
