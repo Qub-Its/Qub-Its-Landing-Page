@@ -1,6 +1,6 @@
 // Shapes of the levers, knobs, buttons, guards and frames of the overhead, in millimetres (pure): x right, y towards the back
 // of the aircraft, z out of the plate. Every corner keeps its own normal and colour, so that round things look round and the
-// light follows them when they move (overhead-737.js).
+// light follows them when they move (overhead.js).
 
 /** @typedef {{ pos: number[], nor: number[], col: number[] }} Shape */
 /** @typedef {number[]} P */
@@ -62,6 +62,8 @@ export const dial = () => made((c) => { c.round([[7, 0], [7, 1.4], [6.5, 1.8]], 
 /** Push button with a hollow top, and the ring around it. */
 export const button = () => made((c) => c.round([[3.9, 0], [3.9, 4.6], [3.5, 5.1], [3, 5.1], [2, 4.7], [0.8, 4.5]], 20, INK.grey));
 export const collar = () => made((c) => c.round([[5.4, 0], [5.4, 1.7], [4.9, 2.2], [4.3, 2.2], [4.1, 0.4, INK.dark]], 24, INK.dull));
+/** Body of a korry one millimetre wide, to be stretched: its face is at z = 0 and it goes down through the plate. */
+export const cap = () => made((c) => c.slab([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], -8, 0, 0.02, INK.dark));
 /** Guard hinged at its back edge (0, 0), closed over the switch; white, to take the colour of each one. */
 export const guard = () => made((c) => {
   const w = 5.3, side = [[0, 2.6], [0, 9.5], [-2.2, 14], [-15.6, 14], [-18.4, 11.4], [-18.4, 4.4]]; // y, z of the edge

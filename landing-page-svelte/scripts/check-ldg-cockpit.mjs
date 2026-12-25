@@ -78,7 +78,7 @@ const count = (root) => { let tris = 0, meshes = 0; root.traverse((o) => { if (o
 check('flight deck: finite, light enough, screens present', () => {
   const tex = Object.fromEntries(['pfd', 'nd', 'ewd', 'sd', 'fcu'].map((k) => [k, new THREE.Texture()])), { group } = buildFlightDeck(THREE, { textures: tex, standbyCrop: STANDBY_CROP }), c = count(group);
   assert.ok(c.tris < 12000, `${c.tris} triangles`); assert.ok(c.meshes <= 14, `${c.meshes} meshes`); for (const k of Object.keys(tex)) assert.ok(group.getObjectByName(`screen-${k}`), k);
-  assert.equal(c.tris, 5537); assert.deepEqual(group.children.map((o) => o.name).sort(), ['deckFixed', 'flapLever', 'gearLever', 'reverseLevers', 'screen-ewd', 'screen-fcu', 'screen-nd', 'screen-pfd', 'screen-sd', 'sidestick', 'speedBrake', 'thrustLevers']);
+  assert.equal(c.tris, 5537); assert.deepEqual(group.children.map((o) => o.name).sort(), ['deckFixed', 'deckShell', 'flapLever', 'gearLever', 'overheadPlain', 'reverseLevers', 'screen-ewd', 'screen-fcu', 'screen-nd', 'screen-pfd', 'screen-sd', 'sidestick', 'speedBrake', 'thrustLevers']);
   return `${c.tris} triangles, ${c.meshes} meshes`;
 });
 check('controls move the right way: pull = towards the pilot, right = right, more thrust = forward, gear down = down', () => {

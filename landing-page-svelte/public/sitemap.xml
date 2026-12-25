@@ -181,6 +181,24 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.qub-its.com/labs/a320-overhead/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/a320-overhead/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/a320-overhead/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/a320-overhead/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.qub-its.com/en/labs/a320-overhead/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/a320-overhead/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/a320-overhead/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/a320-overhead/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://www.qub-its.com/labs/</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/" />

@@ -2,12 +2,13 @@
 //   node scripts/check-overhead-3d.mjs
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BY_ID, CONTROLS, ITEMS, itemAt, LIGHTS, PLATES } from '../src/labs/shared/overhead737/panel.js';
+import { BY_ID, CONTROLS, GAUGES, ITEMS, itemAt, LIGHTS, PLATES } from '../src/labs/shared/overhead737/panel.js';
 import * as O from '../src/labs/shared/overhead737/systems.js';
 import * as V from '../src/labs/shared/overhead737/view.js';
-import { createGestures, TAP } from '../src/labs/shared/overhead737/gestures.js';
-import { clickOf, warningOf } from '../src/labs/shared/overhead737/sound.js';
-import { angleOf, buildOverhead737, CELL, gaugeSheet, lampScale } from '../src/labs/shared/three/overhead-737.js';
+import { createGestures, TAP } from '../src/labs/shared/overhead/gestures.js';
+import { clickOf } from '../src/labs/shared/overhead/sound.js';
+import { KIT, warningOf } from '../src/labs/shared/overhead737/kit.js';
+import { angleOf, buildOverhead, CELL, gaugeSheet, lampScale } from '../src/labs/shared/three/overhead.js';
 import { buildDeck737 } from '../src/labs/shared/three/deck-737.js';
 
 let passed = 0, failed = 0;
@@ -16,7 +17,7 @@ const g = () => /** @type {any} */ (new Proxy({}, { get: (t, k) => (k in t ? t[k
 const sheet = () => ({ g: g(), map: new THREE.Texture() });
 /** Takes a state, and goes straight to it. */
 const show = (m, s) => { m.setState(s, O.lights(s), O.gauges(s)); m.tick(0, true); };
-const model = buildOverhead737(THREE, { sheet }), start = O.createOverhead('takeoff'); show(model, start);
+const model = buildOverhead(THREE, KIT, { sheet }), start = O.createOverhead('takeoff'); show(model, start);
 /** Place of one instance of a mesh, and a point of it moved with it. */
 const mesh = (n, m = model) => m.group.getObjectByName(n), put = (n, i, p = [0, 0, 0], m = model) => { const q = new THREE.Matrix4(); mesh(n, m).getMatrixAt(i, q); return new THREE.Vector3(...p).applyMatrix4(q); };
 const MESH = { toggle: 'levers', rotary: 'knobs', dial: 'dials', button: 'buttons' }, of = (kind) => CONTROLS.filter((c) => c.kind === kind);
@@ -50,7 +51,7 @@ check('controls and lights go to their place little by little, end exactly there
 });
 check('the parts have normals that point outwards', () => { for (const n of ['levers', 'nuts', 'knobs', 'dials', 'buttons', 'collars', 'guards', 'hinges']) { const q = mesh(n).geometry.attributes, N = q.normal.array, P = q.position.array; let up = 0, down = 0; for (let k = 0; k < N.length; k += 3) { assert.ok(Math.abs(Math.hypot(N[k], N[k + 1], N[k + 2]) - 1) < 1e-3, n); const w = N[k] * P[k] + N[k + 1] * P[k + 1]; if (w > 0.01) up++; else if (w < -0.01) down++; } if (n !== 'guards' && n !== 'hinges') assert.ok(up >= down, `${n}: ${up} out, ${down} in`); } });
 check('every lamp fits in its place of the sheet', () => { for (const l of ITEMS.filter((i) => i.kind === 'light')) assert.ok((l.w + 0.6) * lampScale(l) + 1 <= CELL.w && lampScale(l) > 4.5 && (l.h + 0.6) * lampScale(l) + 1 <= CELL.h, l.id); assert.ok(CELL.cols * CELL.w <= 1024 && Math.ceil(LIGHTS.length / CELL.cols) * CELL.h <= 1024); });
-check('the gauges fit in their sheet', () => { const { k } = gaugeSheet(); assert.ok(k >= 4, `${k}`); return `${k} px/mm`; });
+check('the gauges fit in their sheet', () => { const { k } = gaugeSheet(GAUGES); assert.ok(k >= 4, `${k}`); return `${k} px/mm`; });
 check('the plain overhead of the cockpit steps aside', () => { const d = buildDeck737(THREE); assert.equal(d.group.getObjectByName('overheadPlain').visible, true); d.hidePlainOverhead(); assert.equal(d.group.getObjectByName('overheadPlain').visible, false); });
 
 console.log('Camera');

@@ -2,7 +2,7 @@
   // Start screen: the lessons, or the free flight with its choice of situation, what to do and the controls.
   import { SCENARIO_LIST } from '../lib/scenarios.js';
   import { AIRPORTS } from '../../shared/world/airports.js';
-  import { activeAirport, chooseAirport, chooseScenario, fly, session, setRudderAssist, showLessons } from '../lib/session.svelte.js';
+  import { activeAirport, chooseAirport, chooseScenario, fly, lookUp, session, setRudderAssist, showLessons } from '../lib/session.svelte.js';
   import ControlsHelp from './ControlsHelp.svelte';
   import Lessons from './Lessons.svelte';
   let { t, lang, coarse, onhelp, onguide } = $props();
@@ -32,5 +32,6 @@
 <ol>{#each t.steps as step}<li>{@html step}</li>{/each}</ol>
 <label class="switch"><input type="checkbox" checked={session.rudderAssist} onchange={(e) => setRudderAssist(e.currentTarget.checked)} /><span><b>{t.rudder}</b> {t.rudderText}</span></label>
 <button type="button" class="go" onclick={fly}>{t.fly}</button>
+<div class="actions"><button type="button" onclick={() => lookUp(true)}>{t.overhead.open}</button></div>
 <ControlsHelp {t} {onhelp} {onguide} />
 {/if}

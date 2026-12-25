@@ -1,30 +1,30 @@
-// The overhead panel in the simulator: its state, the head in front of it, the fingers over it and its sounds. Loaded with
+// The overhead panel in a simulator, for any aircraft: its state, the head in front of it, the fingers over it and its sounds. Loaded with
 // its 3D model the first time it is opened. It never changes the flight.
-import { BY_ID, ITEMS, MODULES, PLATES } from '../../shared/overhead737/panel.js';
-import * as O from '../../shared/overhead737/systems.js';
-import * as V from '../../shared/overhead737/view.js';
-import { itemAt, moduleAt } from '../../shared/overhead737/panel.js';
-import { createGestures } from '../../shared/overhead737/gestures.js';
-import { createDesk } from '../../shared/overhead737/desk.js';
-import { createPanelSound } from '../../shared/overhead737/sound.js';
-import { buildOverhead737 } from '../../shared/three/overhead-737.js';
-import { damp } from '../../shared/three/motion.js';
+import { createGestures } from './gestures.js';
+import { deskOf } from './desk.js';
+import { createPanelSound } from './sound.js';
+import { buildOverhead } from '../three/overhead.js';
+import { damp } from '../three/motion.js';
 import { LOOK_DOWN } from '../../ldg/lib/camera.js';
-import { FLAPS } from './aircraft-737.js';
 
 /** Smallest height on the screen, px, at which a finger can choose the half of a switch. */
 const FINGER = 34;
 
-/** @param {{ view: { addOverhead: (build: typeof buildOverhead737, small: boolean) => ReturnType<typeof buildOverhead737> }, bus: () => { ctx: AudioContext, out: AudioNode }|null, caption: (text: string) => void, sounds: Record<string, string>, coarse: boolean }} o */
-export async function createPanel({ view, bus, caption, sounds, coarse }) {
+/**
+ * @param {import('./kit.js').Kit} kit
+ * @param {{ view: { addOverhead: (build: (THREE: any, o: any) => ReturnType<typeof buildOverhead>, small: boolean) => ReturnType<typeof buildOverhead> }, follow: (flight: any, ctx: any) => boolean, bus: () => { ctx: AudioContext, out: AudioNode }|null, caption: (text: string) => void, sounds: Record<string, string>, coarse: boolean }} o
+ *   follow: copies what the aircraft is doing to the context of the panel, and says whether a light may change
+ */
+export async function createCockpitPanel(kit, { view, follow, bus, caption, sounds, coarse }) {
+  const { O, V, P: { BY_ID, ITEMS, LAMPS, MODULES, PLATES, itemAt, moduleAt } } = kit;
   await Promise.race([Promise.all(['600 20px "IBM Plex Sans"'].map((f) => document.fonts.load(f))).catch(() => {}), new Promise((done) => setTimeout(done, 1500))]);
-  const model = view.addOverhead(buildOverhead737, coarse), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const model = view.addOverhead((THREE, o) => buildOverhead(THREE, kit, o), coarse), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let sound = /** @type {ReturnType<typeof createPanelSound>|null} */ (null);
-  const ui = $state({ item: /** @type {string|null} */ (null), at: /** @type {string|number} */ (''), open: false, lamp: /** @type {'off'|'dim'|'bright'} */ ('off'), shown: false, reading: true });
+  const ui = $state({ item: /** @type {string|null} */ (null), at: /** @type {string|number} */ (''), open: false, lamp: /** @type {'off'|'dim'|'bright'} */ ('off'), lamps: /** @type {Record<string, 'off'|'dim'|'bright'>} */ ({}), shown: /** @type {string|null} */ (null), reading: true });
 
   // ---- Moving things ----
-  const play = (/** @type {import('../../shared/overhead737/sound.js').Sound} */ id) => { if (!sound) { const b = bus(); if (b) sound = createPanelSound(b.ctx, b.out); } sound?.play(id); if (sounds[id]) caption(sounds[id]); };
-  const desk = createDesk({ play, quiet: () => sound?.stop(), playing: () => sound?.playing() ?? null });
+  const play = (/** @type {import('./sound.js').Sound} */ id) => { if (!sound) { const b = bus(); if (b) sound = createPanelSound(b.ctx, b.out); } sound?.play(id); if (sounds[id]) caption(sounds[id]); };
+  const desk = deskOf(kit, { play, quiet: () => sound?.stop(), playing: () => sound?.playing() ?? null });
 
   // ---- Head in front of the panel ----
   const box = { width: 1, height: 1, left: 0, bottom: 0 }, pane = () => ({ aspect: box.width / box.height, left: box.left / box.width, bottom: box.bottom / box.height });
@@ -32,7 +32,7 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
   const mm = (d = cam.d) => V.seenHeight(d, pane().aspect) / box.height; // mm per px
   function whole() { goal.x = V.STRIP.w / 2; goal.d = V.fit(PLATES.fwd.w + 16, PLATES.fwd.h + 16, pane()); goal.v = V.STRIP.fwd + PLATES.fwd.h / 2; V.clampCamera(goal, pane()); }
   /** Brings a rectangle of a plate to the middle. */
-  function bring(/** @type {import('../../shared/overhead737/panel.js').PlateId} */ plate, x, y, w, h, closer = true) { const d = V.fit(w, h, pane()); goal.x = x + w / 2; goal.v = V.stripOf(plate, y + h / 2); goal.d = closer ? Math.min(goal.d, Math.max(V.NEAR, d)) : d; V.clampCamera(goal, pane()); }
+  function bring(/** @type {import('./panel.js').PlateId} */ plate, x, y, w, h, closer = true) { const d = V.fit(w, h, pane()); goal.x = x + w / 2; goal.v = V.stripOf(plate, y + h / 2); goal.d = closer ? Math.min(goal.d, Math.max(V.NEAR, d)) : d; V.clampCamera(goal, pane()); }
   /** Shows an item chosen from the card, if it is out of sight. */
   function find(/** @type {string} */ id) {
     const i = BY_ID[id], m = MODULES.find((q) => q.id === i.module), o = pane(), h = V.seenHeight(goal.d, o.aspect), hw = (h * o.aspect * (1 - o.left)) / 2, hh = (h * (1 - o.bottom)) / 2;
@@ -73,7 +73,7 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
   const order = ITEMS.filter((i) => i.kind !== 'gauge' || i.text !== 'irsKeys');
   function publish() {
     const { s } = desk, lights = O.lights(s); model.setState(s, lights, O.gauges(s));
-    if (ui.item) { const i = BY_ID[ui.item]; ui.at = s.sw[i.id] ?? ''; ui.open = !!s.guards[i.id]; ui.lamp = lights[i.id] ?? 'off'; ui.shown = s.show === i.id; }
+    if (ui.item) { const i = BY_ID[ui.item]; ui.at = s.sw[i.id] ?? ''; ui.open = !!s.guards[i.id]; ui.lamp = lights[i.id] ?? 'off'; ui.lamps = Object.fromEntries(LAMPS.filter((l) => l.of === i.id).map((l) => [l.id, lights[l.id]])); ui.shown = s.show; }
   }
   let shownAt = 0;
   publish();
@@ -85,8 +85,8 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
     resize(width, height, left, bottom) { Object.assign(box, { width: Math.max(1, width), height: Math.max(1, height), left, bottom }); if (!moved) { whole(); if (near < 0.5) Object.assign(cam, goal); } else { V.clampCamera(goal, pane()); } },
     step(/** @type {number} */ n) { const i = order.findIndex((q) => q.id === ui.item); select(order[(i + n + order.length + (i < 0 && n < 0 ? 1 : 0)) % order.length].id, true); },
     /** From the card. */ set: desk.set, cover: desk.cover, turn(/** @type {string} */ id, /** @type {number} */ dir) { desk.to(id, O.towards(desk.s, id, dir)); },
-    show(/** @type {boolean} */ on) { desk.s.show = on ? ui.item : null; desk.changed = true; },
-    /** The setting for takeoff again. */ reset() { desk.reset(); },
+    show(/** @type {string|null} */ id) { desk.s.show = id; desk.changed = true; },
+    /** The setting for flight again. */ reset() { desk.reset(); },
     /** The view closes, the page loses the focus or the flight is paused. */ rest() { fingers.cancel(); desk.settle(); sound?.stop(); },
     /** Jumps to the panel, without the movement of the head. */ jump() { near = 1; },
     /**
@@ -96,9 +96,7 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
     update(a, open, look, fov) {
       const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000); before = now;
       if (open) {
-        const c = desk.s.ctx, flaps = Number(FLAPS[a.flapSel]) || 0;
-        if (c.onGround !== a.onGround || c.flaps !== flaps || Math.abs(c.gear - a.gear) > 0.005) desk.changed = true;
-        c.onGround = a.onGround; c.alt = a.alt; c.flaps = flaps; c.gear = a.gear;
+        if (follow(a, desk.s.ctx)) desk.changed = true;
         fingers.tick(now); sound?.tick(); desk.tick(now, dt);
         // Lights that go out by themselves after a while, and gauges: ten times a second is enough.
         if (desk.changed || now - shownAt > 100) { desk.changed = false; shownAt = now; publish(); }
@@ -127,7 +125,7 @@ export async function createPanel({ view, bus, caption, sounds, coarse }) {
   };
 
   /** Paints what is in sight with the detail of the screen, when the plates do not have enough. */
-  function sharpen(/** @type {import('../../shared/overhead737/view.js').Window} */ o) {
+  function sharpen(/** @type {import('./view.js').Window} */ o) {
     const px = 1 / (mm() / Math.min(2, devicePixelRatio || 1)); if (px < model.density * 1.1) { model.showSharp(null); return; }
     const c = V.hit(cam, o, o.left, o.bottom); if (!c) { model.showSharp(null); return; }
     const h = V.seenHeight(cam.d, o.aspect) * 1.06, w = h * o.aspect, P = PLATES[c.plate], cx = cam.x - (w * o.left) / 2, cy = cam.v - (c.plate === 'fwd' ? V.STRIP.fwd : 0) + (h * o.bottom) / 2;

@@ -1,6 +1,7 @@
 // UI strings of the overhead study page. The language comes from the path: /en/... is English, anything else Spanish.
 export function detectLang() { return /^\/en(\/|$)/.test(location.pathname) ? 'en' : 'es'; }
 
+/** Study page of the 737. */
 export const UI = {
   es: {
     title: 'Panel superior 737 MAX', back: '← Labs', backHref: '/labs/', nav: 'Más', sim: 'Verlo en la cabina 3D →', simHref: '/labs/takeoff-trainer/?view=overhead', langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/737-overhead/',
