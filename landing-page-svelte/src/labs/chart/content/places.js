@@ -3,10 +3,13 @@
 import { toMetres } from '../lib/geo.js';
 /** @typedef {import('../lib/geo.js').Metres} Metres */
 /** @typedef {{ es: string, en: string }} Text */
-/** tower, atis: MHz. runway: the longest, in hundreds of feet, as printed. @typedef {{ id: string, code: string, name: string, at: Metres, elev: number, runway: number, tower: string, atis: string, military?: true }} Airport */
+/** tower, atis: MHz. runway: the longest, in hundreds of feet, as printed. @typedef {{ id: string, code: string, name: string, at: Metres, elev: number, runway: number, tower: string, atis: string, military?: true, box: [Metres, Metres] }} Airport */
 
+/** Runways and label of each airport, km from it: west, south, east, north. */
+const BOX = /** @type {Record<string, number[]>} */ ({ RNM: [-6.9, -1.9, 1.3, 1.2], SEE: [-1.3, -1.8, 6.2, 1.7], MYF: [-1, -3.2, 8.2, 1], SAN: [-8.8, -0.9, 1.8, 1.9], SDM: [-1.7, -0.7, 4.5, 4.8] });
+const box = (/** @type {string} */ code, /** @type {Metres} */ [e, n]) => { const [w, s, x, y] = (BOX[code] ?? [-6, -3, 6, 3]).map((k) => k * 1000); return /** @type {[Metres, Metres]} */ ([[e + w, n + s], [e + x, n + y]]); };
 const airport = (/** @type {string} */ code, /** @type {string} */ name, /** @type {number} */ lat, /** @type {number} */ lon, /** @type {number} */ elev, /** @type {number} */ runway, /** @type {string} */ tower, /** @type {string} */ atis, military = false) =>
-  /** @type {Airport} */ ({ id: `K${code}`, code, name, at: toMetres({ lat, lon }), elev, runway, tower, atis, ...(military ? { military: true } : {}) });
+  /** @type {Airport} */ ({ id: `K${code}`, code, name, at: toMetres({ lat, lon }), box: box(code, toMetres({ lat, lon })), elev, runway, tower, atis, ...(military ? { military: true } : {}) });
 /** @type {Airport[]} */
 export const AIRPORTS = [
   airport('RNM', 'Ramona', 33.0393611, -116.9152583, 1395, 50, '119.875', '132.025'),

@@ -1,14 +1,15 @@
 <script>
   // The board: the relief model or the flat chart, moved with a finger, the mouse or the keyboard. It only reads lib/store.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { createGestures } from '../../shared/overhead737/gestures.js';
   import { createTerrain, loadPicture, terrainUrl } from '../../shared/world/terrain.js';
-  import { zonesOver } from '../lib/airspace.js';
+  import { legOf, withMast, zonesOver } from '../lib/airspace.js';
   import { feet } from '../lib/rounds.js';
   import { GRID } from '../content/lessons.js';
-  import { between, HOME, limit, metresPerPx, pan, turn, zoom } from '../lib/camera.js';
+  import { between, FOV, HOME, limit, metresPerPx, pan, turn, zoom } from '../lib/camera.js';
   import { inside, milesBetween } from '../lib/geo.js';
   import { board } from '../lib/store.svelte.js';
+  import Cut from './Cut.svelte';
   import Flat from './Flat.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
   /** @type {{ t: any, lang: 'es'|'en', flat: boolean, onflat: (on: boolean) => void, onterrain?: (t: any) => void }} */
@@ -29,9 +30,21 @@
   }
   /** A narrow board needs more distance to show the same width. */
   const fit = (/** @type {number} */ dist) => dist * Math.max(1, 1.12 / Math.max(0.4, w / Math.max(1, h)));
+  let waiting = /** @type {(() => void)|null} */ (null);
+  $effect(() => { if (w && h && waiting) { const f = waiting; waiting = null; untrack(f); } });
   /** @param {number[]} v east, north and distance in km, yaw and pitch */
-  export function fly([e, n, dist, yaw = 0, pitch = 60]) { go(limit({ e: e * 1000, n: n * 1000, dist: fit(dist * 1000), yaw, pitch })); }
+  export function fly([e, n, dist, yaw = 0, pitch = 60]) {
+    if (!w || !h) { waiting = () => fly([e, n, dist, yaw, pitch]); return; }
+    // Flat, the side view covers a corner: the route or the aeroplane goes beside it.
+    const { leg, plane } = board.show; if (!solid && leg) { frame([...leg]); return; } if (!solid && plane) { frame([[plane[0] - 5500, plane[1] - 5500], [plane[0] + 5500, plane[1] + 5500]]); return; } go(limit({ e: e * 1000, n: n * 1000, dist: fit(dist * 1000), yaw, pitch })); }
   export function find(/** @type {Metres} */ at, dist = 24000) { go(limit({ ...view, e: at[0], n: at[1], dist: Math.min(view.dist, fit(dist)) })); }
+  /** Shows all these places from above, clear of the buttons. @param {Metres[]} points */
+  export function frame(points) {
+    if (!w || !h) { waiting = () => frame(points); return; }
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && (board.show.leg || board.show.plane), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 14 : 66, top = solid ? 62 : 34, low = bar ? 64 : 16;
+    const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
+    go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
+  }
   /** Zoom that keeps the place under the pointer. */
   function near(/** @type {number} */ k, /** @type {number} */ x, /** @type {number} */ y) {
     const at = pick(x, y), v = zoom(view, k), s = 1 - v.dist / view.dist;
@@ -44,7 +57,7 @@
   const shownNow = () => (solid ? view : { ...view, yaw: 0, pitch: 90 });
   let spin = /** @type {{ x: number, y: number }|null} */ (null);
   const xy = (/** @type {PointerEvent|WheelEvent} */ e) => { const r = /** @type {HTMLElement} */ (host).getBoundingClientRect(); return /** @type {[number, number]} */ ([e.clientX - r.left, e.clientY - r.top]); };
-  function down(/** @type {PointerEvent} */ e) { host?.setPointerCapture(e.pointerId); if (solid && e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey)) { spin = { x: e.clientX, y: e.clientY }; return; } if (e.button) return; fingers.down(e.pointerId, ...xy(e), e.timeStamp); }
+  function down(/** @type {PointerEvent} */ e) { used = true; host?.setPointerCapture(e.pointerId); if (solid && e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey)) { spin = { x: e.clientX, y: e.clientY }; return; } if (e.button) return; fingers.down(e.pointerId, ...xy(e), e.timeStamp); }
   function moved(/** @type {PointerEvent} */ e) { if (spin) { move(turn(view, (e.clientX - spin.x) * 0.35, (e.clientY - spin.y) * 0.3)); spin = { x: e.clientX, y: e.clientY }; return; } fingers.move(e.pointerId, ...xy(e)); }
   function up(/** @type {PointerEvent} */ e) { if (spin) { spin = null; return; } fingers.up(e.pointerId); }
   function key(/** @type {KeyboardEvent} */ e) {
@@ -83,23 +96,39 @@
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
   const heights = $derived.by(() => {
-    const { plane, leg, zones } = board.show, at = plane ?? leg?.[0]; if (!at || !solid) return [];
+    const { plane, leg, zones, mast } = board.show, at = plane ?? leg?.[0]; if (!at) return [];
+    const runs = /** @type {{ at: Metres, ft: number, text: string, tone: string }[]} */ ([]);
+    if (leg) {
+      const all = legOf(...leg, board.alt, mast ? withMast(terrain?.height ?? null, mast) : terrain?.height ?? null, 48);
+      for (let i = 0; i < all.length; i++) { let j = i; while (j + 1 < all.length && all[j + 1].meets === all[i].meets) j++; const p = all[(i + j) >> 1], what = p.meets; if (what !== 'none') runs.push({ at: p.at, ft: board.alt, tone: 'bad', text: what === 'ground' ? (mast && Math.hypot(p.at[0] - mast.at[0], p.at[1] - mast.at[1]) < 926 ? t.close : t.hits) : `${t.enters} ${what}` }); i = j; }
+    }
+    if (!solid) return w <= 620 || h <= 420 ? [] : [...runs, { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
     const marks = Array.isArray(zones) ? [at, ...(leg ? [leg[1]] : [])].flatMap((p) => zonesOver(p).filter((z) => zones.includes(z.id)).map((z) => ({ at: p, ft: z.cls === 'D' ? z.top : z.floor, text: `${z.cls} ${z.cls === 'D' ? t.upTo : t.from} ${feet(z.cls === 'D' ? z.top : z.floor)[lang]}`, tone: z.cls }))) : [];
-    return [...marks, { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
+    return [...marks, ...runs, ...(mast ? [{ at: mast.at, ft: mast.ft ?? 0, text: `${t.mast} ${feet(mast.ft ?? 0)[lang]}`, tone: 'mast' }] : []), { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
   });
-  const words = $derived([...(board.show.grid ? GRID : []), ...(board.to && board.show.from ? [{ at: /** @type {Metres} */ ([(board.to[0] + board.show.from[0]) / 2, (board.to[1] + board.show.from[1]) / 2]), text: `${milesBetween(board.to, board.show.from).toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} NM`, big: true }] : []), ...heights]);
-  const tags = $derived.by(() => { void beat; const m = metresPerPx(shown, h); return words.map((x) => ({ ...x, ...(solid ? model?.where(x.at, 'ft' in x ? x.ft : undefined) ?? { seen: false } : { x: w / 2 + (x.at[0] - view.e) / m, y: h / 2 - (x.at[1] - view.n) / m, seen: true }) })).filter((x) => x.seen); });
+  const words = $derived([...(board.to && board.show.from ? [{ at: /** @type {Metres} */ ([(board.to[0] + board.show.from[0]) / 2, (board.to[1] + board.show.from[1]) / 2]), text: `${milesBetween(board.to, board.show.from).toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} NM`, big: true }] : []), ...heights]);
+  const tags = $derived.by(() => {
+    void beat; const m = metresPerPx(shown, h), spot = (/** @type {Metres} */ at, /** @type {number} */ ft = NaN) => (solid ? model?.where(at, Number.isNaN(ft) ? undefined : ft) ?? { x: 0, y: 0, seen: false } : { x: w / 2 + (at[0] - view.e) / m, y: h / 2 - (at[1] - view.n) / m, seen: true });
+    // The name of a line goes on its first stretch that is clear of the edges, the notes and the buttons.
+    const bar = w <= 620 || h <= 420, clear = (/** @type {{ x: number, y: number, seen: boolean }} */ p) => p.seen && p.x > 42 && p.x < w - 46 && p.y > 14 && p.y < h - 14 && !(p.y < 48 && p.x < 240) && !(!used && w > 350 && p.y < 78 && p.x < (touch ? 335 : 510)) && !(p.y < 70 && p.x > w - 100) && !(bar ? p.y > h - 68 && p.x > w - 300 : p.x > w - 112 && p.y > h - 300);
+    const lines = !board.show.grid ? [] : GRID.flatMap((g) => { const at = g.line.map((p) => ({ p, ...spot(p) })).find(clear); return at ? [{ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }] : []; });
+    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || x.tone === 'mast'))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
+    // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
+    for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
+    return [...lines, ...rest];
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <div class="table" bind:this={host} role="application" aria-label={t.board} tabindex="0" onpointerdown={down} onpointermove={moved} onpointerup={up} onpointercancel={() => { spin = null; fingers.cancel(); }} oncontextmenu={(e) => e.preventDefault()} onkeydown={key} onfocus={() => { focused = !!host?.matches(':focus-visible'); }} onblur={() => { focused = false; }}>
   <canvas bind:this={canvas} class:off={!solid || status !== 'ready'}></canvas>
   {#if !solid && w && h}<Flat view={shown} {w} {h} {terrain} />{/if}
-  {#each tags as x (x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:big={'big' in x} style:transform="translate({x.x}px, {x.y}px) translate({'tone' in x ? (x.tone === 'me' ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
+  {#each tags as x (x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:left={'left' in x && x.left} class:big={'big' in x} style:transform="translate({x.x}px, {x.y + ('off' in x ? x.off : 0)}px) translate({'tone' in x ? ('left' in x && x.left ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
   {#if focused}<i class="cross" aria-hidden="true"></i>{/if}
   {#if solid && status === 'loading'}<p class="wait" role="status">{t.loading3d}</p>{/if}
 </div>
-{#if solid && status === 'ready' && !used}<p class="how">{touch ? t.howTouch : t.how}</p>{/if}
+{#if !solid}<Cut {t} {lang} {terrain} />{/if}
+<div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#if solid && status === 'ready' && !used}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
 {#if solid && status === 'ready'}<button type="button" class="north" onclick={() => go({ ...view, yaw: 0 }, 600)} aria-label={t.north} title={t.north}><svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true" style:transform="rotate({-view.yaw}deg)"><path d="M0-15L6 2H-6Z" fill="#ff6a5a" /><path d="M0 15L6 2H-6Z" fill="#dfe8ee" /></svg></button>{/if}
 <div class="tools" role="group" aria-label={t.tools}>
   <button type="button" onclick={() => onflat(!flat)} disabled={status === 'none'} aria-pressed={!flat && status !== 'none'}>3D</button>
@@ -111,11 +140,13 @@
   .table { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; } .table:active { cursor: grabbing; } .table:focus-visible { box-shadow: inset 0 0 0 3px #fff; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: in .5s ease-out; } .off { display: none; } @keyframes in { from { opacity: 0; } }
   .tag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 6px; background: #0b0f12d9; font-size: 13px; white-space: nowrap; pointer-events: none; } .tag.big { background: #e0218a; color: #fff; font-weight: 600; font-size: 15px; }
-  .tag.at::before { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid currentColor; } .tag.B, .tag.D { border-left: 3px solid; } .tag.B::before, .tag.D::before { right: 100%; } .tag.B { color: #8cc8ff; } .tag.D { color: #8fe6ff; } .tag.me { background: #fff; color: #10202c; font-weight: 700; } .tag.me::before { left: 100%; width: 14px; border-color: #fff; }
+  .tag.at::before { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid currentColor; } .tag.B, .tag.D { border-left: 3px solid; } .tag.at::before { right: 100%; } .tag.left::before { right: auto; left: 100%; width: 27px; } .tag.B { color: #8cc8ff; } .tag.D { color: #8fe6ff; } .tag.me { background: #fff; color: #10202c; font-weight: 700; } .tag.mast { color: #ffd0a6; } .tag.bad { background: #c3170c; color: #fff; font-weight: 600; } .tag.me::before { border-color: #fff; }
   .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0008; pointer-events: none; }
-  .wait, .how { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 14px; pointer-events: none; } .wait { bottom: 50%; } .how { left: 12px; transform: none; max-width: calc(100% - 100px); }
+  .notes { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 74px); display: grid; justify-items: start; gap: 4px; pointer-events: none; } .notes p { margin: 0; padding: 3px 9px; border-radius: 7px; background: #0b0f12d9; font-size: 13px; }
+  .wait { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 14px; pointer-events: none; } .wait { bottom: 50%; }
   .north { position: absolute; right: 10px; top: 10px; width: 44px; padding: 0 !important; display: grid; place-items: center; background: #0b0f12d9 !important; border-radius: 50% !important; }
   .tools { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; } .tools button { width: 44px; padding: 0; font-size: 17px; } .tools button:not([aria-pressed='true']) { background: #0b0f12e0; }
-  @media (max-width: 620px) and (orientation: portrait), (max-height: 460px) { .tools { flex-direction: row; } .how { bottom: auto; top: 12px; font-size: 13px; padding: 5px 10px; } }
+  @media (max-width: 620px) and (orientation: portrait), (max-height: 460px) { .tools { flex-direction: row; } .notes p { font-size: 12px; } }
+  @media (max-width: 350px) { .notes p + p { display: none; } }
   @media (prefers-reduced-motion: reduce) { canvas { animation: none; } }
 </style>

@@ -13,6 +13,7 @@
   let { t, lang, terrain, find } = $props();
   let at = $state.raw(/** @type {Metres|null} */ (null)), zones = $state(/** @type {''|'B'|'D'|'all'} */ ('')), slice = $state(false);
   const thing = $derived(at ? nearest(at, 1500) : null), over = $derived(at ? zonesOver(at) : []), low = $derived(at && terrain ? Math.round(terrain.height(...at) / FT / 50) * 50 : null), cls = $derived(at ? classAt(at, board.alt) : 'none');
+  const under = $derived(low !== null && board.alt < low);
   const say = $derived(thing ? KINDS[lang][thing.kind]({ ...thing, feet: (/** @type {number} */ n) => feet(n)[lang], mef: printMef(thing.kind === 'mef' ? thing.ft ?? 0 : 0), shelf: thing.kind === 'shelf' ? printShelf(thing) : '' }) : null);
   function put() { board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(at ? { plane: at } : {}) }; }
   function tapped(/** @type {Metres} */ p) { at = p; put(); board.marks = [{ at: p, good: null }]; }
@@ -23,7 +24,7 @@
 {:else if !at}<h2>{t.title}</h2><p>{t.intro}</p>{/if}
 {#if at}
   <dl><dt>{t.position}</dt><dd>{formatLatLon(toLatLon(at))}</dd>{#if low !== null}<dt>{t.ground}</dt><dd>≈ {feet(low)[lang]}</dd>{/if}<dt>{t.above}</dt><dd>{#each over as z (z.id)}<span class={z.cls}>{describe(z, lang)}</span>{:else}{t.noZones}{/each}</dd></dl>
-  <p class="here" class:in={cls !== 'none'}>{t.atAlt(feet(board.alt)[lang])} <b>{t.inClass[cls]}</b></p>
+  <p class="here" class:in={cls !== 'none' || under}>{t.atAlt(feet(board.alt)[lang])} <b>{under ? t.under : t.inClass[cls]}</b></p>
 {/if}
 <Altitude {t} {lang} />
 <div class="row" role="group" aria-label={t.airspace}>{#each /** @type {const} */ (['', 'B', 'D', 'all']) as z (z)}<button type="button" aria-pressed={zones === z} onclick={() => { zones = z; put(); }}>{t.zones[z || 'none']}</button>{/each}</div>

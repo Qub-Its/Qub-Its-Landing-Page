@@ -7,8 +7,8 @@
   import { board, lay, study } from '../lib/store.svelte.js';
   import Altitude from './Altitude.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
-  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, ask?: string|null }} */
-  let { t, lang, fly, find, ask = null } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void, flat: boolean, ask?: string|null }} */
+  let { t, lang, fly, find, frame, flat, ask = null } = $props();
   let lesson = $state.raw(/** @type {import('../content/lessons.js').Lesson|null} */ (null)), n = $state(0), passed = $state(false), over = $state(false), helped = $state(false), note = $state(''), wrong = $state.raw(/** @type {number[]} */ ([])), order = $state.raw(/** @type {number[]} */ ([]));
   let round = $state.raw(/** @type {import('../lib/rounds.js').Question[]|null} */ (null)), q = $state(0), right = $state(0), answer = $state.raw(/** @type {number|Metres|null} */ (null)), left = $state(0), ended = $state(/** @type {''|'pass'|'fail'|'time'} */ ('')), clock = 0;
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
@@ -31,7 +31,7 @@
   function choose(/** @type {number} */ i) { if (passed) return; if (i === 0) solve(); else { wrong = [...wrong, i]; note = t.notThat; } }
   function demo() {
     if (!step) return; helped = true; note = '';
-    if (step.tap) { const at = step.tap.demo; if (step.show?.from) board.to = at; if (step.fixed) board.show = { ...board.show, plane: at }; board.marks = [{ at, good: true }]; find(at, 40000); } else if (step.alt) board.alt = step.alt.demo;
+    if (step.tap) { const at = step.tap.demo; if (step.show?.from) board.to = at; if (step.fixed) board.show = { ...board.show, plane: at }; board.marks = [{ at, good: true }]; if (step.show?.from) frame([step.show.from, at]); else find(at, 40000); } else if (step.alt) board.alt = step.alt.demo;
     solve();
   }
   $effect(() => { const s = step, a = board.alt; if (s?.alt && !untrack(() => passed) && s.alt.ok(a)) untrack(solve); });
@@ -47,11 +47,12 @@
   function show() {
     const x = round?.[q]; if (!x) return; answer = null; board.marks = []; top();
     board.show = { ...step?.show, ...(x.plane ? { plane: x.plane.at } : {}), ...(x.look ? { rings: [x.look] } : {}) }; if (x.plane) { board.alt = x.plane.alt; fly([x.plane.at[0] / 1000, x.plane.at[1] / 1000, 52, -20, 34]); }
-    if (x.look) fly([x.look[0] / 1000 - (step?.round === 'labels' ? 2.2 : 0), x.look[1] / 1000, 15, 0, 78]); else if (x.near && step) fly(step.view);
+    if (x.box) frame(x.box); else if (x.look) fly([x.look[0] / 1000, x.look[1] / 1000, 15, 0, 78]); else if (x.near && step) fly(step.view);
     board.tap = x.near ? reply : null;
   }
   function reply(/** @type {number|Metres} */ a) {
     const x = round?.[q]; if (!x || answer !== null || ended) return; answer = a; const ok = isRight(x, a); if (ok) right++; board.tap = null;
+    if (Array.isArray(a) && !ok) frame([a, /** @type {Metres} */ (x.near)]);
     if (Array.isArray(a)) board.marks = ok ? [{ at: a, good: true }] : [{ at: a, good: false }, { at: /** @type {Metres} */ (x.near), good: true }];
   }
   function onward() { if (!round) return; if (q + 1 < round.length) { q++; show(); } else close(right >= (rule?.pass ?? 0) ? 'pass' : 'fail'); }
@@ -77,7 +78,7 @@
     {#if x.options}<div class="options">{#each x.options as o, i (o.es)}<button type="button" class:good={answer !== null && i === x.right} class:bad={answer === i && i !== x.right} disabled={answer !== null} onclick={() => reply(i)}>{o[lang]}</button>{/each}</div>{/if}
     {#if answer !== null}<p class="why" class:no={!isRight(x, answer)} role="status"><b>{isRight(x, answer) ? t.right : t.wrong}</b> {x.why[lang]}</p><div class="row"><button type="button" class="main" onclick={onward}>{q + 1 < round.length ? t.nextQuestion : t.result}</button></div>{/if}
   {:else}
-    <p class="say" aria-live="polite">{step.say[lang]}</p>
+    <p class="say" aria-live="polite">{((flat && step.sayFlat) || step.say)[lang]}</p>
     {#if step.pick}<div class="options">{#each order as i (i)}<button type="button" class:good={passed && i === 0} class:bad={wrong.includes(i)} disabled={passed || wrong.includes(i)} onclick={() => choose(i)}>{step.pick[i][lang]}</button>{/each}</div>{/if}
     {#if step.alt}<Altitude {t} {lang} max={6000} />{/if}
     {#if step.round}
@@ -101,6 +102,6 @@
   .head { margin-bottom: 6px; outline: none; } .bar { display: flex; gap: 4px; margin-bottom: 12px; } .bar i { flex: 1; height: 4px; border-radius: 2px; background: #ffffff26; transition: background .3s; } .bar .here { background: #ffffff70; } .bar .on { background: var(--cyan); }
   .say { font-size: 16px; } .options { display: grid; gap: 6px; margin-bottom: 10px; } .options button { text-align: left; } .options button:disabled { opacity: .6; } .options .good { opacity: 1 !important; background: #1c6b45; border-color: var(--green); } .options .bad { opacity: 1 !important; border-color: var(--red); color: var(--red); }
   .why { padding: 9px 12px; border-left: 3px solid var(--green); border-radius: 0 8px 8px 0; background: #58dd8d1c; } .why.no { border-color: var(--amber); background: #f3b04a1c; }
-  .game { display: flex; gap: 14px; } .game b { margin-left: auto; color: var(--fg); font: 700 17px/1.2 'B612 Mono', ui-monospace, monospace; } .game .late { color: var(--amber); }
+  .game { display: flex; gap: 14px; } .game b { margin-left: auto; color: var(--fg); font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; } .game .late { color: var(--amber); }
   @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>

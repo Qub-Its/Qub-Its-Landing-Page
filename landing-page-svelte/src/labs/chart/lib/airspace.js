@@ -24,6 +24,10 @@ export function legOf(a, b, alt, height = null, pieces = 48) {
     return { at, meets: height && height(at[0], at[1]) >= alt * FT ? /** @type {const} */ ('ground') : cls };
   });
 }
+/** Ground for a route that passes a mast: within half a mile of it, what must stay below is its tip plus 500 ft. @param {((e: number, n: number) => number)|null} height @param {{ at: Metres, ft?: number }} mast */
+export const withMast = (height, mast) => (/** @type {number} */ e, /** @type {number} */ n) => Math.max(height?.(e, n) ?? 0, Math.hypot(e - mast.at[0], n - mast.at[1]) < 926 ? ((mast.ft ?? 0) + CLEAR) * FT : 0);
+/** Margin over a mast, ft. */
+export const CLEAR = 500;
 /** What a flight meets, without repeats: none, D, B, ground. @param {ReturnType<typeof legOf>} leg */
 export const meets = (leg) => [...new Set(leg.map((p) => p.meets))].filter((m) => m !== 'none');
 

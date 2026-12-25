@@ -2,10 +2,10 @@
 // Board.svelte. Draws on demand. Scene units are kilometres: x east, y up (heights × RAISE), −z north.
 import {
   BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, ExtrudeGeometry, Group, HemisphereLight, InstancedMesh, LatheGeometry, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Raycaster, Scene, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderer,
+  MeshLambertMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Raycaster, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { buildC172 } from '../../shared/three/c172.js';
-import { clip, legOf, zonesOver } from '../lib/airspace.js';
+import { clip, legOf, withMast, within, zonesOver } from '../lib/airspace.js';
 import { eye, FOV, metresPerPx } from '../lib/camera.js';
 import { COLS, EAST, FT, NORTH, ROWS, SOUTH, TILE_H, TILE_W, WEST } from '../lib/geo.js';
 import { PIECES, WHOLE, WHOLE_M } from '../lib/pieces.js';
@@ -73,10 +73,11 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   sheet.rotation.x = -Math.PI / 2; sheet.position.set(((WEST + EAST) / 2) * KM, 0, (-(NORTH + SOUTH) / 2) * KM); sheet.renderOrder = 4; scene.add(extra, sheet);
   const plane = new Group(), body = buildC172(THREE, SUN); plane.add(body); scene.add(plane);
   const drop = new Mesh(new CylinderGeometry(1, 1, 1, 6), new MeshBasicMaterial({ color: 0xffffff })); scene.add(drop);
+  const post = new Mesh(drop.geometry, new MeshBasicMaterial({ color: 0x0a3f80 })), mast = new Mesh(new CylinderGeometry(0.35, 1, 1, 8), new MeshBasicMaterial({ color: 0x1b1010 })); scene.add(post, mast);
   const rings = new Group(); rings.renderOrder = 20; scene.add(rings);
   const steps = 48, leg = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }), steps), M = new Matrix4(), Q = new Quaternion(), tint = new Color(); leg.frustumCulled = false; scene.add(leg);
   // The aeroplane and its route go in a second pass over everything: neither the tinted glass nor a mountain hides the answer.
-  for (const o of [plane, drop, leg]) o.traverse((q) => q.layers.set(1)); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
+  for (const o of [plane, drop, post, mast, leg]) o.traverse((q) => q.layers.set(1)); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
 
   const count = { calls: 0, triangles: 0 };
   let zones = '', view = /** @type {View} */ ({ e: 0, n: 0, dist: 90000, yaw: 0, pitch: 60 }), rise = 1, want = 1, grow = 1, alt = 0, w = 1, h = 1, dirty = true, raf = 0, last = 0, dead = false, showing = true, frames = 0;
@@ -85,7 +86,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   const ground = (/** @type {Metres} */ [e, n]) => high(e, n) * rise;
 
   /** Each class is drawn as one piece of tinted glass: its depth first, then only the faces nearest to the eye, so that twenty volumes side by side do not pile up. */
-  function buildZones(/** @type {typeof ZONES} */ list) {
+  function buildZones(/** @type {typeof ZONES} */ list, /** @type {Metres[]} */ under) {
     free(extra); extra.clear();
     const few = list.length <= 6;
     for (const cls of /** @type {const} */ (['D', 'B'])) {
@@ -98,6 +99,8 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
         // Seen from above, the steps of the class B read by their tint: the lower the floor, the deeper the blue.
         const deep = few ? 0 : Math.max(0, 1 - z.floor / 6800), lid = cls === 'D' ? glass(0x7be0ff, 0.36) : glass(new Color(0x7cc4ff).lerp(new Color(0x0b4fae), deep).getHex(), few ? 0.14 : 0.16 + 0.44 * deep), wall = cls === 'D' ? glass(0x1fb2e6, 0.44) : glass(0x1f7fd6, few ? 0.2 : 0.42);
         const edges = new EdgesGeometry(g, 30), parts = [new Mesh(g, blind), new Mesh(g, [lid, wall]), new LineSegments(edges, ink)]; if (few) parts.push(new LineSegments(edges, faint));
+        // The floor over the aeroplane is the one it must stay below: it is seen through everything.
+        if (few && cls === 'B' && under.some((p) => within(z.line, ...p))) { const f = new ShapeGeometry(new Shape(pts.map(([e, n]) => new Vector2(e * KM, n * KM)))); f.rotateX(-Math.PI / 2); f.translate(0, up(z.floor), 0); parts.push(new Mesh(f, new MeshBasicMaterial({ color: 0x1668d8, transparent: true, opacity: 0.26, depthWrite: false, depthTest: false, side: DoubleSide })), new LineSegments(new EdgesGeometry(f), new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false }))); }
         parts.forEach((m, i) => { m.renderOrder = o + Math.min(i, 2); extra.add(m); });
       }
     }
@@ -112,9 +115,9 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   function placeLeg(/** @type {number} */ size) {
     const { show, to } = now, a = show.leg?.[0] ?? (to ? show.from : undefined), b = show.leg?.[1] ?? to;
     leg.visible = !!(a && b); if (!a || !b) return;
-    const pieces = show.leg ? legOf(a, b, now.alt, terrain.height, steps) : legOf(a, b, 0, null, steps).map((p) => ({ ...p, meets: /** @type {const} */ ('none') })), long = (Math.hypot(b[0] - a[0], b[1] - a[1]) * KM) / steps;
+    const pieces = show.leg ? legOf(a, b, now.alt, show.mast ? withMast(terrain.height, show.mast) : terrain.height, steps) : legOf(a, b, 0, null, steps).map((p) => ({ ...p, meets: /** @type {const} */ ('none') })), long = (Math.hypot(b[0] - a[0], b[1] - a[1]) * KM) / steps;
     Q.setFromAxisAngle(new Vector3(0, 1, 0), -Math.atan2(b[0] - a[0], b[1] - a[1]));
-    pieces.forEach((p, i) => { leg.setMatrixAt(i, M.compose(new Vector3(p.at[0] * KM, show.leg ? up(alt) * rise : ground(p.at) + size * 0.4, -p.at[1] * KM), Q, new Vector3(size * 0.45, size * 0.3, long * (show.leg ? 0.8 : 0.6)))); leg.setColorAt(i, tint.set(show.leg ? (p.meets === 'none' ? INK.good : INK.bad) : INK.ring)); });
+    pieces.forEach((p, i) => { leg.setMatrixAt(i, M.compose(new Vector3(p.at[0] * KM, show.leg ? up(alt) * rise : ground(p.at) + size * 0.4, -p.at[1] * KM), Q, new Vector3(size * (p.meets === 'none' ? 0.45 : 0.95), size * (p.meets === 'none' ? 0.3 : 0.6), long * (show.leg ? (p.meets === 'none' ? 0.92 : 0.6) : 0.6)))); leg.setColorAt(i, tint.set(show.leg ? (p.meets === 'none' ? INK.good : INK.bad) : INK.ring)); });
     leg.instanceMatrix.needsUpdate = true; if (leg.instanceColor) leg.instanceColor.needsUpdate = true;
   }
   function sharpen() {
@@ -134,26 +137,31 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   function draw(/** @type {number} */ t) {
     raf = 0; if (dead || !showing) return;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
-    if (rise !== want) { rise += Math.sign(want - rise) * Math.min(Math.abs(want - rise), dt * 1.1); dirty = true; }
+    if (rise !== want) { rise += Math.sign(want - rise) * Math.min(Math.abs(want - rise), dt * 0.7); dirty = true; }
     if (grow < 1) { grow = Math.min(1, grow + dt * 1.5); dirty = true; }
     if (alt !== now.alt) { const gap = now.alt - alt; alt = Math.abs(gap) < 4 ? now.alt : alt + gap * Math.min(1, dt * 14); dirty = true; }
     if (!dirty) { last = 0; return; }
     dirty = false; frames++;
     const at = /** @type {Metres} */ ([view.e, view.n]), y = ground(at), [x, u, z] = eye(view), size = view.dist * KM * 0.011;
     model.scale.y = Math.max(0.004, rise); extra.scale.y = Math.max(0.004, rise * (1 - (1 - grow) ** 3));
-    cam.position.set(view.e * KM + x * KM, y + u * KM, -view.n * KM - z * KM);
+    // Half way up to an aeroplane near the middle, so that it stays in the picture when it climbs.
+    const over = now.show.plane ?? now.show.leg?.[0], pull = over && view.pitch < 80 ? Math.max(0, 1 - Math.hypot(over[0] - view.e, over[1] - view.n) / (view.dist * 0.4)) * 0.5 : 0, aim = y + Math.max(0, up(alt) * rise - y) * pull;
+    cam.position.set(view.e * KM + x * KM, aim + u * KM, -view.n * KM - z * KM);
     // Never inside a mountain.
     cam.position.y = Math.max(cam.position.y, ground([cam.position.x / KM, -cam.position.z / KM]) + 0.6);
     cam.up.set(Math.sin((view.yaw * Math.PI) / 180), 0, -Math.cos((view.yaw * Math.PI) / 180)); if (view.pitch < 89) cam.up.set(0, 1, 0);
-    cam.lookAt(view.e * KM, y, -view.n * KM);
+    cam.lookAt(view.e * KM, aim, -view.n * KM);
     const level = up(alt) * rise;
-    sheet.visible = !!now.show.slice; sheet.position.y = level; cut.value = now.show.slice ? up(alt) : -1;
+    sheet.visible = !!now.show.slice && alt >= 100; sheet.position.y = level; cut.value = now.show.slice ? up(alt) : -1;
     const on = now.show.plane ?? now.show.leg?.[0]; plane.visible = drop.visible = !!on;
     if (on) {
       const s = view.dist * KM * 0.0085, low = ground(on), tall = Math.max(0.01, Math.abs(level - low)), b = now.show.leg?.[1];
       plane.position.set(on[0] * KM, level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.y = b ? -Math.atan2(b[0] - on[0], b[1] - on[1]) : -Math.PI / 5;
       drop.position.set(on[0] * KM, (level + low) / 2, -on[1] * KM); drop.scale.set(size * 0.07, tall, size * 0.07);
     }
+    const floor = on && Array.isArray(now.show.zones) ? Math.max(0, ...zonesOver(on).filter((q) => q.cls === 'B').map((q) => q.floor)) : 0; post.visible = floor > 0; mast.visible = !!now.show.mast;
+    if (on && floor) { const low = ground(on), t = up(floor) * rise - low; post.position.set(on[0] * KM, low + t / 2, -on[1] * KM); post.scale.set(size * 0.05, Math.max(0.01, t), size * 0.05); }
+    if (now.show.mast) { const { at: p, ft = 0 } = now.show.mast, low = ground(p), t = Math.max(0.01, up(ft) * rise - low); mast.position.set(p[0] * KM, low + t / 2, -p[1] * KM); mast.scale.set(size * 0.22, t, size * 0.22); }
     placeLeg(size);
     for (const r of rings.children) { const p = /** @type {Metres} */ (r.userData.at); r.position.set(p[0] * KM, ground(p) + size * 0.15, -p[1] * KM); r.scale.setScalar(size * 1.35); }
     cam.layers.set(0); renderer.autoClear = true; renderer.render(scene, cam); const { calls, triangles } = renderer.info.render; count.calls = calls; count.triangles = triangles;
@@ -170,9 +178,9 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     look(v) { view = v; ask(); },
     /** @param {typeof now} next @param {boolean} low @param {boolean} calm without movement */
     set(next, low, calm) {
-      const z = next.show.zones, list = !z ? [] : z === 'all' ? ZONES : typeof z === 'string' ? ZONES.filter((q) => q.cls === z) : ZONES.filter((q) => z.includes(q.id)), key = list.map((q) => q.id).join();
+      const z = next.show.zones, list = !z ? [] : z === 'all' ? ZONES : typeof z === 'string' ? ZONES.filter((q) => q.cls === z) : ZONES.filter((q) => z.includes(q.id)), under = next.show.leg ?? (next.show.plane ? [next.show.plane] : []), key = list.map((q) => q.id).join() + (list.length && list.length <= 6 ? `;${under.join(';')}` : '');
       const marked = next.marks !== now.marks || next.show !== now.show; now = next;
-      if (key !== zones) { zones = key; buildZones(list); grow = calm || !frames ? 1 : 0; } if (marked) buildRings();
+      if (key !== zones) { zones = key; buildZones(list, under); grow = calm || !frames ? 1 : 0; } if (marked) buildRings();
       want = low ? 0 : 1; if (calm || !frames) { rise = want; alt = next.alt; } ask();
     },
     resize(/** @type {number} */ width, /** @type {number} */ height) { w = Math.max(1, width); h = Math.max(1, height); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); ask(); },
@@ -189,7 +197,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     where(at, ft) { V.set(at[0] * KM, ft === undefined ? ground(at) : up(ft) * rise, -at[1] * KM).project(cam); return { x: ((V.x + 1) / 2) * w, y: ((1 - V.y) / 2) * h, seen: V.z < 1 && Math.abs(V.x) < 1 && Math.abs(V.y) < 1 }; },
     /** Only while it is on screen and the tab is visible. */
     run(/** @type {boolean} */ on) { showing = on; if (on) ask(); },
-    state: () => ({ frames, sharp: patches.filter((p) => p.sharp).map((p) => p.id), zones: zones ? zones.split(',').length : 0, ...count, over: zonesOver([view.e, view.n]).length }),
+    state: () => ({ frames, sharp: patches.filter((p) => p.sharp).map((p) => p.id), zones: zones ? zones.split(';')[0].split(',').length : 0, ...count, over: zonesOver([view.e, view.n]).length }),
     dispose() { dead = true; cancelAnimationFrame(raf); canvas.removeEventListener('webglcontextlost', lost); free(scene); for (const p of patches) { p.light.dispose(); p.sharp?.dispose(); } whole.dispose(); renderer.dispose(); },
   };
 }

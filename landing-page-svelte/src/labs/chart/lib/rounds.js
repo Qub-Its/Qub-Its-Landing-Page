@@ -4,8 +4,8 @@ import { classAt, zonesOver } from './airspace.js';
 import { formatLatLon, milesBetween, NM, toLatLon } from './geo.js';
 /** @typedef {import('./geo.js').Metres} Metres */
 /** @typedef {{ es: string, en: string }} Text */
-/** A question: options to choose from (`right` is the index), or a place to tap (`near`, within `reach` metres). `view`: what to look at.
- * @typedef {{ ask: Text, options?: Text[], right?: number, near?: Metres, reach?: number, look?: Metres, plane?: { at: Metres, alt: number }, why: Text }} Question */
+/** A question: options to choose from (`right` is the index), or a place to tap (`near`, within `reach` metres). `look`: what is marked, `box`: corners of what must be seen.
+ * @typedef {{ ask: Text, options?: Text[], right?: number, near?: Metres, reach?: number, look?: Metres, box?: [Metres, Metres], plane?: { at: Metres, alt: number }, why: Text }} Question */
 /** @typedef {'coords'|'heights'|'labels'|'classes'} Kind */
 
 /** n: questions; pass: right answers needed; seconds: of the clock, for the whole round. */
@@ -50,7 +50,7 @@ function heights(r) {
 function labels(r) {
   const civil = AIRPORTS.filter((a) => !a.military), q = /** @type {Question[][]} */ ([]);
   for (const a of civil) {
-    const others = AIRPORTS.filter((x) => x !== a), own = [], add = (/** @type {Text} */ ask, /** @type {Text} */ right, /** @type {Text[]} */ wrong, /** @type {Text} */ why) => own.push({ look: a.at, ask, ...choices(r, right, wrong), why });
+    const others = AIRPORTS.filter((x) => x !== a), own = [], add = (/** @type {Text} */ ask, /** @type {Text} */ right, /** @type {Text[]} */ wrong, /** @type {Text} */ why) => own.push({ look: a.at, box: a.box, ask, ...choices(r, right, wrong), why });
     add({ es: `${a.name}: ¿en qué frecuencia responde la torre?`, en: `${a.name}: on which frequency does the tower answer?` }, same(a.tower), [same(a.atis), ...others.slice(0, 3).map((x) => same(x.tower))], { es: `Tras las letras CT va la torre: ${a.tower}.`, en: `The tower follows the letters CT: ${a.tower}.` });
     add({ es: `${a.name}: ¿dónde escuchas la información grabada del aeropuerto?`, en: `${a.name}: where do you listen to the recorded airport information?` }, same(a.atis), [same(a.tower), ...others.slice(0, 3).map((x) => same(x.atis))], { es: `Es el ATIS: ${a.atis}.`, en: `It is the ATIS: ${a.atis}.` });
     add({ es: `${a.name}: ¿qué elevación tiene?`, en: `${a.name}: what is its elevation?` }, feet(a.elev), [feet(a.runway * 100), feet(a.runway), ...others.map((x) => feet(x.elev))], { es: `Es el primer número de la última línea, inclinado: ${a.elev}.`, en: `It is the first number of the last line, in italics: ${a.elev}.` });

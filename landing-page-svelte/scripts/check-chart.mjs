@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { AIRPORT } from '../src/labs/chart/content/places.js';
 import { ZONES } from '../src/labs/chart/data/airspace.js';
-import { classAt, clip, legOf, meets, zonesOver } from '../src/labs/chart/lib/airspace.js';
+import { classAt, clip, legOf, meets, withMast, zonesOver } from '../src/labs/chart/lib/airspace.js';
 import { between, FAR, FLATTEST, HOME, limit, metresPerPx, NEAR, pan, turn, zoom } from '../src/labs/chart/lib/camera.js';
 import { COLS, EAST, EDITION, formatLatLon, inside, milesBetween, NORTH, ROWS, SOUTH, toLatLon, toMetres, WEST } from '../src/labs/chart/lib/geo.js';
 import { loadProgress, saveLesson } from '../src/labs/chart/lib/progress.js';
@@ -67,5 +67,6 @@ check('progress: help finishes the lesson without points, points are never lost,
   p = saveLesson(p, 'scale', true, storage); p = saveLesson(p, 'scale', false, storage); assert.deepEqual(loadProgress(storage), { done: { scale: true }, own: { scale: true } });
   for (const bad of ['{', 'null', '[]', '{"done":7,"own":{"a":1}}']) assert.deepEqual(loadProgress(/** @type {any} */ ({ getItem: () => bad })), { done: {}, own: {} });
 });
+check('a mast counts until 500 ft over its tip, and only near it', () => { const m = { at: AIRPORT.SEE.at, ft: 2000 }, h = withMast(null, m); near(h(...m.at), 2500 * 0.3048, 1e-6); assert.equal(h(m.at[0] + 1000, m.at[1]), 0); });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
