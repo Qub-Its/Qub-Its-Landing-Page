@@ -50,6 +50,26 @@ export function buildDeckShape() {
 /** Rotation about x through a point: positive leans the top towards the pilot. */
 export const lean = (deg, [, y0, z0]) => { const s = Math.sin(deg * DEG), c = Math.cos(deg * DEG); return ([x, y, z]) => [x, y0 + (y - y0) * c - (z - z0) * s, z0 + (y - y0) * s + (z - z0) * c]; };
 
+/** Point seen from the eye at an azimuth and an elevation, deg, `dist` metres ahead. */
+export const seen = (az, el, dist) => { const a = az * DEG; return [Math.sin(a) * dist, Math.tan(el * DEG) * dist, -Math.cos(a) * dist]; };
+/**
+ * Post of the windscreen, padded towards the cabin, between two directions [azimuth, elevation], deg.
+ * @param {ReturnType<typeof buildDeckShape>} s @param {number[]} a @param {number[]} b @param {number} w0 half width at a, deg @param {number} w1 half width at b
+ */
+export function windowPost(s, a, b, w0, w1, dist, gasket = 1) {
+  const N = 8, prof = [[-1, 0.02, 0.55], [-0.75, -0.015, 0.8], [0.1, -0.035, 1.25], [0.75, -0.02, 1.5], [1, 0.02, 0.9]];
+  const at = (i, [k, dz]) => { const t = i / N, w = w0 + (w1 - w0) * t; return seen(a[0] + (b[0] - a[0]) * t + k * w, a[1] + (b[1] - a[1]) * t, dist + dz); };
+  for (let i = 0; i < N; i++) for (let j = 0; j + 1 < prof.length; j++) s.face([at(i, prof[j]), at(i, prof[j + 1]), at(i + 1, prof[j + 1]), at(i + 1, prof[j])], COL.wall, [prof[j][2], prof[j + 1][2], prof[j + 1][2], prof[j][2]].map((x) => x * gasket));
+}
+/** Frame of a display: outer edge, sloped inner edge and dark glass behind the picture. */
+export function bezel(s, { x, y, z, w, h, tilt = 0 }) {
+  s.within(tilt ? lean(tilt, [x, y, z]) : (p) => p, () => {
+    const o = 0.017, d = 0.012, q = (e, dz) => [[x - w / 2 - e, y - h / 2 - e, z + dz], [x + w / 2 + e, y - h / 2 - e, z + dz], [x + w / 2 + e, y + h / 2 + e, z + dz], [x - w / 2 - e, y + h / 2 + e, z + dz]];
+    const back = q(o, -0.02), out = q(o, d), mid = q(0.008, d), inn = q(0.001, 0.001);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.face([back[i], back[j], out[j], out[i]], COL.trim); s.face([out[i], out[j], mid[j], mid[i]], COL.trim, [1.15, 1.15, 1.15, 1.15]); s.face([mid[i], mid[j], inn[j], inn[i]], COL.black); }
+    s.face(inn, COL.black);
+  });
+}
 
 /** Texture sheet of the engraved text, px. */
 const SHEET = 512;

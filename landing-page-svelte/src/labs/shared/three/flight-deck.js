@@ -5,7 +5,7 @@
 // Body frame of the 3D views (x right, y up, −z forward), origin at the pilot's eye, metres. Proportions are eased: the
 // displays are a little larger and the levers a little closer than the real ones, so that they show on a flat screen.
 
-import { buildDeckShape, COL, deckKit, lean, lin } from './deck-shape.js';
+import { bezel, buildDeckShape, COL, deckKit, lean, lin, seen as dir, windowPost } from './deck-shape.js';
 
 const DEG = Math.PI / 180;
 /** Aircraft centre line, right of the left seat. */
@@ -47,12 +47,7 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape();
 
   // ---- Windscreen frame: directions seen from the eye (azimuth, elevation, deg) at a distance ahead ----
-  const dir = (az, el, dist) => { const a = az * DEG; return [Math.sin(a) * dist, Math.tan(el * DEG) * dist, -Math.cos(a) * dist]; };
-  const post = (a, b, w0, w1, dist, gasket = 1) => {
-    const N = 8, prof = [[-1, 0.02, 0.55], [-0.75, -0.015, 0.8], [0.1, -0.035, 1.25], [0.75, -0.02, 1.5], [1, 0.02, 0.9]];
-    const at = (i, [k, dz]) => { const t = i / N, w = w0 + (w1 - w0) * t; return dir(a[0] + (b[0] - a[0]) * t + k * w, a[1] + (b[1] - a[1]) * t, dist + dz); };
-    for (let i = 0; i < N; i++) for (let j = 0; j + 1 < prof.length; j++) s.face([at(i, prof[j]), at(i, prof[j + 1]), at(i + 1, prof[j + 1]), at(i + 1, prof[j])], COL.wall, [prof[j][2], prof[j + 1][2], prof[j + 1][2], prof[j][2]].map((x) => x * gasket));
-  };
+  const post = (a, b, w0, w1, dist, gasket = 1) => windowPost(s, a, b, w0, w1, dist, gasket);
   post([26, -32], [21, 40], 2.0, 2.5, 1.5);
   post([-41, -34], [-34, 40], 2.6, 3.2, 1.3);
   post([62, -30], [55, 40], 2.0, 2.6, 2.1, 0.9);
@@ -103,17 +98,8 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
   for (let i = 0; i + 1 < rows.length; i++) for (let k = 0; k < 10; k++) { const a = X0 - 0.2 + k * 0.29, b = a + 0.29; s.face([[a, rows[i + 1], -0.905], [b, rows[i + 1], -0.905], [b, rows[i], -0.905], [a, rows[i], -0.905]], COL.panel, [glow[i + 1], glow[i + 1], glow[i], glow[i]]); }
   s.face([[X0 - 0.2, -0.8, -0.905], [X1 + 0.2, -0.8, -0.905], [X1 + 0.2, -0.86, -1.1], [X0 - 0.2, -0.86, -1.1]], COL.black);
   s.face([[X0 - 0.4, -1.35, -1.1], [X1 + 0.4, -1.35, -1.1], [X1 + 0.4, -0.86, -1.1], [X0 - 0.4, -0.86, -1.1]], COL.black);
-  const screen = ({ x, y, z, w, h, tilt = 0 }) => {
-    s.within(tilt ? lean(tilt, [x, y, z]) : (p) => p, () => {
-      // Bezel: outer edge, sloped inner edge and dark glass behind the picture.
-      const o = 0.017, d = 0.012, q = (e, dz) => [[x - w / 2 - e, y - h / 2 - e, z + dz], [x + w / 2 + e, y - h / 2 - e, z + dz], [x + w / 2 + e, y + h / 2 + e, z + dz], [x - w / 2 - e, y + h / 2 + e, z + dz]];
-      const back = q(o, -0.02), out = q(o, d), mid = q(0.008, d), inn = q(0.001, 0.001);
-      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.face([back[i], back[j], out[j], out[i]], COL.trim); s.face([out[i], out[j], mid[j], mid[i]], COL.trim, [1.15, 1.15, 1.15, 1.15]); s.face([mid[i], mid[j], inn[j], inn[i]], COL.black); }
-      s.face(inn, COL.black);
-    });
-  };
-  for (const d of SCREENS) screen(d);
-  screen(STANDBY); s.box(0.327, -0.585, -0.897, 0.092, 0.085, 0.014, COL.trim); s.box(0.327, -0.58, -0.889, 0.07, 0.03, 0.004, COL.black); s.box(0.327, -0.58, -0.8865, 0.05, 0.012, 0.001, COL.amber);
+  for (const d of SCREENS) bezel(s, d);
+  bezel(s, STANDBY); s.box(0.327, -0.585, -0.897, 0.092, 0.085, 0.014, COL.trim); s.box(0.327, -0.58, -0.889, 0.07, 0.03, 0.004, COL.black); s.box(0.327, -0.58, -0.8865, 0.05, 0.012, 0.001, COL.amber);
   // Gear panel: lights, autobrake keys, slot of the lever.
   s.box(0.772, -0.538, -0.899, 0.118, 0.28, 0.016, COL.trim);
   for (let i = 0; i < 3; i++) { const x = 0.74 + i * 0.032; poly3(x, -0.437); s.box(x, -0.485, -0.888, 0.026, 0.026, 0.012, COL.key); s.box(x, -0.497, -0.882, 0.028, 0.012, 0.003, COL.black); }
