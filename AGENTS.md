@@ -42,6 +42,7 @@ npx postcss HTML/css/*.css -o HTML/css/output.css  # or similar
 - **Tailwind v4**: configured in `tailwind.config.js` with `darkMode: "class"`
 - **jsconfig.json**: `checkJs: true` — Svelte files are type-checked
 - Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) and `labs/c172-trainer/index.html` (C172 simulator) and `labs/logbook/index.html` (pilot logbook) are separate entries in `vite.config.js`
+- `labs/index.html` (`src/labs/hub/`) is the index of the aviation lab
 - No test framework, no ESLint/Prettier, no CI
 
 ## Contact Form
@@ -55,6 +56,13 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 - Key: `VITE_WEB3FORMS_FEEDBACK_KEY` (Vercel env vars, or `landing-page-svelte/.env.local`). Read through `import.meta.env` at build time. Without a key the button stays hidden; a new key needs a new build/deploy. Never commit the key.
 - Use a dedicated feedback key with **hCaptcha enabled** in the Web3Forms dashboard — it is the only anti-spam layer a direct API caller cannot skip. Rotate the key if it gets abused.
 - Logic checks: `node scripts/check-feedback.mjs` (from `landing-page-svelte/`).
+
+## Aviation Lab Index
+
+`/labs/` (`labs/index.html` → `src/labs/hub/`) lists every trainer; the home page shows only the ones with `home: true` (keep it to a few) and links to it. Trainers go back to `/labs/`.
+- `catalog.js` is the only list. A new trainer needs: an entry there (group, `phase` of the flight, texts in es/en), `img/<id>.webp` (800 × 500, under 40 KB, a real capture of the trainer without its interface), its entry in `vite.config.js`, `public/sitemap.xml` and the redirects of `vercel.json`. Use the same id as `shared/pilot/items.js` so that its points show.
+- The page loads no trainer and no `three`. The score is downloaded only if the browser has stored progress. English head: `seo.hub`.
+- Check: `node scripts/check-labs-hub.mjs`.
 
 ## MCDU Trainer
 

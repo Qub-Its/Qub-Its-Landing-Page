@@ -14,7 +14,7 @@ export const LAB = {
 
 export const UI = {
   es: {
-    title: 'Bitácora de piloto', back: '← Qub-its', backHref: '/#labs', langText: 'EN', langLabel: 'Switch to English', langHref: '/en/labs/logbook/', base: '/labs/',
+    title: 'Bitácora de piloto', back: '← Labs', backHref: '/labs/', langText: 'EN', langLabel: 'Switch to English', langHref: '/en/labs/logbook/', base: '/labs/',
     intro: 'Tus puntos en todos los simuladores. Se guardan solo en este navegador, sin registro.',
     rank: 'Tu rango', of: (n) => `de ${n} puntos`, missing: (n, r) => `Faltan ${n} puntos para ${r}`, top: 'Tienes el rango más alto', ranks: 'Todos los rangos', from: (n) => `desde ${n}`,
     next: 'Siguiente paso', start: 'Empieza aquí', best: (g) => `Tu mejor nota es ${g}.`, gain: (n) => `Puedes sumar ${n} puntos.`, go: 'Practicar ahora', allDone: 'Lo has completado todo.',
@@ -34,7 +34,7 @@ export const UI = {
     game: 'Es un juego para practicar: los rangos no son una licencia ni horas de vuelo.',
   },
   en: {
-    title: 'Pilot logbook', back: '← Qub-its', backHref: '/en/#labs', langText: 'ES', langLabel: 'Cambiar a español', langHref: '/labs/logbook/', base: '/en/labs/',
+    title: 'Pilot logbook', back: '← Labs', backHref: '/en/labs/', langText: 'ES', langLabel: 'Cambiar a español', langHref: '/labs/logbook/', base: '/en/labs/',
     intro: 'Your points in every simulator. They are kept only in this browser, with no sign-up.',
     rank: 'Your rank', of: (n) => `of ${n} points`, missing: (n, r) => `${n} points to ${r}`, top: 'You hold the highest rank', ranks: 'All the ranks', from: (n) => `from ${n}`,
     next: 'Next step', start: 'Start here', best: (g) => `Your best grade is ${g}.`, gain: (n) => `You can earn ${n} points.`, go: 'Practise now', allDone: 'You have completed everything.',
