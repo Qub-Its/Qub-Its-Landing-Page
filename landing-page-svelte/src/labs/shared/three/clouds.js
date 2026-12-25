@@ -34,9 +34,10 @@ float noise(vec2 p) {
 }
 void main() {
   vec2 q = vec2(vUv.x * vKind.y, vUv.y), s = vec2(vKind.x * 17.0, vKind.x * 5.0);
-  // A dome on a flat base, its edge broken by noise at three scales.
-  float n = 0.52 * noise(q * vec2(4.2, 2.6) + s) + 0.30 * noise(q * vec2(9.0, 6.0) + s + 7.0) + 0.18 * noise(q * vec2(21.0, 14.0) + s + 3.0);
-  float y = q.y + 0.45, dome = 1.0 - length(vec2(q.x * 1.08, max(y, 0.0) * 0.95)), body = dome + (n - 0.56) * 1.05;
+  // A dome on a flat base, its edge broken by noise at three scales; the finest one only where it can be seen.
+  float y = q.y + 0.45, dome = 1.0 - length(vec2(q.x * 1.08, max(y, 0.0) * 0.95)); if (dome < -0.36) discard;
+  float n = 0.52 * noise(q * vec2(4.2, 2.6) + s) + 0.30 * noise(q * vec2(9.0, 6.0) + s + 7.0) + 0.18 * (vFar < 6000.0 ? noise(q * vec2(21.0, 14.0) + s + 3.0) : 0.5);
+  float body = dome + (n - 0.56) * 1.05;
   float a = smoothstep(0.02, 0.34, body) * smoothstep(-0.10, 0.10, y + (n - 0.5) * 0.12) * smoothstep(1.0, 0.8, abs(vUv.x)) * smoothstep(1.0, 0.8, vUv.y);
   if (a < 0.01) discard;
   // Sunlit tops, blue-grey bases.
@@ -53,7 +54,7 @@ export function buildClouds(THREE, { haze, seed = 5 }) {
   const list = Array.from({ length: count }, () => ({ at: [rnd() * span, base + rnd() * spread, rnd() * span, 330 + 620 * rnd() ** 1.6], kind: [rnd() * 9, rnd() < 0.5 ? -1 : 1] }));
   for (const c of list) c.at[1] += c.at[3] * 0.45; // flat bases near the same height
   const geo = new THREE.InstancedBufferGeometry(), cloud = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4), kind = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -0.62, 0, 1, -0.62, 0, 1, 1, 0, -1, 1, 0]), 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   geo.setAttribute('cloud', cloud); geo.setAttribute('kind', kind); geo.instanceCount = count;
   const eye = new THREE.Vector3();
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, uniforms: { uEye: { value: eye }, uSpan: { value: span }, uHaze: { value: new THREE.Color(haze) } } }));

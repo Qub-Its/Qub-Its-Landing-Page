@@ -159,38 +159,44 @@ export function buildDeckC172(THREE, { faceTexture = null, cells = {}, unit = 0.
   const faceMat = new THREE.MeshBasicMaterial(faceTexture ? { map: faceTexture } : { color: 0x0b0d0f });
   const TURNS = 40;
   if (sun) glazed(faceMat, sun);
-  /** Disc of radius r (drawing units) showing the sheet around a cell; `u1` = one unit in metres. */
-  const disc = (name, [cx, cy], r, id, dz, u1 = U) => {
-    const pos = [], uv = [], [u, v] = cells[id] ?? [0.5, 0.5];
-    const put = (px, py) => { pos.push(px * u1, py * u1, 0); uv.push(u + px * unit, 1 - v + py * unit); };
-    for (let i = 0; i < TURNS; i++) { const p = (k) => [Math.cos((k / TURNS) * 2 * Math.PI) * r, Math.sin((k / TURNS) * 2 * Math.PI) * r]; put(0, 0); put(.../** @type {[number, number]} */ (p(i))); put(.../** @type {[number, number]} */ (p(i + 1))); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-    const o = new THREE.Mesh(geo, faceMat); o.name = name; o.frustumCulled = false; o.position.set(cx, cy, PZ + dz); group.add(o); return o;
+  /** Adds a disc of radius r (drawing units) that shows the sheet around a cell; `u1` = one unit in metres, `at` = its centre. */
+  const round = (/** @type {{ pos: number[], uv: number[] }} */ q, /** @type {string} */ id, /** @type {number} */ r, u1 = U, at = [0, 0, 0]) => {
+    const [u, v] = cells[id] ?? [0.5, 0.5], put = (/** @type {number} */ px, /** @type {number} */ py) => { q.pos.push(at[0] + px * u1, at[1] + py * u1, at[2]); q.uv.push(u + px * unit, 1 - v + py * unit); };
+    for (let i = 0; i < TURNS; i++) { const p = (/** @type {number} */ k) => /** @type {[number, number]} */ ([Math.cos((k / TURNS) * 2 * Math.PI) * r, Math.sin((k / TURNS) * 2 * Math.PI) * r]); put(0, 0); put(...p(i)); put(...p(i + 1)); }
+    return q;
   };
+  const show = (/** @type {string} */ name, /** @type {{ pos: number[], uv: number[] }} */ { pos, uv }) => {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+    const o = new THREE.Mesh(geo, faceMat); o.name = name; o.frustumCulled = false; group.add(o); return o;
+  };
+  /** A face that turns. */
+  const disc = (/** @type {string} */ name, /** @type {any} */ [cx, cy], /** @type {number} */ r, /** @type {string} */ id, /** @type {number} */ dz) => { const o = show(name, round({ pos: [], uv: [] }, id, r)); o.position.set(cx, cy, PZ + dz); return o; };
   const D = DIALS, FACE = 0.0035;
-  for (const id of ['asi', 'altimeter', 'turnCoordinator', 'vsi', 'tachometer']) disc(`face-${id}`, D[id], D[id][2], id, FACE);
+  /** The faces that stand still are one mesh. */
+  const still = { pos: /** @type {number[]} */ ([]), uv: /** @type {number[]} */ ([]) };
+  for (const id of ['asi', 'altimeter', 'turnCoordinator', 'vsi', 'tachometer']) round(still, id, D[id][2], U, [D[id][0], D[id][1], PZ + FACE]);
   const attRing = disc('attRing', D.attitude, 82, 'attRing', FACE), horizon = disc('horizon', D.attitude, 62, 'horizon', FACE + 0.0008), card = disc('headingCard', D.heading, 82, 'card', FACE);
-  for (const [cx, cy, id] of MINI) disc(`face-${id}`, [cx, cy], 82, id, FACE, U * MINI_K);
+  for (const [cx, cy, id] of MINI) round(still, id, 82, U * MINI_K, [cx, cy, PZ + FACE]);
   const [cu, cv] = cells.compass ?? [0.5, 0.5], compass = compassWindow(THREE, faceMat, { ...COMPASS, z: COMPASS.z + 0.001 }, { u: cu, v: cv, perDeg: compassUnit * unit, band: COMPASS.band * unit }, COMPASS.span); group.add(compass.mesh);
   { // scale beside the flap lever
-    const [u, v] = cells.flaps ?? [0.5, 0.5], w = 0.034, h = (FLAP.len * 160) / 120, y = FLAP.top - FLAP.len / 2, q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.flatMap(([i, j]) => [FLAP.x + 0.024 + (i * w) / 2, y + (j * h) / 2, PZ + 0.0015])), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.flatMap(([i, j]) => [u + (14 + i * 40) * unit, 1 - v + j * 80 * unit])), 2));
-    const o = new THREE.Mesh(geo, faceMat); o.name = 'flapScale'; o.frustumCulled = false; group.add(o);
+    const [u, v] = cells.flaps ?? [0.5, 0.5], w = 0.034, h = (FLAP.len * 160) / 120, y = FLAP.top - FLAP.len / 2;
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { still.pos.push(FLAP.x + 0.024 + (i * w) / 2, y + (j * h) / 2, PZ + 0.0015); still.uv.push(u + (14 + i * 40) * unit, 1 - v + j * 80 * unit); }
   }
+  show('faces', still);
 
   // ---- Needles, in the shapes of the drawn panel (x right, y down, drawing units) ----
   const flat = (name, [cx, cy], dz, shapes, k = 1) => lever(name, [cx, cy, PZ + dz], (p) => { for (const [pts, c, lift = 0] of shapes) p.face(pts.map(([a, b]) => [a * U * k, -b * U * k, lift]).reverse(), c, pts.map(() => 1.12)); });
-  const NEEDLE = [[-3, 14], [-2, -56], [0, -68], [2, -56], [3, 14]], round = (r, n = 14, cx = 0, cy = 0) => Array.from({ length: n }, (_, i) => [cx + r * Math.sin((i / n) * 2 * Math.PI), cy - r * Math.cos((i / n) * 2 * Math.PI)]);
-  const HUB = [round(7), COL.key, 0.0006], NZ = FACE + 0.002;
+  const NEEDLE = [[-3, 14], [-2, -56], [0, -68], [2, -56], [3, 14]], ringOf = (r, n = 14, cx = 0, cy = 0) => Array.from({ length: n }, (_, i) => [cx + r * Math.sin((i / n) * 2 * Math.PI), cy - r * Math.cos((i / n) * 2 * Math.PI)]);
+  const HUB = [ringOf(7), COL.key, 0.0006], NZ = FACE + 0.002;
   const asi = flat('asiNeedle', D.asi, NZ, [[NEEDLE, COL.white], HUB]), vsi = flat('vsiNeedle', D.vsi, NZ, [[NEEDLE, COL.white], HUB]);
   const tach = flat('tachNeedle', D.tachometer, NZ, [[[[-2.6, 12], [-1.8, -46], [0, -57], [1.8, -46], [2.6, 12]], COL.white], HUB]);
   const alt3 = flat('altTenThousands', D.altimeter, NZ - 0.001, [[[[-0.8, 0], [-0.8, -66], [0.8, -66], [0.8, 0]], COL.white], [[[0, -64], [-6, -77], [6, -77]], COL.white]]);
   const alt2 = flat('altThousands', D.altimeter, NZ, [[[[-4, 11], [-7.4, -28], [0, -42], [7.4, -28], [4, 11]], COL.black], [[[-3, 10], [-6, -28], [0, -40], [6, -28], [3, 10]], COL.white, 0.0002]]);
-  const alt1 = flat('altHundreds', D.altimeter, NZ + 0.001, [[[[-3.6, 17], [-3.2, -60], [0, -74], [3.2, -60], [3.6, 17]], COL.black], [[[-2.6, 16], [-2.2, -60], [0, -72], [2.2, -60], [2.6, 16]], COL.white, 0.0002], [round(6), COL.key, 0.0006]]);
-  const plane = flat('turnAeroplane', D.turnCoordinator, NZ, [[[[-59, -2.5], [-10, -4], [10, -4], [59, -2.5], [59, 2.5], [10, 4], [-10, 4], [-59, 2.5]], COL.white], [round(10.5), COL.white], [[[-2, -8], [-2, -24], [2, -24], [2, -8]], COL.white], [[[-14, -21], [14, -21], [14, -17], [-14, -17]], COL.white]]);
-  const ball = flat('ball', D.turnCoordinator, NZ, [[round(6.6), COL.black]]);
+  const alt1 = flat('altHundreds', D.altimeter, NZ + 0.001, [[[[-3.6, 17], [-3.2, -60], [0, -74], [3.2, -60], [3.6, 17]], COL.black], [[[-2.6, 16], [-2.2, -60], [0, -72], [2.2, -60], [2.6, 16]], COL.white, 0.0002], [ringOf(6), COL.key, 0.0006]]);
+  const plane = flat('turnAeroplane', D.turnCoordinator, NZ, [[[[-59, -2.5], [-10, -4], [10, -4], [59, -2.5], [59, 2.5], [10, 4], [-10, 4], [-59, 2.5]], COL.white], [ringOf(10.5), COL.white], [[[-2, -8], [-2, -24], [2, -24], [2, -8]], COL.white], [[[-14, -21], [14, -21], [14, -17], [-14, -17]], COL.white]]);
+  const ball = flat('ball', D.turnCoordinator, NZ, [[ringOf(6.6), COL.black]]);
   const bug = flat('headingBug', D.heading, FACE + 0.0008, [[[[-8, -79], [8, -79], [8, -70], [4, -70], [0, -76]], ORANGE], [[[-8, -79], [0, -76], [-4, -70], [-8, -70]], ORANGE]]);
-  const oil = flat('oilNeedle', [MINI[1][0], MINI[1][1]], NZ, [[[[-5, 8], [-3.5, -46], [0, -56], [3.5, -46], [5, 8]], COL.white], [round(9), COL.key, 0.0004]], MINI_K);
+  const oil = flat('oilNeedle', [MINI[1][0], MINI[1][1]], NZ, [[[[-5, 8], [-3.5, -46], [0, -56], [3.5, -46], [5, 8]], COL.white], [ringOf(9), COL.key, 0.0004]], MINI_K);
   flat('compassLine', [COMPASS.x, COMPASS.y], COMPASS.z - PZ + 0.002, [[[[-0.8, -14], [0.8, -14], [0.8, 14], [-0.8, 14]], ORANGE]]);
   // Fixed marks in front of the moving cards.
   const bar = (x0, y0, x1, y1, w = 2) => { const l = Math.hypot(x1 - x0, y1 - y0), a = ((y1 - y0) / l) * w, b = ((x1 - x0) / l) * w; return [[x0 + a, y0 - b], [x1 + a, y1 - b], [x1 - a, y1 + b], [x0 - a, y0 + b]]; };

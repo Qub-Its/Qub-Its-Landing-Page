@@ -5,6 +5,7 @@ import {
   ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { eyePose } from '../../ldg/lib/camera.js';
+import { createQuality } from '../../ldg/lib/quality.js';
 import { createCockpitView } from '../../shared/three/cockpit-view.js';
 import { buildDeckC172, buildPropC172 } from '../../shared/three/deck-c172.js';
 import { OUTLINE_172 } from '../../shared/three/c172.js';
@@ -47,6 +48,9 @@ export async function createCockpit3d(canvas, getState, { debugFail = false, sma
   const field = new Group(), sock = buildWindsock({ ...THREE, CylinderGeometry, MeshStandardMaterial: Flat });
   sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.rotation.y = -RUNWAY.hdg * RAD; field.add(sock.group); view.outdoor.add(field);
 
+  // On a slow device the picture gets less sharp, in steps, while that makes it faster.
+  const sharpness = createQuality(), size = { w: 0, h: 0 };
+  const fit = () => view.resize(size.w, size.h, Math.min(devicePixelRatio || 1, small ? 1.5 : 2) * sharpness.scale);
   let raf = 0, last = 0, frames = 0, aspect = 1, id = /** @type {keyof typeof VIEWS} */ ('cabin');
   const sample = sampleOf(getState()), eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 }, drag = { yaw: 0, pitch: 0 }, now = { yaw: VIEWS.cabin.yaw, pitch: VIEWS.cabin.pitch, fov: VIEWS.cabin.fov };
   const turned = { yaw: 0, pitch: 0, fov: 0 }, calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,12 +68,12 @@ export async function createCockpit3d(canvas, getState, { debugFail = false, sma
     view.render(sample, { eye, fov: fovFor(aspect, now.fov), head: f.head });
     frames++;
   }
-  const frame = (/** @type {number} */ t) => { raf = requestAnimationFrame(frame); const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; draw(dt); };
+  const frame = (/** @type {number} */ t) => { raf = requestAnimationFrame(frame); const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; if (last && !getState().paused && sharpness.update(t - last)) fit(); last = t; draw(dt); };
 
   return {
     start() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } },
     stop() { cancelAnimationFrame(raf); raf = 0; },
-    resize(/** @type {number} */ w, /** @type {number} */ h) { if (w < 1 || h < 1) return; aspect = w / h; view.resize(w, h, Math.min(devicePixelRatio || 1, small ? 1.5 : 2)); if (!raf) draw(0); },
+    resize(/** @type {number} */ w, /** @type {number} */ h) { if (w < 1 || h < 1) return; aspect = w / h; size.w = w; size.h = h; fit(); if (!raf) draw(0); },
     /** Changes the view and looks straight ahead in it. @param {keyof typeof VIEWS} next */
     setView(next) { if (VIEWS[next]) { id = next; drag.yaw = drag.pitch = 0; } },
     /** Turns the head by a movement of the pointer, px. */

@@ -48,12 +48,12 @@ export function gloss(material, sun, { mirror = 0.04, paint = '' } = {}) {
 export function sunlit(material, sun) {
   material.onBeforeCompile = (/** @type {any} */ shader) => {
     shader.uniforms.uLabSun = { value: { x: sun[0], y: sun[1], z: sun[2] } };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLabN, vLabP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLabN = mat3(modelMatrix) * normal; vLabP = (modelMatrix * vec4(position, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLabN, vLabP; uniform vec3 uLabSun;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 seen = normalize(vLabP - cameraPosition), n = normalize(vLabN); if (dot(n, seen) > 0.0) n = -n;
-          float lit = max(dot(n, uLabSun), 0.0), sheen = pow(max(dot(reflect(seen, n), uLabSun), 0.0), 18.0), edge = pow(1.0 - max(-dot(n, seen), 0.0), 4.0);
-          diffuseColor.rgb = diffuseColor.rgb * (0.86 + 0.42 * lit + 0.35 * sheen) + vec3(0.9, 0.95, 1.0) * (0.035 * sheen + 0.018 * edge); }`);
+    // Worked out at the corners of the triangles, which are small: every pixel of the cockpit would be too much for a phone.
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uLabSun; varying vec4 vLab;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec3 seen = normalize((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition), n = normalize(mat3(modelMatrix) * normal); if (dot(n, seen) > 0.0) n = -n;
+        float lit = max(dot(n, uLabSun), 0.0), sheen = pow(max(dot(reflect(seen, n), uLabSun), 0.0), 18.0), edge = pow(1.0 - max(-dot(n, seen), 0.0), 4.0);
+        vLab = vec4(vec3(0.9, 0.95, 1.0) * (0.035 * sheen + 0.018 * edge), 0.86 + 0.42 * lit + 0.35 * sheen); }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLab;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = diffuseColor.rgb * vLab.a + vLab.rgb;');
   };
   material.customProgramCacheKey = () => 'sunlit';
   return material;

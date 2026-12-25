@@ -14,6 +14,7 @@
   import { eyePose } from '../ldg/lib/camera.js';
   import { createFeel } from '../shared/flight/feel.js';
   import { createPerf } from '../ldg/lib/perf.js';
+  import { createQuality } from '../ldg/lib/quality.js';
   import CockpitHud from '../ldg/components/CockpitHud.svelte';
   import { AC737, TAIL_DEG, V } from './lib/aircraft-737.js';
   import { REPLAY_CAMERAS } from './lib/cameras.js';
@@ -36,6 +37,8 @@
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug'), autopilot = params.get('autopilot') === '1';
   const quality = { low: 1, med: 1.5, high: 2 }[params.get('quality') ?? ''] ?? 2;
+  // Without a fixed quality the picture gets less sharp, in steps, while that makes it faster.
+  const sharpness = params.has('quality') ? null : createQuality();
   const feedbackKey = import.meta.env.VITE_WEB3FORMS_FEEDBACK_KEY;
   const coarse = matchMedia('(pointer: coarse)').matches;
 
@@ -120,7 +123,7 @@
   function resize() {
     if (!stage) return;
     const w = stage.clientWidth, h = stage.clientHeight;
-    pixelRatio = Math.min(devicePixelRatio || 1, quality); aspect = w / h; portrait = h > w;
+    pixelRatio = Math.min(devicePixelRatio || 1, quality) * (sharpness?.scale ?? 1); aspect = w / h; portrait = h > w;
     view?.resize(w, h, pixelRatio); sizeOverhead();
   }
 
@@ -178,7 +181,11 @@
   }
   let shownAt = 0;
   /** Time between frames and time spent in this one, for ?debug. @param {number} at */
-  function measure(at) { if (debug && shownAt) perf.add(at - shownAt, performance.now() - at, 0); shownAt = at; overlay(); }
+  function measure(at) {
+    if (shownAt && session.mode === 'flying' && !up && sharpness?.update(at - shownAt)) resize();
+    if (debug && shownAt) perf.add(at - shownAt, performance.now() - at, 0);
+    shownAt = at; overlay();
+  }
   function overlay() { if (debug && ++frames % 15 === 0) perfView = { ...perf.read(), ...view?.info(), pixelRatio }; }
 
   onMount(() => {
