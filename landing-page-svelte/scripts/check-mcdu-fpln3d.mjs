@@ -1,7 +1,7 @@
 // Checks for the MCDU trainer's 3D flight plan map geometry (fpln3d/route.js) and camera math (fpln3d/camera.js).
 // Run from landing-page-svelte/:  node scripts/check-mcdu-fpln3d.mjs
 import assert from 'node:assert/strict';
-import { haversineNm, project, runwayHeading, buildRoute, profileAt, pointAt, headingAt, bankFor, revealed, BANK_MAX } from '../src/labs/mcdu/fpln3d/route.js';
+import { holdPath, haversineNm, project, runwayHeading, buildRoute, profileAt, pointAt, headingAt, bankFor, revealed, BANK_MAX } from '../src/labs/mcdu/fpln3d/route.js';
 import { angleDiff, lerpAngle, easeInOut, eyeOf, lerpView, orbit, zoom, refit, chaseView, EL_MIN, EL_MAX, ZOOM_MIN, ZOOM_MAX } from '../src/labs/mcdu/fpln3d/camera.js';
 
 let passed = 0, failed = 0;
@@ -167,6 +167,19 @@ check('revealed: draw-in runs from origin to destination', () => {
   assert.equal(revealed(0, 100, 0, 50), 0); near(revealed(0.25, 100, 0, 50), 0.5, 1e-9);
   assert.equal(revealed(0.25, 100, 50, 100), 0); assert.equal(revealed(1, 100, 50, 100), 1);
   assert.equal(revealed(0, 0, 0, 0), 0); assert.equal(revealed(1, 0, 0, 0), 1);
+});
+
+check('holdPath: starts and ends at the fix, on the side of the turn', () => {
+  const o = { x: 10, z: 20, crs: 360, nm: 10 }, R = holdPath({ ...o, turn: 'R' }), L = holdPath({ ...o, turn: 'L' });
+  for (const p of [R, L]) { near(p[0].x, 10, 1e-9); near(p[0].z, 20, 1e-9); near(p.at(-1).x, 10, 1e-9); }
+  near(Math.max(...R.map((p) => p.x)), 12.4, 1e-6); near(Math.min(...R.map((p) => p.x)), 10, 1e-6); // inbound north, right turns: east
+  near(Math.min(...L.map((p) => p.x)), 7.6, 1e-6); near(Math.max(...R.map((p) => p.z)), 31.2, 1e-6); // 10 NM leg plus the turn
+});
+check('hold and step climb in the route', () => {
+  const items = full().items; items.splice(4, 0, { t: 'hold', at: 'BOLOS', crs: 12, turn: 'R', nm: 9 });
+  const r = buildRoute(full({ items, crz: 330, steps: [{ at: 'GUSKE', alt: 35000 }] })), i = r.points.findIndex((p) => p.id === 'GUSKE');
+  assert.equal(r.points.length, 8); assert.equal(r.holds[0].x, r.points.find((p) => p.id === 'BOLOS').x);
+  near(r.points[i].altFt, 33000, 1); near(r.points[i + 1].altFt, 35000, 1); near(profileAt(r, r.points[i].distNm + 2.5), 34000, 1);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
