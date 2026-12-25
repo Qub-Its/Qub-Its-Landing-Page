@@ -49,7 +49,7 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 .touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
 .touch .hold svg { display: block; fill: currentColor; }
 @media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 116px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage[data-touch] .tools { right: 76px; } main.stage .tools button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
-@media (max-width: 560px) { .top { flex-wrap: nowrap; gap: 8px; font-size: 13px; white-space: nowrap; } .top strong, .top :is(nav, .help-open) span, .top .guide-open { display: none; } .top nav { gap: 12px; margin-left: auto; } .top .help-open { min-width: 34px; padding-inline: 8px; } }
+@media (max-width: 560px) { .top { flex-wrap: nowrap; gap: 8px; font-size: 13px; white-space: nowrap; } .top strong, .top :is(nav, .help-open) span { display: none; } .top nav { gap: 12px; margin-left: auto; } .top .help-open { min-width: 34px; padding-inline: 8px; } }
 .by-touch { display: none; }
 .stage[data-touch] .by-touch { display: block; }
 /* The main button stays in sight when the card is taller than the screen. */
@@ -88,3 +88,6 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 /* On a touch screen the pause button pushes the view selector towards the instruments. */
 @media (max-width: 1160px) and (orientation: landscape) { main.stage[data-touch] .readout { left: max(8px, env(safe-area-inset-left)); transform: none; } }
 @media (max-width: 760px) and (orientation: landscape) { main.stage[data-touch] .readout { gap: 9px; padding-inline: 8px; } main.stage[data-touch] .readout .thrust { min-width: 4.6em; } }
+/* The header stays on one line; the start and pause screens have the same button. */
+@media (max-width: 960px) { .top .guide-open { display: none; } }
+@media (max-width: 800px) { .top :is(nav, .help-open) span { display: none; } }
