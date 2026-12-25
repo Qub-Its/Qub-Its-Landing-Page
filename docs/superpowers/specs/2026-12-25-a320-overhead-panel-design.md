@@ -101,3 +101,12 @@ Same as the 737 unless said here.
 - **Weight:** loaded when first opened. In the simulator at most 40 kB gzip in one language; the study page under 95 kB gzip and without `three`.
 - **Not included:** failures and their procedures, individual circuit breakers, engine start figures, other Airbus models.
 - **Legal:** own drawings and wording; not for real training or operation, not affiliated with Airbus, on the page and on every sheet.
+
+## What the build confirmed and decided
+
+- The order of the modules comes from photographs on Wikimedia Commons, only looked at: "Overhead panel of A320 aircraft at parking stand.jpg", "Overhead panel of an Airbus A320 during cruise.jpg", "1549Overhead.jpg" and "Airbus A319 Overhead Panel (14759350062).jpg". Sizes are not measured.
+- Rules and texts: FlyByWire A32NX documentation, AviationHunt and airbusdriver.net notes; each card links its own.
+- EXT PWR ON is blue here (airbusdriver.net); FlyByWire and AviationHunt say white.
+- PACK FAULT without air is not lit: not confirmed.
+- The places on the aft plate are not confirmed. Six items are marked "not confirmed" on their card.
+- Whether the engines run belongs to each setting of the panel, also in the simulator.
