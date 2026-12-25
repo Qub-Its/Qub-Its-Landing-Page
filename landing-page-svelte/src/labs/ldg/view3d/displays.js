@@ -1,6 +1,7 @@
 // Cockpit displays drawn with canvas 2D: PFD, ND, engine page, wheel page and FCU read-outs. They become textures of the
 // 3D panel (world3d.js). No three.js here. Every draw function paints a whole frame from the state it receives.
 import { C } from '../../pfd/lib/layout.js';
+import { magnetic } from '../../shared/world/runway.js';
 
 const RAD = Math.PI / 180, FONT = "'B612 Mono', ui-monospace, Menlo, Consolas, monospace";
 export const SIZE = 512;
@@ -26,8 +27,12 @@ function poly(g, pts, color) {
 const blank = (g) => { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#04070a'; g.fillRect(0, 0, SIZE, SIZE); };
 const pad = (v, n) => String(Math.round(v)).padStart(n, '0');
 
-export function drawPfd(g, s) {
+/** What the receiver is tuned to; without an ILS the deviations come from the satellite approach. @param {import('../../shared/world/runway.js').Runway} rw @returns {[string, string]} */
+const guidance = (rw) => (rw.ils ? [rw.ils.ident, rw.ils.freq] : ['RNAV', rw.id]);
+
+export function drawPfd(g, s, runway) {
   blank(g);
+  const hdg = magnetic(s.hdg, runway), [ident, freq] = guidance(runway);
   const cx = 240, cy = 262, k = 7.4, x0 = 118, x1 = 362, y0 = 112, y1 = 412;
   // Mode annunciations
   for (const x of [118, 214, 310, 408]) line(g, [x, 8, x, 74], '#ffffff66', 1.5);
@@ -104,12 +109,12 @@ export function drawPfd(g, s) {
   line(g, [cx, 419, cx, 437], C.yellow, 3); line(g, [368, cy, 385, cy], C.yellow, 3);
   const lx = cx + clamp(s.locDev, -2, 2) * 26; poly(g, [lx - 11, 428, lx, 421, lx + 11, 428, lx, 435], C.magenta);
   if (!s.onGround && s.radioAlt > 30 && s.gsDev !== null) { const gy = cy - clamp(s.gsDev, -2, 2) * 32; poly(g, [376, gy - 11, 383, gy, 376, gy + 11, 369, gy], C.magenta); }
-  text(g, 'IMRC', 10, 466, 19, C.magenta); text(g, '109.30', 10, 490, 19, C.magenta);
+  text(g, ident, 10, 466, 19, C.magenta); text(g, freq, 10, 490, 19, C.magenta);
 
   // Heading tape
   g.save(); g.beginPath(); g.rect(x0, 448, x1 - x0, 46); g.clip(); g.fillStyle = PANEL; g.fillRect(x0, 448, x1 - x0, 46);
-  for (let h = Math.floor((s.hdg - 26) / 5) * 5; h <= s.hdg + 26; h += 5) {
-    const x = cx + (h - s.hdg) * 5, n = (h + 360) % 360; line(g, [x, 448, x, h % 10 ? 456 : 462], C.white, 2.5); if (h % 10 === 0) text(g, String(n / 10), x, 477, n % 30 ? 17 : 22, C.white, 'center');
+  for (let h = Math.floor((hdg - 26) / 5) * 5; h <= hdg + 26; h += 5) {
+    const x = cx + (h - hdg) * 5, n = (h + 360) % 360; line(g, [x, 448, x, h % 10 ? 456 : 462], C.white, 2.5); if (h % 10 === 0) text(g, String(n / 10), x, 477, n % 30 ? 17 : 22, C.white, 'center');
   }
   g.restore(); line(g, [cx, 440, cx, 462], C.yellow, 4);
   text(g, 'QNH', 392, 440, 17, C.white); text(g, '1013', 432, 440, 19, C.cyan);
@@ -117,13 +122,13 @@ export function drawPfd(g, s) {
 
 export function drawNd(g, s, runway) {
   blank(g);
-  const cx = 256, cy = 400, r = 300, scale = 34; // px per nautical mile
-  text(g, `GS ${pad(s.gs, 3)}  TAS ${pad(s.tas, 3)}`, 12, 22, 20, C.green); text(g, 'ILS 109.30', 500, 22, 20, C.magenta, 'right'); text(g, `CRS ${pad(runway.hdg, 3)}°`, 500, 46, 20, C.cyan, 'right');
+  const cx = 256, cy = 400, r = 300, scale = 34, hdg = magnetic(s.hdg, runway); // px per nautical mile
+  text(g, `GS ${pad(s.gs, 3)}  TAS ${pad(s.tas, 3)}`, 12, 22, 20, C.green); text(g, runway.ils ? `ILS ${runway.ils.freq}` : `RNAV ${runway.id}`, 500, 22, 20, C.magenta, 'right'); text(g, `CRS ${pad(runway.ils?.course ?? magnetic(runway.hdg, runway), 3)}°`, 500, 46, 20, C.cyan, 'right');
   g.save(); g.beginPath(); g.rect(0, 64, 512, 448); g.clip();
   g.strokeStyle = C.white; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, r, -148 * RAD, -32 * RAD); g.stroke();
   g.setLineDash([9, 9]); g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r / 2, -160 * RAD, -20 * RAD); g.stroke(); g.setLineDash([]);
-  for (let h = Math.ceil((s.hdg - 58) / 5) * 5; h <= s.hdg + 58; h += 5) {
-    const a = (h - s.hdg - 90) * RAD, l = h % 10 ? 8 : 15, c = Math.cos(a), n = Math.sin(a); line(g, [cx + r * c, cy + r * n, cx + (r + l) * c, cy + (r + l) * n], C.white, 2.5);
+  for (let h = Math.ceil((hdg - 58) / 5) * 5; h <= hdg + 58; h += 5) {
+    const a = (h - hdg - 90) * RAD, l = h % 10 ? 8 : 15, c = Math.cos(a), n = Math.sin(a); line(g, [cx + r * c, cy + r * n, cx + (r + l) * c, cy + (r + l) * n], C.white, 2.5);
     if (h % 30 === 0) text(g, String(((h + 360) % 360) / 10), cx + (r + 30) * c, cy + (r + 30) * n, 23, C.white, 'center'); else if (h % 10 === 0) text(g, String(((h + 360) % 360) / 10), cx + (r + 27) * c, cy + (r + 27) * n, 16, C.white, 'center');
   }
   // Runway and its extended centre line, seen from the aircraft.
@@ -186,5 +191,5 @@ export function drawWheels(g, s) {
 export function drawFcu(g, s, runway) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0a0c0b'; g.fillRect(0, 0, 512, 64);
   const col = '#f4c98a';
-  for (const [label, v, x] of [['SPD', pad(s.athr.target, 3), 60], ['HDG', pad(runway.hdg, 3), 186], ['ALT', '03000', 316], ['V/S', '-----', 446]]) { text(g, String(label), Number(x), 12, 15, col, 'center'); text(g, String(v), Number(x), 41, 34, col, 'center', 700); }
+  for (const [label, v, x] of [['SPD', pad(s.athr.target, 3), 60], ['HDG', pad(magnetic(runway.hdg, runway), 3), 186], ['ALT', '03000', 316], ['V/S', '-----', 446]]) { text(g, String(label), Number(x), 12, 15, col, 'center'); text(g, String(v), Number(x), 41, 34, col, 'center', 700); }
 }

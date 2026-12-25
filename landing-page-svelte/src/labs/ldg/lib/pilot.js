@@ -1,8 +1,7 @@
 // Reference pilot: flies the approach, flares, lands and stops with the same inputs a person has. Used by the Node
 // checks and by ?autopilot=1.
 import { AC } from './aircraft-a320.js';
-import { rudderAssist } from './laws.js';
-import { RUNWAY, setFlaps, setGear, setLever, setReverse, setRudder, setStick } from './sim.js';
+import { RUNWAY, rudderAssist, setFlaps, setGear, setLever, setReverse, setRudder, setStick } from './sim.js';
 
 const LEAD = 0.3;
 const RAD = Math.PI / 180;
@@ -42,7 +41,7 @@ export function flyReference(s, { idle = true, reverse = true, flare = true, dec
     // and the aircraft balloons.
     const ahead = s.vs + 1930 * (s.nz - 1) * LEAD;
     setStick(s, flare ? clamp(0.12 + 0.0016 * (target - ahead) - 0.06 * s.q, -0.2, 1) : 0, rollStick(s));
-  } else setStick(s, clamp((-3 + 0.12 * belowPath(s) - s.fpa) * 0.25, -1, 1), rollStick(s));
+  } else setStick(s, clamp((-RUNWAY.gpDeg + 0.12 * belowPath(s) - s.fpa) * 0.25, -1, 1), rollStick(s));
 }
 
 /** Same pilot, handling the thrust as well: holds the approach speed. @param {import('./schema.js').LdgState} s */

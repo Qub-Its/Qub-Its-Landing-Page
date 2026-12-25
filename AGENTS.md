@@ -103,6 +103,18 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - English head written by `scripts/localize-heads.mjs` from `seo.g1000`.
 - Checks (from `landing-page-svelte/`): `node scripts/check-g1000.mjs` (world, nav, sim, avionics), `node scripts/check-g1000-content.mjs` (content coverage, every task solved by replaying its demo, progress storage), `node scripts/check-g1000-3d.mjs` (framing, explosion maths, procedural panel).
 
+
+## Real airports (landing simulator)
+
+- Free flight in `src/labs/ldg/` can be flown at the fictional SQ07 or at real runways: KSFO 28R, KJFK 31L, KSAN 27. Lessons always use SQ07. Test URL: `?airport=KSFO` (with `?scenario=`, `?autopilot=1`, `?debug`).
+- `src/labs/shared/world/airports.js` is the catalogue. Its numbers are in `airports.data.js`, written by `scripts/import-airports.mjs` from the FAA CIFP file (28-day cycles); do not edit them by hand. `Runway.hdg` is the true course; displays show `magnetic(hdg, runway)`.
+- `src/labs/shared/world/terrain/*.png` (sea near, sea far, height) come from `scripts/build-airport-terrain.mjs`; `terrain.js` reads them. One picture is loaded, only when its airport is chosen.
+- `src/labs/shared/three/site.js` draws sea, hills, city and the other runways; `outdoor.js` `place(runway, layout, airport)` swaps airports. Houses, terminal and towers are approximate.
+- `RUNWAY` in `ldg/lib/sim.js` keeps its identity; change it with `setRunway()`. Scenario winds are written for course 070 and turned with the runway; touchdown bands move with `aimM`. Best results use the key `KSFO:final3`; SQ07 keeps the plain scenario id.
+- Radio altitude is the height above the runway, also over hills.
+- The page's legal note must keep the FAA date, the USGS credit and "not for navigation".
+- Check: `node scripts/check-airports.mjs`.
+
 ## C172 Simulator
 
 `/labs/c172-trainer/` is a Svelte 5 page (Vite entry `labs/c172-trainer/index.html` → `src/labs/c172/`): a hand-flown Cessna 172S with the analogue panel, lessons and graded manoeuvres. Docs: spec `docs/superpowers/specs/2026-12-24-c172-simulator-design.md`, plan `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
@@ -115,3 +127,7 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - 3D outside view: `components/World3d.svelte` lazy-loads `view3d/world3d.js` (the only module importing `three`); aircraft `src/labs/shared/three/c172.js`. Renders only while open, on screen and with the tab visible.
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
+
+## Landing Simulator: tower radio
+
+`/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson, or a new airport, needs new clips. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.

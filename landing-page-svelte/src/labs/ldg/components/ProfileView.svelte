@@ -3,6 +3,7 @@
   // the horizontal axis and one cursor.
   import { RUNWAY } from '../lib/sim.js';
   /** @type {{ points: ReturnType<typeof import('../lib/profile.js').profileOf>['points'], touchdown: any, d: any, lang: string }} */
+  const half = RUNWAY.widthM / 2, edge = half + 2.5;
   let { points, touchdown: td, d, lang } = $props();
 
   let width = $state(600), at = $state(/** @type {number|null} */ (null));
@@ -12,11 +13,11 @@
   const topFt = $derived(Math.max(100, Math.ceil(Math.max(...points.map((p) => p.height)) / 100) * 100));
   const inside = $derived(points.filter((p) => p.along >= from));
   const line = (/** @type {(p: any) => number} */ y) => inside.map((p, i) => `${i ? 'L' : 'M'}${x(p.along).toFixed(1)} ${y(p).toFixed(1)}`).join('');
-  // The aiming point of the wheels is where the 3° path meets the ground.
+  // The aiming point of the wheels is where the glide path meets the ground.
   const zero = $derived(inside.find((p) => p.path <= 0)?.along ?? RUNWAY.aimM);
   const plots = $derived([
     { id: 'height', h: 150, lo: 0, hi: topFt, marks: [0, topFt / 2, topFt], of: (/** @type {any} */ p) => p.height, show: (/** @type {any} */ p) => `${num(p.height)} ft` },
-    { id: 'plan', h: 90, lo: 25, hi: -25, marks: [-22.5, 0, 22.5], of: (/** @type {any} */ p) => Math.max(-25, Math.min(25, p.cross)), show: (/** @type {any} */ p) => `${num(Math.abs(p.cross), 1)} m${Math.abs(p.cross) < 0.05 ? '' : ` ${p.cross > 0 ? d.right : d.left}`}` },
+    { id: 'plan', h: 90, lo: edge, hi: -edge, marks: [-half, 0, half], of: (/** @type {any} */ p) => Math.max(-edge, Math.min(edge, p.cross)), show: (/** @type {any} */ p) => `${num(Math.abs(p.cross), 1)} m${Math.abs(p.cross) < 0.05 ? '' : ` ${p.cross > 0 ? d.right : d.left}`}` },
     { id: 'stick', h: 70, lo: -1, hi: 1, marks: [-1, 0, 1], of: (/** @type {any} */ p) => p.stick, show: (/** @type {any} */ p) => `${num(p.stick * 100)} %` },
     { id: 'thrust', h: 70, lo: 0, hi: 1, marks: [0, 1], of: (/** @type {any} */ p) => p.thrust, show: (/** @type {any} */ p) => `${num(p.thrust * 100)} %` },
   ]);
@@ -32,7 +33,7 @@
   {#each plots as p (p.id)}
     <p><span>{d[p.id]}</span>{#if shown}<b>{p.show(shown)}</b> <i>{d.at} {num(shown.along)} {d.ofThreshold}</i>{/if}</p>
     <svg viewBox="0 0 {width} {p.h}" {width} height={p.h} aria-hidden="true">
-      {#if p.id === 'plan'}<rect x={x(0)} y={yOf(p, -22.5)} width={x(Math.min(to, RUNWAY.lengthM)) - x(0)} height={yOf(p, 22.5) - yOf(p, -22.5)} class="runway" />{/if}
+      {#if p.id === 'plan'}<rect x={x(0)} y={yOf(p, -half)} width={x(Math.min(to, RUNWAY.lengthM)) - x(0)} height={yOf(p, half) - yOf(p, -half)} class="runway" />{/if}
       {#each p.marks as m}<line x1={L} x2={width - R} y1={yOf(p, m)} y2={yOf(p, m)} class="grid" /><text x={L - 6} y={yOf(p, m) + 4} text-anchor="end">{label(p, m)}</text>{/each}
       {#if p.id === 'height'}
         <line x1={x(from)} y1={yOf(p, inside[0]?.path ?? 0)} x2={x(zero)} y2={yOf(p, 0)} class="ideal" />
