@@ -108,10 +108,15 @@
   let Settings = $state.raw(/** @type {any} */ (null)), settings = $state(false);
   function openSettings() { import('./components/Settings.svelte').then((m) => { Settings = m.default; if (session.mode !== 'flying' && session.mode !== 'replay') settings = true; }).catch(() => {}); }
 
+  // The guide loads the same way. Practising a lesson from it leaves the current flight for the start screen.
+  let Guide = $state.raw(/** @type {any} */ (null)), guide = $state(false);
+  function openGuide() { import('./components/Guide.svelte').then((m) => { Guide = m.default; if (session.mode !== 'flying' && session.mode !== 'replay' && !help && !settings) guide = true; }).catch(() => {}); }
+  function practise(/** @type {string} */ id) { showLessons(true); chooseLesson(id); toBriefing(); }
+
   /** Mode in which the help was opened, or null while it is closed. The flight or the replay waits meanwhile. */
   let help = $state(/** @type {string|null} */ (null));
   function openHelp() {
-    if (help || settings || status !== 'ready') return;
+    if (help || settings || guide || status !== 'ready') return;
     help = session.mode;
     if (help === 'flying') pause(); else if (help === 'replay') film.replay.playing = false;
   }
@@ -128,7 +133,7 @@
     const f = inputFrame();
     if (!f || status !== 'ready') return;
     // Escape closes the dialog and nothing else; the pause button of a controller closes the help too.
-    const talking = !!help || settings || !!document.querySelector('#fbDialog[open]');
+    const talking = !!help || settings || guide || !!document.querySelector('#fbDialog[open]');
     if (help && dialog && f.pressed.includes('pause')) closeHelp();
     if (talking || dialog) { dialog = talking || f.pressed.length > 0; return; }
     if (session.mode === 'replay') { filmCommand(f.pressed); return; }
@@ -211,6 +216,7 @@
   <header class="top" hidden={mode === 'flying' || mode === 'replay'}>
     <a href={t.backHref}>{t.back}</a><strong>{t.title}</strong>
     <nav aria-label={t.nav}><a href={t.pfdHref}>PFD<span> →</span></a><a href={t.mcduHref}>MCDU<span> →</span></a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav>
+    {#if status === 'ready'}<button type="button" class="help-open guide-open" onclick={openGuide}>{t.guide}</button>{/if}
     <button type="button" class="help-open" aria-label={t.help.open} onclick={openHelp}><b aria-hidden="true">?</b><span> {t.help.open}</span></button>
     {#if status === 'ready' && mode !== 'debrief'}<button type="button" class="help-open" aria-label={t.settings} onclick={openSettings}><b aria-hidden="true">⚙︎</b><span> {t.settings}</span></button>{/if}
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
@@ -239,7 +245,7 @@
     {#if touch}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
     <section class="card" class:wide={mode === 'debrief' || (mode === 'briefing' && session.lesson !== null)}>
-      {#if mode === 'briefing'}<Briefing {t} {lang} coarse={touch} onhelp={openHelp} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} onsettings={openSettings} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
+      {#if mode === 'briefing'}<Briefing {t} {lang} coarse={touch} onhelp={openHelp} onguide={openGuide} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} onguide={openGuide} onsettings={openSettings} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}
       <p class="legal">{t.legal}</p>
     </section>
   {/if}
@@ -249,6 +255,7 @@
   {/if}
 
   {#if settings && Settings}<Settings {lang} {cockpit} {input} {coarse} onclose={() => (settings = false)} />{/if}
+  {#if guide && Guide}<Guide {lang} onpractise={practise} onclose={() => (guide = false)} />{/if}
   {#if help}<HelpDialog {t} {lang} coarse={touch} from={help} onclose={closeHelp} />{/if}
 
   {#if debug && perfView}

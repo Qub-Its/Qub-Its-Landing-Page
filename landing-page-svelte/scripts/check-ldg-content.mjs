@@ -20,6 +20,8 @@ import { cleanPrefs } from '../src/labs/ldg/lib/settings.js';
 import { createQuality } from '../src/labs/ldg/lib/quality.js';
 import { TOUCH_KEYS } from '../src/labs/ldg/content/controls.js';
 import { createRecorder } from '../src/labs/shared/replay/recorder.js';
+import { GUIDE, GUIDE_FACTS, refsOf } from '../src/labs/ldg/content/guide.js';
+import { GLOSSARY, TERM_BY_ID } from '../src/labs/ldg/content/glossary.js';
 import { DEFAULT_KEYS, STANDARD_GAMEPAD } from '../src/labs/shared/input/bindings.js';
 
 let passed = 0, failed = 0;
@@ -146,6 +148,47 @@ check('finished lessons are stored, and rubbish is dropped', () => {
   const data = {}, store = /** @type {any} */ ({ getItem: (k) => data[k] ?? null, setItem: (k, v) => { data[k] = v; } }), known = (id) => LESSONS.some((l) => l.id === id);
   assert.deepEqual(saveLesson(saveLesson({}, 'path', store), 'flare', store), { path: true, flare: true }); assert.deepEqual(loadLessons(known, store), { path: true, flare: true });
   for (const [raw, want] of [['{"path":true,"nope":true,"flare":1}', { path: true }], ['x', {}], ['[]', {}], ['null', {}]]) { data['qubits.ldg.lessons.v1'] = raw; assert.deepEqual(loadLessons(known, store), want); }
+});
+
+console.log('Guide and glossary');
+const FIGURES = ['picture', 'papi', 'flare', 'crab'];
+check('glossary: unique terms, complete in both languages', () => {
+  assert.equal(TERM_BY_ID.size, GLOSSARY.length); assert.ok(GLOSSARY.length >= 40);
+  for (const g of GLOSSARY) { both(g.n, g.id); both(g.d, g.id); }
+  for (const id of ['vapp', 'vls', 'papi', 'flare', 'crab', 'autobrake', 'retard', 'toga', 'goAround', 'threshold']) assert.ok(TERM_BY_ID.has(id), id);
+  for (const l of ['es', 'en']) assert.equal(new Set(GLOSSARY.map((g) => g.n[l])).size, GLOSSARY.length, `repeated name, ${l}`);
+  return `${GLOSSARY.length} terms`;
+});
+check('guide: same shape in both languages, every term and lesson exists', () => {
+  assert.equal(new Set(GUIDE.map((s) => s.id)).size, GUIDE.length);
+  let refs = 0;
+  for (const s of GUIDE) {
+    both(s.title, s.id); if (s.lesson) assert.ok(lesson(s.lesson), `${s.id}: ${s.lesson}`);
+    assert.ok(s.blocks.length);
+    for (const b of s.blocks) {
+      if (b.fig) { assert.ok(FIGURES.includes(b.fig), b.fig); both(b.caption, `${s.id}.${b.fig}`); continue; }
+      const items = b.p ? [b.p] : b.list; assert.ok(items?.length, s.id);
+      for (const it of items) {
+        both(it, s.id); const [es, en] = [refsOf(it.es), refsOf(it.en)]; refs += es.length;
+        assert.deepEqual([...es].sort(), [...en].sort(), `${s.id}: ${it.en.slice(0, 40)}`);
+        for (const id of es) assert.ok(TERM_BY_ID.has(id), `${s.id}: ${id}`);
+        for (const l of ['es', 'en']) assert.ok(!/\[\[|\]\]|undefined|NaN/.test(it[l].replace(/\[\[\w+\|[^\]]+\]\]/g, '')), `${s.id}: broken mark in ${it[l]}`);
+      }
+    }
+  }
+  return `${GUIDE.length} sections, ${refs} terms explained in place`;
+});
+check('guide: its figures are the ones the simulator flies', () => {
+  const s = createInitialState(); applyScenario(s, 'final15', 1);
+  const f = GUIDE_FACTS, near = (v, want, by, what) => assert.ok(Math.abs(v - want) <= by, `${what}: ${v.toFixed(1)}, the guide says ${want}`);
+  near(s.speeds.vapp, f.vapp, 0.5, 'approach speed'); near(-s.vs, f.sink, 20, 'sink rate');
+  let over = null, path = [];
+  while (!s.touchdown && s.t < 100) { PILOTS.land(s); step(s, DT); if (!over && s.along >= 0) over = { wheels: s.radioAlt, eyes: wheelHeights(s).eye / 0.3048 }; path.push([s.along, s.radioAlt]); }
+  near(over.wheels, f.wheelsOverThresholdFt, 3, 'wheels over the threshold'); near(over.eyes, f.eyesOverThresholdFt, 3, 'eyes over the threshold');
+  near(wheelHeights(s).eye, f.eyesAtTouchdownM, 0.4, 'eyes at touchdown'); near(s.along, f.touchdownM, 40, 'touchdown point');
+  assert.ok(s.pitch >= f.pitchAtTouchdown[0] && s.pitch <= f.pitchAtTouchdown[1], `pitch ${s.pitch}`);
+  // The drawing of the flare follows the wheels of the demonstration.
+  for (const [along, ft] of f.flarePath) { const at = path.find((p) => p[0] >= along) ?? path.at(-1); near(at[1], ft, 4, `height at ${along} m`); }
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

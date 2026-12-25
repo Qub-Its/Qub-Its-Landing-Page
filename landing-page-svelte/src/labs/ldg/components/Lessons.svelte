@@ -4,8 +4,8 @@
   import { chooseLesson, demo, fly, session, setSlowTime } from '../lib/session.svelte.js';
   import { LESSONS, lessonById, LEVELS } from '../content/lessons.js';
   import { CONTROLS, keyCaps, padName } from '../content/controls.js';
-  /** @type {{ t: any, lang: 'es'|'en', coarse: boolean, onhelp: () => void }} */
-  let { t, lang, coarse, onhelp } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', coarse: boolean, onhelp: () => void, onguide: () => void }} */
+  let { t, lang, coarse, onhelp, onguide } = $props();
   const l = $derived(t.lessons), lesson = $derived(lessonById(session.lesson) ?? LESSONS[0]);
   const count = $derived(LESSONS.filter((x) => session.lessonsDone[x.id]).length);
   const rows = CONTROLS.flatMap((g) => g.rows);
@@ -38,6 +38,7 @@
 <div class="actions">
   <button type="button" onclick={demo}>{l.show}</button>
   <button type="button" onclick={onhelp}>{t.more}</button>
+  <button type="button" onclick={onguide}>{t.guide}</button>
 </div>
 
 <style>
