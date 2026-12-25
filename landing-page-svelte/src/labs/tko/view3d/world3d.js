@@ -1,8 +1,8 @@
 // WebGL world of the takeoff simulator: the only module of this lab that imports three.js, loaded with a dynamic import().
 // The drawing is shared (shared/three/cockpit-view.js and outdoor.js); here are the 737's deck and its displays.
 import {
-  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { runwayLayout } from '../../shared/world/runway.js';
 import { createCockpitView, createPainter } from '../../shared/three/cockpit-view.js';
@@ -13,8 +13,8 @@ import { createReplayScene } from '../../ldg/view3d/replay-scene.js';
 import { drawEngines, drawModePanel, drawPfdNd, H, LIGHTS_CROP, MODES_CROP, PANEL_H, PANEL_W, RTO_CROP, STANDBY_CROP, W } from './displays.js';
 
 const THREE = {
-  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4,
-  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
+  AlwaysStencilFunc, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, EqualStencilFunc, ExtrudeGeometry, Fog, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LatheGeometry, Matrix4,
+  Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Points, Quaternion, ReplaceStencilOp, Scene, ShaderMaterial, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Texture, Vector2, Vector3, Vector4, WebGLRenderer,
 };
 
 /**
@@ -26,7 +26,7 @@ export async function createWorldView(canvas, o) {
   /** The departure of the frame being drawn. */
   let route = /** @type {import('./displays.js').Nav|null} */ (null);
   let hidePlain = () => {};
-  const view = await createCockpitView(THREE, canvas, { ...o, runway: o.airport.runway, layout: runwayLayout(o.airport.runway), deck(sheet) {
+  const view = await createCockpitView(THREE, canvas, { ...o, runway: o.airport.runway, layout: runwayLayout(o.airport.runway), rich: true, deck(sheet) {
     const { runway } = o, pfdnd = sheet(W, H), eng = sheet(W, H), modes = sheet(PANEL_W, PANEL_H);
     const onRunway = (/** @type {(g: any, s: any, rw: any, nav: any) => void} */ draw) => (/** @type {any} */ g, /** @type {any} */ s) => draw(g, s, runway, route);
     const paint = createPainter([{ sheet: pfdnd, draw: onRunway(drawPfdNd) }], [{ sheet: eng, draw: drawEngines }, { sheet: modes, draw: onRunway(drawModePanel) }]);
@@ -55,7 +55,7 @@ export async function createWorldView(canvas, o) {
       if (!replay) return;
       const r = replay;
       r.group.visible = true;
-      view.renderExterior(rig, () => r.update(s, path));
+      view.renderExterior(rig, (px) => r.update(s, path, px));
       r.group.visible = false;
     },
   };

@@ -10,7 +10,7 @@ export const COL = { panel: lin(0x66757f), trim: lin(0x4d5a63), shield: lin(0x34
 
 /** Flat-shaded triangle collector. */
 export function buildDeckShape() {
-  const pos = [], col = [];
+  const pos = [], col = [], nor = [];
   let m = null;
   const put = (p) => (m ? m(p) : p);
   const light = (n, y, c) => {
@@ -24,7 +24,7 @@ export function buildDeckShape() {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     const N = n.map((x) => x / l), C = P.map((p, i) => light(N, p[1], c).map((x) => x * (shades ? shades[i] : 1)));
-    for (let i = 1; i + 1 < P.length; i++) for (const k of [0, i, i + 1]) { pos.push(...P[k]); col.push(...C[k]); }
+    for (let i = 1; i + 1 < P.length; i++) for (const k of [0, i, i + 1]) { pos.push(...P[k]); col.push(...C[k]); nor.push(...N); }
   };
   const api = {
     face,
@@ -43,7 +43,7 @@ export function buildDeckShape() {
       for (let k = 0; k + 1 < profile.length; k++) for (let i = 0; i < n; i++) face([p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)], c);
       const last = profile.length - 1; if (profile[last][0] > 0) face(Array.from({ length: n }, (_, i) => p(i, last)), c);
     },
-    pos, col,
+    pos, col, nor,
   };
   return api;
 }
@@ -104,13 +104,14 @@ export function bezel(s, { x, y, z, w, h, tilt = 0 }) {
 /** Texture sheet of the engraved text, px. */
 const SHEET = 512;
 
-/** The meshes of one deck, all added to `group`. @param {any} THREE @param {any} group */
-export function deckKit(THREE, group) {
-  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+/** The meshes of one deck, all added to `group`. @param {any} THREE @param {any} group @param {(material: any) => any} [finish] changes the material of the painted parts, which then get normals (see sunlit() in gloss.js) */
+export function deckKit(THREE, group, finish) {
+  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); finish?.(paint);
   /** @param {ReturnType<typeof buildDeckShape>} s @param {string} name */
   const mesh = (s, name) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.col), 3));
+    if (finish) geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(s.nor), 3));
     const o = new THREE.Mesh(geo, paint); o.name = name; o.frustumCulled = false; group.add(o);
     return o;
   };

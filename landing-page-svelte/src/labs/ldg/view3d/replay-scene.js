@@ -13,28 +13,32 @@ const A320 = {
   half: [[0, 18.5], [1.4, 17], [2, 14], [2, 2], [17.8, -6], [17.8, -7.6], [9, -6], [2, -5], [1.6, -12], [1.2, -14.5], [6, -17.6], [6, -18.7], [0.8, -17.6], [0, -18.8]],
 };
 
-/** One mesh per material for everything that does not move: the cabin windows alone are 86 meshes. @param {any} THREE @param {any} model */
+/** One mesh per material for what does not move, and the same inside each moving part: the cabin windows alone are 86 meshes. @param {any} THREE @param {any} model */
 export function bakeStatic(THREE, model) {
-  const moving = new Set(Object.values(model.userData.surfaces)), groups = new Map(), old = [];
+  const moving = new Set(Object.values(model.userData.surfaces)), empty = new THREE.BufferGeometry(), back = model.matrixWorld.clone();
   model.updateMatrixWorld(true);
-  const visit = (/** @type {any} */ o) => {
-    if (moving.has(o)) return;
-    if (o.isMesh) { if (!groups.has(o.material)) groups.set(o.material, []); groups.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld)); old.push(o); }
-    for (const c of o.children) visit(c);
-  };
-  visit(model);
-  for (const [material, list] of groups) {
-    const parts = list.map((/** @type {any} */ g) => (g.index ? g.toNonIndexed() : g)), geo = new THREE.BufferGeometry();
-    for (const name of ['position', 'normal']) {
-      const all = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].array.length, 0)); let at = 0;
-      for (const g of parts) { all.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
-      geo.setAttribute(name, new THREE.BufferAttribute(all, 3));
+  const bake = (/** @type {any} */ root) => {
+    const groups = new Map(), old = [], inner = []; back.copy(root.matrixWorld).invert();
+    const visit = (/** @type {any} */ o) => {
+      if (o !== root && moving.has(o)) { inner.push(o); return; }
+      if (o.isMesh && !(o === root && moving.has(o))) { if (!groups.has(o.material)) groups.set(o.material, []); groups.get(o.material).push(o.geometry.clone().applyMatrix4(o.matrixWorld).applyMatrix4(back)); old.push(o); }
+      for (const c of o.children) visit(c);
+    };
+    visit(root);
+    for (const [material, list] of groups) {
+      const parts = list.map((/** @type {any} */ g) => (g.index ? g.toNonIndexed() : g)), geo = new THREE.BufferGeometry();
+      for (const name of ['position', 'normal']) {
+        const all = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].array.length, 0)); let at = 0;
+        for (const g of parts) { all.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
+        geo.setAttribute(name, new THREE.BufferAttribute(all, 3));
+      }
+      const m = new THREE.Mesh(geo, material); m.name = 'static'; root.add(m);
     }
-    const m = new THREE.Mesh(geo, material); m.name = 'static'; model.add(m);
-  }
-  // The meshes keep their children (moving parts hang from the wing): they only stop drawing themselves.
-  const empty = new THREE.BufferGeometry();
-  for (const o of old) { o.geometry.dispose(); o.geometry = empty; if (!o.children.length) o.removeFromParent(); }
+    // The meshes keep their children (moving parts hang from the wing): they only stop drawing themselves.
+    for (const o of old) { o.geometry.dispose(); o.geometry = empty; if (!o.children.length) o.removeFromParent(); }
+    inner.forEach(bake);
+  };
+  bake(model);
   return model;
 }
 
@@ -81,7 +85,8 @@ export function createReplayScene(THREE, runway, sun, craft = A320) {
   const flown = new THREE.Mesh(new THREE.BufferGeometry(), material(0.85)), ideal = new THREE.Mesh(new THREE.BufferGeometry(), material(0.5));
   for (const m of [flown, ideal]) { m.frustumCulled = false; m.renderOrder = 2; group.add(m); }
   let times = /** @type {number[]} */ ([]), contacts = /** @type {any[]} */ ([]);
-  const controls = { aileron: 0, elevator: 0, flaps: 0, gear: true, extension: 1, spoilers: 0, reverse: 0, rudder: 0, compression: { n: 0, l: 0, r: 0 } };
+  const controls = { aileron: 0, elevator: 0, flaps: 0, gear: true, extension: 1, spoilers: 0, reverse: 0, rudder: 0, compression: { n: 0, l: 0, r: 0 }, fan: 0, rolled: 0, t: 0, landing: true, pxPerRad: /** @type {number|undefined} */ (undefined) };
+  let before = NaN;
 
   return {
     group,
@@ -95,12 +100,15 @@ export function createReplayScene(THREE, runway, sun, craft = A320) {
       flown.geometry.dispose(); flown.geometry = strip(r.path.map((p) => ({ ...p, h: Math.max(0.15, p.h), colour: sinkColour(p.vs) })), 1.6);
       ideal.geometry.dispose(); ideal.geometry = strip(r.line.map((p) => ({ ...p, h: Math.max(0.15, p.h), colour: [0.55, 0.85, 1] })), 0.8);
     },
-    /** @param {import('../lib/schema.js').LdgState} s @param {boolean} showPath */
-    update(s, showPath) {
+    /** @param {import('../lib/schema.js').LdgState} s @param {boolean} showPath @param {number} [pxPerRad] size of the picture, for the lamps */
+    update(s, showPath, pxPerRad) {
       body.position.set(s.x, s.h, -s.y); body.rotation.set(s.pitch * RAD, -s.hdg * RAD, -s.bank * RAD);
       const c = controls, f = Math.min(FLAPS.length - 2, Math.floor(s.flaps));
       c.aileron = s.stick.roll; c.elevator = s.stick.pitch; c.flaps = FLAPS[f] + (FLAPS[f + 1] - FLAPS[f]) * (s.flaps - f); c.gear = s.gear > 0.5; c.extension = s.gear; c.spoilers = s.spoilers; c.reverse = s.rev; c.rudder = s.rudder;
       c.compression.n = s.legs.n.c; c.compression.l = s.legs.l.c; c.compression.r = s.legs.r.c;
+      // Fans and wheels turn with the clock of the recording, also backwards. The fan is slower than the real one: at its speed it would seem to stand still.
+      const d = Math.abs(s.t - before) < 1 ? s.t - before : 0; before = s.t;
+      c.fan = (c.fan + d * s.n1 * 0.095) % (2 * Math.PI); if (s.wow.l || s.wow.r) c.rolled += d * s.gs * 0.514444; c.t = s.t; c.pxPerRad = pxPerRad;
       craft.set(model, c);
       const drop = Math.max(0, s.h - 2.3) / sun[1];
       shadow.position.set(s.x - sun[0] * drop, 0.03, -s.y - sun[2] * drop); shadow.rotation.y = -s.hdg * RAD; shadow.material.opacity = 0.45 * Math.max(0.25, 1 - s.h / 260);
