@@ -1,17 +1,9 @@
 // Levels 13 to 18: changes in flight. The aircraft does not move by itself: `setup` and `pre` place it on the route.
 import {S,plan,setAir,goAround,intercept,lookupFix,recMax,fuelCalc,isa} from '../engine.js'
-import {APPRS} from '../navdb.js'
-import {has,idx,wp,noDisco,initA,dep,arr,fuel,go} from './setup.js'
+import {has,idx,wp,noDisco,initA,dep,arr,fuel,go,holdAt,ilsOk,windIs,fly,p3,atis} from './setup.js'
 
 const L=(es,en)=>({es,en})
 const T=(h,m)=>h*60+m
-const p3=n=>String(n).padStart(3,'0')
-const atis=r=>({qnh:r.int(1003,1022),temp:r.int(18,33),wind:`${p3(r.int(70,130,10))}/${r.int(6,19)}`})
-const windIs=d=>S.perf.wind===d.wind.split('/').map((x,i)=>i?x.padStart(3,'0'):x+'°').join('/')
-const holdAt=id=>{ const h=S.fpln[idx(id)+1]; return h?.t==='hold'?h:null }
-const ils=()=>S.rad.ils?.id===APPRS[S.init.to]?.find(a=>a.n===S.arr.appr)?.ident
-/** In flight on the leg after `after`; does nothing when the plan no longer has that point. */
-const fly=o=>{ if(idx(o.after)>=0) setAir(o) }
 /** Cruise to KMIA with the route of the previous levels. */
 function cruise(o,{appr='ILS08R',star,via,zfw=61.2}={}){ initA(true); dep(); arr(appr,star,via); fuel(); S.fuel.zfw=zfw; setAir({phase:'CRZ',...o}); go('FPLN') }
 
@@ -69,7 +61,7 @@ export default [
     demo:'@clear @nodisco',ok:()=>S.init.to==='KFLL'&&noDisco()},
    {t:L('Introduce en PERF APPR el QNH, la temperatura y el viento de KFLL.','Enter the KFLL QNH, temperature and wind on PERF APPR.'),h:L('PERF, R6 dos veces. {qnh} → L1, {temp} → L2 y {wind} → L3.','PERF, R6 twice. {qnh} → L1, {temp} → L2 and {wind} → L3.'),
     w:L('Son datos de otro aeropuerto: hay que pedir su ATIS, no reutilizar el de Miami.','These belong to a different airport: you must get its ATIS, not reuse the one from Miami.'),
-    demo:"@clear PERF R6 R6 '{qnh} L1 '{temp} L2 '{wind} L3",ok:d=>S.init.to==='KFLL'&&S.perf.qnh===d.qnh&&S.perf.temp===d.temp&&windIs(d)},
+    demo:"@clear PERF R6 R6 '{qnh} L1 '{temp} L2 '{wind} L3",ok:d=>S.init.to==='KFLL'&&S.perf.qnh===d.qnh&&S.perf.temp===d.temp&&windIs(d.wind)},
    {t:L('Comprueba en FUEL PRED el EFOB en KFLL.','Check the EFOB at KFLL on FUEL PRED.'),h:L('Tecla FUEL PRED. MIN DEST FOB ahora solo incluye la reserva final, porque ya no hay alterno.','FUEL PRED key. MIN DEST FOB now only includes the final reserve, because there is no alternate any more.'),
     w:L('Al desviarte gastas la reserva que llevabas para eso. Si quedaras cerca del mínimo, el control debe saberlo.','Diverting uses the reserve you carried for it. If you were close to the minimum, ATC must know.'),
     demo:'@clear FUELPRED',ok:()=>S.init.to==='KFLL'&&S.page==='FUELPRED'}]},
@@ -153,7 +145,7 @@ export default [
     demo:'@clear SECFPLN L4',ok:d=>S.arr.appr===d.appr},
    {t:L('Comprueba que el ILS sintonizado ya es el de la nueva pista.','Check that the tuned ILS is now the one for the new runway.'),h:L('Tecla RAD NAV: identificador y curso.','RAD NAV key: identifier and course.'),
     w:L('Activar el plan arrastra todo lo que depende de él. Aun así se comprueba: es lo último que separa una pista de la otra.','Activating the plan brings along everything that depends on it. You still check it: it is the last thing that separates one runway from the other.'),
-    demo:'@clear RADNAV',ok:d=>S.page==='RADNAV'&&S.arr.appr===d.appr&&ils()}]},
+    demo:'@clear RADNAV',ok:d=>S.page==='RADNAV'&&S.arr.appr===d.appr&&ilsOk()}]},
 
  {id:'go-around',group:'air',
   data:{acc:2000,appr:'ILS09',qnh:1011,wind:'080/18'},
@@ -181,7 +173,7 @@ export default [
     demo:'@clear PERF L6 L6',ok:()=>S.air?.phase==='APPR'},
    {t:L('Actualiza QNH y viento con los datos nuevos.','Update QNH and wind with the new data.'),h:L('En PERF APPR: {qnh} → L1 y {wind} → L3.','On PERF APPR: {qnh} → L1 and {wind} → L3.'),
     w:L('En los minutos que tarda la vuelta, el viento puede haber cambiado, y con él la VAPP.','In the minutes it takes to come round, the wind may have changed, and VAPP with it.'),
-    demo:"@clear PERF '{qnh} L1 '{wind} L3",ok:d=>S.perf.qnh===d.qnh&&windIs(d)},
+    demo:"@clear PERF '{qnh} L1 '{wind} L3",ok:d=>S.perf.qnh===d.qnh&&windIs(d.wind)},
    {t:L('Decide si hay combustible para este intento: mira FUEL PRED.','Decide whether there is fuel for this attempt: look at FUEL PRED.'),h:L('Tecla FUEL PRED: EFOB en KMIA y en KFLL frente a MIN DEST FOB.','FUEL PRED key: EFOB at KMIA and KFLL against MIN DEST FOB.'),
     w:L('Esta vuelta cuesta unas 0.8 toneladas. Conviene decidir ahora qué harás si tampoco puedes aterrizar esta vez.','This circuit costs about 0.8 tonnes. Decide now what you will do if you cannot land this time either.'),
     demo:'@clear FUELPRED',ok:()=>S.page==='FUELPRED'}]}

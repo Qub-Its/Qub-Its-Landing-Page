@@ -1,6 +1,11 @@
 // Interface text, English overrides of the page help and the key help of the MCDU trainer.
 export const UIS={
  es:{sheet:'Hoja de datos',showMe:'Muéstrame',stopDemo:'Detener',solo:'Repetir sin pistas',soloTag:'Sin pistas',soloClean:'Sin pistas y sin errores. ¡Muy bien!',soloErrors:n=>`Completado sin pistas, con ${n} ${n===1?'mensaje':'mensajes'} de error. Repítelo hasta que salga limpio.`,soloBadge:'Completado sin pistas ni errores',
+  check:'Comprobar',fixIt:'Corregir por mí y seguir',failed:n=>n===1?'Un dato no coincide con lo que te pidieron:':`${n} datos no coinciden con lo que te pidieron:`,phaseOf:(i,n)=>`Fase ${i}/${n}`,phase:n=>`Fase ${n}`,ofItems:(r,t)=>`${r} de ${t}`,
+  gradeText:(ok,p)=>ok?'sobre 100. Aprobado.':`sobre 100. Se aprueba con ${p}.`,gradeData:(r,t)=>`Datos correctos en la primera comprobación: ${r} de ${t}`,gradeErrors:(n,l)=>`Mensajes de error: ${n} (−${l})`,gradeHints:(n,l)=>`Pistas: ${n} (−${l})`,byPhase:'Ver por fase',
+  again:'Volar otra vez con otros datos',otherData:'Volar con otros datos',loadError:'No se pudo cargar el vuelo. Comprueba la conexión.',coldNote:'El vuelo empieza con el MCDU en frío.',
+  gradeNote:(p,e,m,h)=>`Recibes autorizaciones y hojas, sin que se te diga qué tecla pulsar. Carga los datos y pulsa Comprobar. Cuenta lo correcto a la primera; cada mensaje de error resta ${e} (hasta ${m}) y cada pista ${h}. «Muéstrame» deja la fase en cero. Se aprueba con ${p}.`,
+  askQ:'¿Qué significa?',askNo:'No es eso. Prueba otra vez.',
   soloNote:'«Repetir sin pistas» cambia los datos y oculta las ayudas.',resume:n=>`Seguir en la tarea ${n}`,fromStart:'Desde el principio',
   lvl:n=>`Nivel ${n}`,lvlDone:n=>`Nivel ${n} completado`,taskDone:'✓ Tarea completada',mcduReset:'MCDU reiniciado',
   free:'Modo libre',pickEx:'Elegir un ejercicio',freeTask:'Explora el MCDU a tu ritmo. Empieza con MCDU MENU → L1, o con INIT.',
@@ -14,6 +19,11 @@ export const UIS={
   noFn:'Sin función en esta página.',lskName:(side,n)=>`LSK ${side==='L'?'izquierdo':'derecho'} ${n}`,thisPage:'Esta página',
   toInitB:'Pasa a INIT B.',toInitA:'Vuelve a INIT A.',scrollList:'Desplazan la lista.',slash:'Barra',why:'¿Por qué?',hideWhy:'Ocultar por qué',terms:(n,t)=>n===t?`${t} términos`:`${n} de ${t} términos`},
  en:{sheet:'Data sheet',showMe:'Show me',stopDemo:'Stop',solo:'Repeat without hints',soloTag:'No hints',soloClean:'No hints and no errors. Well done!',soloErrors:n=>`Completed without hints, with ${n} error ${n===1?'message':'messages'}. Repeat it until it comes out clean.`,soloBadge:'Completed without hints or errors',
+  check:'Check',fixIt:'Fix it for me and go on',failed:n=>n===1?'One entry does not match what you were asked for:':`${n} entries do not match what you were asked for:`,phaseOf:(i,n)=>`Phase ${i}/${n}`,phase:n=>`Phase ${n}`,ofItems:(r,t)=>`${r} of ${t}`,
+  gradeText:(ok,p)=>ok?'out of 100. Passed.':`out of 100. The pass mark is ${p}.`,gradeData:(r,t)=>`Correct entries on the first check: ${r} of ${t}`,gradeErrors:(n,l)=>`Error messages: ${n} (−${l})`,gradeHints:(n,l)=>`Hints: ${n} (−${l})`,byPhase:'See by phase',
+  again:'Fly again with other data',otherData:'Fly with other data',loadError:'The flight could not be loaded. Check your connection.',coldNote:'The flight starts with a cold MCDU.',
+  gradeNote:(p,e,m,h)=>`You get clearances and sheets, without being told which key to press. Enter the data and press Check. What is right the first time counts; each error message takes off ${e} (up to ${m}) and each hint ${h}. “Show me” scores zero for that phase. The pass mark is ${p}.`,
+  askQ:'What does it mean?',askNo:'Not that one. Try again.',
   soloNote:'“Repeat without hints” changes the data and hides the help.',resume:n=>`Continue at task ${n}`,fromStart:'From the start',
   lvl:n=>`Level ${n}`,lvlDone:n=>`Level ${n} complete`,taskDone:'✓ Task complete',mcduReset:'MCDU reset',
   free:'Free mode',pickEx:'Pick an exercise',freeTask:'Explore the MCDU at your own pace. Start with MCDU MENU → L1, or with INIT.',
@@ -94,6 +104,11 @@ export const STATIC_EN={
           <li><code>STEP ABOVE MAX FL</code><span>The aircraft is too heavy for that level.</span></li>
           <li><code>STEP DELETED</code><span>A level change was deleted because its waypoint is no longer in the plan.</span></li>
           <li><code>DELETING OFFSET</code><span>The direct cancelled the offset.</span></li>
+          <li><code>DEST EFOB BELOW MIN</code><span>You are predicted to arrive with less than the minimum fuel.</span></li>
+          <li><code>LAT DISCONT AHEAD</code><span>In a few seconds you reach a discontinuity.</span></li>
+          <li><code>RWY/LS MISMATCH</code><span>The ILS tuned is not the one for the runway in the plan.</span></li>
+          <li><code>STEP AHEAD</code><span>You are near a programmed level change.</span></li>
+          <li><code>GPS PRIMARY LOST</code><span>The position no longer uses GPS.</span></li>
           <li><code>ENTER DEST DATA</code><span>Destination QNH, temperature and wind are missing.</span></li>
           <li><code>V1/VR/V2 DISAGREE</code><span>The speeds do not satisfy V1 ≤ VR ≤ V2.</span></li>
         </ul>`,
@@ -178,7 +193,7 @@ export const HELP_EN={
  RADNAV:{d:'Radio navaid tuning. Type the identifier or the frequency. Large text = manual pilot tuning; small text = automatic FMGC tuning.',
   L1:'VOR1/FREQ: identifier (MIA) or frequency (115.90). Range 108.00–117.95.',R1:'FREQ/VOR2: same as VOR1. E.g. 113.30.',
   L2:'CRS VOR1: selected course, 0–360.',R2:'CRS VOR2.',
-  L3:'ILS/FREQ: identifier (IMIA) or frequency (108.10–111.95). Tuned automatically when you pick an ILS approach.',L4:'CRS ILS: localizer course.',
+  L3:'ILS/FREQ: identifier (IMIA) or frequency (108.10–111.95). Tuned automatically when you pick an ILS approach. CLR removes a manual tuning and goes back to automatic.',L4:'CRS ILS: localizer course.',
   L5:'ADF1/FREQ: NDB frequency in kHz (190–1750).',R5:'FREQ/ADF2.'},
  SEC:{d:'Secondary plan index: a copy of the active plan to prepare alternatives without touching it.',L1:'<COPY ACTIVE: copies the active plan to the secondary.',R1:'SEC F-PLN>: opens the secondary plan to review or change it.',L2:'<SWAP ACTIVE: swaps active and secondary.',R2:'PERF>: performance data of the secondary plan.',L3:'<DELETE SEC: deletes the secondary plan.',L4:'*ACTIVATE SEC: the secondary plan becomes the active one.'},
  HOLD:{d:'Holding pattern at a waypoint. The FMGC proposes one (COMPUTED) and you match it to the clearance. Every turn starts at the fix; the course is the inbound one.',

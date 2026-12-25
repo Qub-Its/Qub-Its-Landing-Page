@@ -53,7 +53,7 @@ const grab=()=>Object.fromEntries(SEC_FIELDS.map(k=>[k,S[k]]));
 function enterSec(){ const s=S.sec; S.act=grab(); S.sec={}; Object.assign(S,s,{scroll:0}); }
 function leaveSec(){ if(!S.act) return; S.sec={...grab(),tmpy:null}; Object.assign(S,S.act); S.act=null; }
 /** Runs `fn` with the active plan in place, also while the secondary is being edited. */
-export function onActive(fn){ if(!S.act) return fn(); leaveSec(); try{ return fn(); } finally{ const {scroll}=S.sec; enterSec(); S.scroll=scroll; } }
+export function onActive(fn){ if(!S.act) return fn(); leaveSec(); try{ return fn(); } finally{ if(S.sec){ const {scroll}=S.sec; enterSec(); S.scroll=scroll; } } }
 
 export function setFromTo(from,to,w){
   const i=S.init; i.from=from; i.to=to; i.coRte=null;
@@ -708,6 +708,8 @@ P.FUELPRED={name:'FUEL PRED',
    put(12,0,ok?`${fc.extra.toFixed(1)}/${fc.extra>0?hhmm(fc.extraMin):'0000'}`:'---.-/----',ok?(fc.extra<0?'a':'g'):'w'); }};
 
 /* ---------- RAD NAV ---------- */
+/** Back to automatic tuning: the ILS of the approach in the plan, or none. */
+function autoIls(){ const a=(APPRS[S.init.to]||[]).find(x=>x.n===S.arr.appr), on=!!a?.ident; Object.assign(S.rad,{ils:on?{id:a.ident,f:a.f}:null,ilsCrs:on?a.crs:null,ilsAuto:on}); }
 function navEntry(v,type){
   if(/^\d{3}(\.\d{1,2})?$/.test(v)){ const f=+v; const [lo,hi]=type==='VOR'?[108,117.95]:[108.1,111.95]; if(f<lo||f>hi) return 'ENTRY OUT OF RANGE'; const fs=f.toFixed(2);
     if(type==='VOR'){ const e=Object.entries(NAV).find(([,n])=>n.f===fs); return {id:e?e[0]:'',f:fs}; } const a=ILS_LIST.find(x=>x.f===fs); return {id:a?a.ident:'',f:fs,crs:a?a.crs:null}; }
@@ -721,7 +723,7 @@ P.RADNAV={name:'RAD NAV',
  help:{d:'Sintonía de radioayudas. Escribe el identificador o la frecuencia. Texto grande = sintonía manual del piloto; texto pequeño = sintonía automática del FMGC.',
    L1:'VOR1/FREQ: identificador (MIA) o frecuencia (115.90). Rango 108.00–117.95.',R1:'FREQ/VOR2: igual que VOR1. Ej.: 113.30.',
    L2:'CRS VOR1: curso seleccionado, 0–360.',R2:'CRS VOR2.',
-   L3:'ILS/FREQ: identificador (IMIA) o frecuencia (108.10–111.95). Se sintoniza solo al elegir una aproximación ILS.',L4:'CRS ILS: curso del localizador.',
+   L3:'ILS/FREQ: identificador (IMIA) o frecuencia (108.10–111.95). Se sintoniza solo al elegir una aproximación ILS. CLR quita una sintonía manual y vuelve a la automática.',L4:'CRS ILS: curso del localizador.',
    L5:'ADF1/FREQ: frecuencia NDB en kHz (190–1750).',R5:'FREQ/ADF2.'},
  render(){ const r=S.rad;
    putC(0,'RADIO NAV');
@@ -735,7 +737,7 @@ P.RADNAV={name:'RAD NAV',
    put(9,0,'ADF1/FREQ','w',1); putR(9,'FREQ/ADF2','w',1);
    put(10,0,r.adf1?`---/${r.adf1}`:'[ ]/[   . ]','c'); putR(10,r.adf2?`${r.adf2}/---`:'[   . ]/[ ]','c'); },
  lsk:{L1:vorEntry('vor1'),R1:vorEntry('vor2'),L2:crsEntry('crs1'),R2:crsEntry('crs2'),
-  L3(v){ if(!v) return; if(v==='CLR'){ S.rad.ils=null; S.rad.ilsCrs=null; S.rad.ilsAuto=false; use(); return; } const r=navEntry(v,'ILS'); if(typeof r==='string') return r; S.rad.ils={id:r.id,f:r.f}; if(r.crs!=null) S.rad.ilsCrs=r.crs; S.rad.ilsAuto=false; use(); },
+  L3(v){ if(!v) return; if(v==='CLR'){ autoIls(); use(); return; } const r=navEntry(v,'ILS'); if(typeof r==='string') return r; S.rad.ils={id:r.id,f:r.f}; if(r.crs!=null) S.rad.ilsCrs=r.crs; S.rad.ilsAuto=false; use(); },
   L4:crsEntry('ilsCrs'),L5:adfEntry('adf1'),R5:adfEntry('adf2')}};
 
 /* ---------- SEC / ATC ---------- */

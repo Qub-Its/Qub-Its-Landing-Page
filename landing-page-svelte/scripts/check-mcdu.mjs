@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import * as m from '../src/labs/mcdu/engine.js';
 import { play, parse, expand, press } from '../src/labs/mcdu/demo.js';
-import { LEVELS, fill, rng } from '../src/labs/mcdu/levels.js';
+import { LEVELS, fill, rng, taskOf, count, loadLevel } from '../src/labs/mcdu/levels.js';
+import { POOLS } from '../src/labs/mcdu/levels/judge.js';
+import { grade } from '../src/labs/mcdu/score.js';
 import { HELP_EN, KEY_HELP, KEY_HELP_EN } from '../src/labs/mcdu/i18n.js';
 import { GLOSSES } from '../src/labs/mcdu/glossary.js';
 import * as db from '../src/labs/mcdu/navdb.js';
@@ -131,11 +133,12 @@ check('approach phase asks twice; the go-around strings another approach', () =>
 const langs = ['es', 'en'];
 function solve(L, d) {
   m.reset(); L.setup(d);
-  L.tasks.forEach((T, i) => {
+  L.tasks.forEach((_, i) => {
+    const T = taskOf(L, i, d);
     if (T.pre) m.onActive(() => T.pre(d)); // the aircraft moves on
     screen(); const at = `${L.id} task ${i + 1}`;
     // The first task of a level must not be solved before touching anything.
-    if (i === 0) assert.ok(!ok(T, d), `${at}: already solved at the start`);
+    if (i === 0 || L.graded) assert.ok(!ok(T, d), `${at}: already solved at the start`);
     const snap = m.snapshot();
     if (ok(T, d)) return; // a previous demonstration already covered it
     run(fill(T.demo, d)); assert.ok(ok(T, d), `${at}: the demonstration does not solve it (page ${m.S.page}, message ${m.S.msg?.t})`);
@@ -145,15 +148,40 @@ function solve(L, d) {
   });
 }
 for (const L of LEVELS) {
+  await loadLevel(L);
+  if (L.graded) check(`flight ${L.id}: number of phases, and names of the entries in both languages`, () => {
+    assert.equal(L.tasks.length, count(L));
+    for (const T of L.tasks) for (const i of T.items) for (const l of langs) assert.ok(i.n[l] && !/[{}]/.test(fill(i.n[l], L.data)), i.n.es);
+  });
   check(`level ${L.id}: its demonstrations solve it`, () => solve(L, L.data || {}));
   if (L.vary) check(`level ${L.id}: also with 40 sets of varied data`, () => { for (let s = 1; s <= 40; s++) { const d = L.vary(rng(s * 7919)); assert.deepEqual(Object.keys(d).sort(), Object.keys(L.data).sort(), 'same keys'); solve(L, d); } });
   check(`level ${L.id}: texts in both languages, every {placeholder} filled`, () => {
-    const texts = [L.name, L.intro, ...L.tasks.flatMap((T) => [T.t, T.h, T.w])];
+    const texts = [L.name, L.intro, ...L.tasks.flatMap((_, i) => { const T = taskOf(L, i, L.data); return [T.t, T.h, T.w]; })];
     for (const x of texts) for (const l of langs) { assert.ok(x[l]?.trim(), JSON.stringify(x)); assert.ok(!/[{}]/.test(fill(x[l], L.data)), x[l]); }
-    for (const T of L.tasks) assert.ok(!/[{}]/.test(fill(T.demo, L.data)), T.demo);
-    for (const [k, v] of L.sheet ? L.sheet(L.data) : []) { assert.ok(typeof k === 'string' || (k.es && k.en)); assert.ok(!/undefined|NaN/.test(typeof v === 'object' ? v.es + v.en : v), String(v)); }
+    L.tasks.forEach((_, i) => { const T = taskOf(L, i, L.data); assert.ok(!/[{}]/.test(fill(T.demo, L.data)), T.demo); });
+    const sheets = [L, ...L.tasks.map((_, i) => taskOf(L, i, L.data))].flatMap((x) => (x.sheet ? x.sheet(L.data) : []));
+    for (const [k, v] of sheets) { assert.ok(typeof k === 'string' || (k.es && k.en)); assert.ok(!/undefined|NaN/.test(typeof v === 'object' ? v.es + v.en : v), String(v)); }
   });
 }
+check('pools: every case is solved by its demonstration, and every question has a valid answer', () => {
+  for (const [name, id] of [['FAULTS', 'find-error'], ['MESSAGES', 'messages']]) for (const c of Object.keys(POOLS[name])) {
+    const L = LEVELS.find((l) => l.id === id), T = POOLS[name][c];
+    for (let s = 1; s <= 15; s++) solve({ ...L, tasks: [T] }, L.vary(rng(s * 104729)));
+    if (name === 'MESSAGES') { assert.ok(T.ask.opts.length === 3 && T.ask.opts[T.ask.a], c); for (const o of T.ask.opts) assert.ok(o.es && o.en); m.reset(); T.pre(L.data); assert.ok(T.t.es.includes(m.S.msg.t), c); }
+  }
+});
+check('message DEST EFOB BELOW MIN: true with the wrong wind, solved with the right one', () => {
+  const L = LEVELS.find((l) => l.id === 'messages');
+  for (let s = 1; s <= 15; s++) { const d = L.vary(rng(s)); m.reset(); POOLS.MESSAGES.efob.pre(d); assert.ok(m.fuelCalc().extra < 0); run(fill(POOLS.MESSAGES.efob.demo, d)); assert.ok(m.fuelCalc().extra > 0); }
+});
+check('flights: the fuel on board is enough for the planned route and at every point in the air', () => {
+  for (const L of LEVELS.filter((l) => l.graded)) for (let s = 0; s <= 20; s++) { const d = s ? L.vary(rng(s * 31)) : L.data; m.reset(); L.setup(d);
+    L.tasks.forEach((T, i) => { T.pre?.(d); run(fill(T.demo, d)); const f = m.fuelCalc(); if (i >= 2) assert.ok(f.extra > 0, `${L.id} phase ${i + 1} set ${s}: extra ${f.extra}`); }); }
+});
+check('grade: data on the first check, less error messages and hints', () => {
+  const r = [{ right: 4, total: 5 }, { right: 5, total: 5 }];
+  assert.equal(grade({ results: r }).score, 90); assert.equal(grade({ results: r, errors: 2, hints: 1 }).score, 83); assert.equal(grade({ results: r, errors: 99 }).score, 70); assert.equal(grade({ results: [{ right: 0, total: 5 }], hints: 4 }).score, 0);
+});
 check('exercise ids are unique', () => assert.equal(new Set(LEVELS.map((l) => l.id)).size, LEVELS.length));
 
 // --- help ---

@@ -1,12 +1,10 @@
 // Levels 8 to 12: a whole cockpit preparation, airways and arrival, vertical constraints, runway change, descent preparation.
 import {S,predict,setAir,aal1500,plan} from '../engine.js'
-import {APPRS} from '../navdb.js'
-import {has,idx,wp,noDisco,initA,dep,arr,fuel,takeoff,go} from './setup.js'
+import {has,idx,wp,noDisco,initA,dep,arr,fuel,takeoff,go,ilsOk} from './setup.js'
 
 const L=(es,en)=>({es,en})
 const missed=id=>predict(S.fpln)?.[idx(id)]?.miss
 const speeds=r=>{ const v1=r.int(128,144); return {v1,vr:v1+r.int(1,4),v2:v1+r.int(5,8),flex:r.int(44,60)} }
-const ilsTuned=()=>{ const a=APPRS[S.init.to]?.find(x=>x.n===S.arr.appr); return !!a?.ident&&S.rad.ils?.id===a.ident }
 
 export default [
  {id:'full-prep',group:'prep',
@@ -159,7 +157,7 @@ export default [
     demo:'@clear FPLN L6 L1 L1 @pick:{appr} @pick:{star} @pick:HOMES R6',ok:d=>S.arr.appr===d.appr&&S.arr.star===d.star&&S.arr.via==='HOMES'},
    {t:L('Comprueba en RAD NAV que el ILS sintonizado es el de la nueva pista.','Check on RAD NAV that the tuned ILS is the one for the new runway.'),h:L('Tecla RAD NAV. Mira el identificador y el curso del ILS.','RAD NAV key. Look at the ILS identifier and course.'),
     w:L('Seguir el localizador de otra pista es un error grave. El identificador y el curso deben coincidir con la carta.','Following another runway\'s localizer is a serious error. The identifier and course must match the chart.'),
-    demo:'@clear RADNAV',ok:()=>S.page==='RADNAV'&&ilsTuned()},
+    demo:'@clear RADNAV',ok:()=>S.page==='RADNAV'&&ilsOk()},
    {t:L('PERF APPR: introduce QNH, temperatura y viento del ATIS.','PERF APPR: enter QNH, temperature and wind from the ATIS.'),h:L('PERF abre la página de crucero: R6 dos veces hasta APPR. {qnh} → L1, {temp} → L2 y {wind} → L3.','PERF opens the cruise page: R6 twice to reach APPR. {qnh} → L1, {temp} → L2 and {wind} → L3.'),
     w:L('El mensaje ENTER DEST DATA pedía justo esto: aparece cerca del destino cuando faltan estos datos.','This is exactly what the ENTER DEST DATA message asked for: it appears near the destination when these entries are missing.'),
     demo:"@clear PERF R6 R6 '{qnh} L1 '{temp} L2 '{wind} L3",ok:d=>S.perf.qnh===d.qnh&&S.perf.temp===d.temp&&S.perf.wind===d.wind.split('/')[0]+'°/'+d.wind.split('/')[1].padStart(3,'0')},

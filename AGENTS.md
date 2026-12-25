@@ -65,6 +65,7 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 - `setAir()` places the aircraft in flight; then position, time and fuel count from `S.air`.
 - Secondary plan: while it is edited, `S` holds the secondary and `S.act` the active one (`enterSec`/`leaveSec`), so every page works on both. Read the active plan through `onActive(fn)`.
 - A task may have `pre(d)`: it runs when the task starts and moves the aircraft. `pages-air.js` (HOLD, WIND, STEP ALTS) and `engine.js` import each other: use the engine there only inside functions.
+- `levels/judge.js` (find the error, messages) picks its cases from pools with `{ of(d) }`; always read a task through `taskOf()`. Graded flights: list in `flight-list.js`, content in `flights.js` (lazy, `loadLevel()`), marks in `score.js`. Their phases have `items` and only advance with Check.
 - Progress: `localStorage` `qubits.mcdu.progress.v1` (`progress.js`).
 - Check: `node scripts/check-mcdu.mjs` (model, every level solved by its demos with standard and varied data, texts in both languages).
 

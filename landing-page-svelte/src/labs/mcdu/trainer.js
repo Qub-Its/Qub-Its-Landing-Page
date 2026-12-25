@@ -5,7 +5,8 @@ import {S,E,P,SC,BX,draw,onActive,put,plan,clone,reset,restore,snapshot,lsk,key,
 import {AP,APPRS} from './navdb.js'
 import {UIS,KEY_HELP,KEY_EX,STATIC_EN,HELP_EN,KEY_HELP_EN,KEY_EX_EN} from './i18n.js'
 import {GLOSSES} from './glossary.js'
-import {LEVELS,GROUPS,fill,rng} from './levels.js'
+import {LEVELS,GROUPS,fill,rng,taskOf,count,loadLevel} from './levels.js'
+import {grade,PASS,PER_ERROR,MAX_ERRORS,PER_HINT} from './score.js'
 import {parse,expand,press,play} from './demo.js'
 import {holdNm} from './pages-air.js'
 import * as store from './progress.js'
@@ -105,35 +106,39 @@ function hl(k,on){ let sel=null; if(/^[LR]\d$/.test(k)) sel=`[data-lsk="${k}"]`;
 /* =========================================================
    EXERCISES
    ========================================================= */
-// run: the exercise being done. {i: level, at: task, d: data, solo: without hints, errors, helped, snap: state at the start of the task}
+// run: the exercise being done. {i: level, at: task, d: data, solo: without hints, errors, helped, snap: state at the start of the task,
+// answered: the question about the message; in graded flights, results: [{right,total}], failed: names of the entries that did not match, hints}
 let run=null, viewing=0, hintOpen=false, whyOpen=false;
 const tx=o=>typeof o==='object'&&o?o[LANG]:String(o);
 const T=o=>gloss(fill(tx(o),run?.d));
 const best=store.load();
 const lv=()=>run&&LEVELS[run.i];
+const cur=()=>taskOf(lv(),run.at,run.d);
 
-function startLevel(i,{solo=false,at=0}={}){
-  stopDemo(); const L=LEVELS[i], d=solo&&L.vary?L.vary(rng(Date.now()%2147483647)):L.data||{};
+async function startLevel(i,{solo=false,at=0}={}){
+  stopDemo(); const L=LEVELS[i]; if(L.graded&&!L.tasks) try{ await loadLevel(L); }catch{ toast(UI.loadError,true); return; }
+  const d=solo&&L.vary?L.vary(rng(Date.now()%2147483647)):L.data||{};
   reset({explain:S.explain,brt:S.brt}); L.setup(d);
-  run={i,at:0,d,solo,errors:0,helped:false,snap:snapshot()}; viewing=i; hintOpen=whyOpen=false; lastHelpPage=null;
+  run={i,at:-1,d,solo,errors:0,helped:false,hints:0,results:[]}; nextTask(); run.snap=snapshot(); viewing=i; hintOpen=whyOpen=false; lastHelpPage=null;
   while(run.at<at) solveNow();
   after(); renderLevels(); toast(`${UI.lvl(i+1)}: ${tx(L.name)}`,true);
   if(window.matchMedia('(max-width: 980px)').matches){ closePanel(); document.getElementById('taskbar').scrollIntoView({block:'start'}); }
 }
 /** Solves the current task silently, from the state in which it began. */
-function solveNow(){ const L=lv(); restoreTask(); play(fill(L.tasks[run.at].demo,run.d)); nextTask(); run.snap=snapshot(); }
+function solveNow(){ restoreTask(); play(fill(cur().demo,run.d)); nextTask(); run.snap=snapshot(); }
 /** One task further; `pre` moves the aircraft to where the next one starts. */
-function nextTask(){ const T=lv().tasks[++run.at]; if(T?.pre) onActive(()=>T.pre(run.d)); }
+function nextTask(){ run.at++; run.answered=false; run.failed=run.wrong=null; const T=cur(); if(T?.pre) onActive(()=>T.pre(run.d)); }
 function restoreTask(){ const {explain,brt}=S; restore(run.snap); S.explain=explain; S.brt=brt; }
-function countError(){ if(run&&!demoing&&E.error&&run.at<lv().tasks.length) run.errors++; }
+function countError(){ if(run&&!demoing&&E.error&&run.at<count(lv())) run.errors++; }
 function checkTasks(){
-  if(!run||demoing) return; const L=lv(), n=L.tasks.length; let adv=false;
-  while(run.at<n&&onActive(()=>L.tasks[run.at].ok(run.d))){ nextTask(); adv=true; }
+  if(!run||demoing||lv().graded) return; const n=count(lv()); let adv=false;
+  while(run.at<n&&(!cur().ask||run.answered)&&onActive(()=>cur().ok(run.d))){ nextTask(); adv=true; }
   if(adv) advanced();
 }
 function advanced(){
   const L=lv(), n=L.tasks.length, end=run.at===n; run.snap=snapshot(); hintOpen=whyOpen=false;
-  store.save(best,L.id,run.at,end&&run.solo&&!run.errors); toast(end?UI.lvlDone(run.i+1):UI.taskDone); renderLevels();
+  if(!L.graded) store.save(best,L.id,run.at,end&&run.solo&&!run.errors); else if(end) store.save(best,L.id,n,false,grade(run).score);
+  toast(end?UI.lvlDone(run.i+1):UI.taskDone); renderLevels();
   document.dispatchEvent(new CustomEvent('mcdu:task-complete'));
 }
 
@@ -141,8 +146,8 @@ function advanced(){
 let demoT=null;
 function stopDemo(){ clearTimeout(demoT); if(demoing){ demoing=false; document.body.classList.remove('demoing'); } }
 function showMe(){
-  if(!run||demoing||S.explain) return; restoreTask(); demoing=true; run.helped=true; document.body.classList.add('demoing');
-  const toks=parse(fill(lv().tasks[run.at].demo,run.d)); let q=[];
+  if(!run||demoing||S.explain) return; restoreTask(); demoing=true; run.helped=true; run.answered=true; if(lv().graded) shown(); document.body.classList.add('demoing');
+  const toks=parse(fill(cur().demo,run.d)); let q=[];
   if(window.matchMedia('(max-width: 980px)').matches){ closePanel(); document.getElementById('taskbar').scrollIntoView({block:'start'}); }
   const step=()=>{
     while(!q.length&&toks.length) q=expand(toks.shift());
@@ -153,7 +158,23 @@ function showMe(){
   };
   after(); demoT=setTimeout(step,500);
 }
-function skipTask(){ stopDemo(); run.helped=true; solveNow(); advanced(); after(); }
+function skipTask(){ stopDemo(); run.helped=true; if(lv().graded) shown(); solveNow(); advanced(); after(); }
+
+/* Graded flights: nothing advances by itself. Check compares every entry of the phase; only the first one counts. */
+const items=()=>cur().items;
+const shown=()=>{ run.results[run.at]??={right:0,total:items().length}; };
+function checkPhase(){
+  const bad=onActive(()=>items().filter(x=>!x.ok(run.d))); run.results[run.at]??={right:items().length-bad.length,total:items().length};
+  if(bad.length){ run.failed=bad.map(x=>x.n); renderTaskbar(); renderLevels(); return; }
+  nextTask(); advanced(); after();
+}
+/** The question about the message: a wrong answer counts as an error. */
+function answer(k){ const ok=k===cur().ask.a; if(ok){ run.answered=true; run.wrong=null; } else { run.errors++; run.wrong=k; } after(); renderLevels(); }
+const pts=n=>n.toFixed(n%1?1:0);
+function gradeHtml(){
+  const g=grade(run), rows=run.results.map((r,i)=>`<li>${UI.phase(i+1)}: ${UI.ofItems(r.right,r.total)}</li>`).join('');
+  return `<div class="grade ${g.score>=PASS?'pass':'fail'}"><b>${g.score}</b><span>${UI.gradeText(g.score>=PASS,PASS)}</span></div><ul class="grade-rows"><li>${UI.gradeData(g.right,g.total)}</li><li>${UI.gradeErrors(run.errors,g.lost.errors)}</li><li>${UI.gradeHints(run.hints,g.lost.hints)}</li></ul><details class="sheet"><summary>${UI.byPhase}</summary><ul class="grade-rows">${rows}</ul></details>`;
+}
 
 /* Plain-data copy of the visible flight plan for the 3D map tab (fpln3d/tab.js), sent after every interaction. */
 function planSnapshot(){
@@ -167,22 +188,26 @@ function after(){ checkTasks(); render(); syncTip(); publishPlan(); }
 
 const tb=document.getElementById('taskbar');
 let sheetOpen=true;
-const sheetHtml=()=>{ const L=lv(); if(!L.sheet) return ''; const rows=L.sheet(run.d).map(([k,v])=>`<div><dt>${escText(tx(k))}</dt><dd>${escText(tx(v))}</dd></div>`).join('');
+const sheetHtml=()=>{ const f=cur().sheet||lv().sheet; if(!f) return ''; const rows=f(run.d).map(([k,v])=>`<div><dt>${escText(tx(k))}</dt><dd>${escText(tx(v))}</dd></div>`).join('');
   return `<details class="sheet"${sheetOpen?' open':''}><summary>${UI.sheet}</summary><dl>${rows}</dl></details>`; };
 const resultText=()=>run.solo?(run.errors?UI.soloErrors(run.errors):UI.soloClean):'';
+const askHtml=q=>`<div class="ask"><p>${UI.askQ}</p>${q.opts.map((o,k)=>`<button class="btn${run.wrong===k?' wrong':''}" data-ans="${k}">${escText(tx(o))}</button>`).join('')}${run.wrong!=null?`<p class="ask-no">${UI.askNo}</p>`:''}</div>`;
+const gradedHtml=()=>`${run.failed?`<div class="failed" role="status"><p>${UI.failed(run.failed.length)}</p><ul>${run.failed.map(x=>`<li>${escText(fill(tx(x),run.d))}</li>`).join('')}</ul></div>`:''}<div class="tb-btns"><button class="btn primary" id="tbCheck">${UI.check}</button>${run.failed?`<button class="btn" id="tbFix">${UI.fixIt}</button>`:''}</div>`;
 function renderTaskbar(){
   if(!run){ tb.className='taskbar free'; tb.innerHTML=`<div class="tb-head"><span class="lvl">${UI.free}</span><button class="linkbtn" data-open="ex">${UI.pickEx}</button></div><div class="task">${UI.freeTask}</div>`; return; }
-  const L=lv(), i=run.at, n=L.tasks.length, a=run.i, last=a===LEVELS.length-1;
+  const L=lv(), i=run.at, n=count(L), a=run.i, last=a===LEVELS.length-1;
   tb.className='taskbar'+(demoing?' demo':'');
   if(i>=n){
-    tb.innerHTML=`<div class="tb-head"><span class="lvl">${UI.lvl(a+1)} · ${tx(L.name)} · ${UI.completed}</span><button class="linkbtn" data-open="ex">${UI.viewLevels}</button></div><div class="task">${run.solo?resultText():last?UI.lastDone:UI.nextUp(a+2,tx(LEVELS[a+1].name))}</div><div class="tb-btns">${last?'':`<button class="btn primary" id="nextLv">${UI.startNext(a+2)}</button>`}<button class="btn" id="soloLv">${UI.solo}</button></div>`;
+    tb.innerHTML=`<div class="tb-head"><span class="lvl">${UI.lvl(a+1)} · ${tx(L.name)} · ${UI.completed}</span><button class="linkbtn" data-open="ex">${UI.viewLevels}</button></div>${L.graded?gradeHtml():''}<div class="task">${L.graded?'':run.solo?resultText():last?UI.lastDone:UI.nextUp(a+2,tx(LEVELS[a+1].name))}</div><div class="tb-btns">${last?'':`<button class="btn primary" id="nextLv">${UI.startNext(a+2)}</button>`}<button class="btn" id="soloLv">${L.graded?UI.again:UI.solo}</button></div>`;
     const nb=document.getElementById('nextLv'); if(nb) nb.onclick=()=>startLevel(a+1);
     document.getElementById('soloLv').onclick=()=>startLevel(a,{solo:true}); return; }
-  const K=L.tasks[i];
-  const links=demoing?`<button class="linkbtn" id="tbStop">${UI.stopDemo}</button>`:run.solo?`<span class="tb-solo">${UI.soloTag}</span>`:`<button class="linkbtn" id="tbHint">${hintOpen?UI.hideHint:UI.hint}</button><button class="linkbtn" id="tbWhy">${whyOpen?UI.hideWhy:UI.why}</button><button class="linkbtn" id="tbShow">${UI.showMe}</button>`;
-  tb.innerHTML=`<div class="tb-head"><span class="lvl">${UI.lvl(a+1)} · ${UI.taskOf(i+1,n)}</span><span class="tb-links">${links}</span></div><div class="task">${T(K.t)}</div>${hintOpen?`<div class="hint">${T(K.h)}</div>`:''}${whyOpen?`<div class="why">${T(K.w)}</div>`:''}${sheetHtml()}`;
+  const K=cur(), G=L.graded;
+  const links=demoing?`<button class="linkbtn" id="tbStop">${UI.stopDemo}</button>`:run.solo&&!G?`<span class="tb-solo">${UI.soloTag}</span>`:`<button class="linkbtn" id="tbHint">${hintOpen?UI.hideHint:UI.hint}</button>${G?'':`<button class="linkbtn" id="tbWhy">${whyOpen?UI.hideWhy:UI.why}</button>`}<button class="linkbtn" id="tbShow">${UI.showMe}</button>`;
+  tb.innerHTML=`<div class="tb-head"><span class="lvl">${UI.lvl(a+1)} · ${G?UI.phaseOf(i+1,n):UI.taskOf(i+1,n)}</span><span class="tb-links">${links}</span></div><div class="task">${T(K.t)}</div>${hintOpen?`<div class="hint">${T(K.h)}</div>`:''}${whyOpen||(G&&run.failed)?`<div class="why">${T(K.w)}</div>`:''}${K.ask&&!run.answered&&!demoing?askHtml(K.ask):''}${sheetHtml()}${G&&!demoing?gradedHtml():''}`;
+  tb.querySelectorAll('[data-ans]').forEach(b=>b.onclick=()=>answer(+b.dataset.ans));
   const on=(id,f)=>{ const b=document.getElementById(id); if(b) b.onclick=f; };
-  on('tbHint',()=>{ hintOpen=!hintOpen; renderTaskbar(); renderLevels(); }); on('tbWhy',()=>{ whyOpen=!whyOpen; renderTaskbar(); renderLevels(); });
+  on('tbCheck',checkPhase); on('tbFix',skipTask);
+  on('tbHint',()=>{ hintOpen=!hintOpen; if(G&&hintOpen&&run.hinted!==run.at){ run.hinted=run.at; run.hints++; } renderTaskbar(); renderLevels(); }); on('tbWhy',()=>{ whyOpen=!whyOpen; renderTaskbar(); renderLevels(); });
   on('tbShow',showMe); on('tbStop',()=>{ stopDemo(); restoreTask(); after(); });
   const sh=tb.querySelector('.sheet'); if(sh) sh.ontoggle=()=>{ sheetOpen=sh.open; };
   syncTip();
@@ -191,25 +216,27 @@ function renderLevels(){
   const box=document.getElementById('levels'); box.innerHTML=''; let group=null, grid=null;
   LEVELS.forEach((L,i)=>{
     if(L.group!==group){ group=L.group; const h=document.createElement('h3'); h.className='lv-group'; h.textContent=tx(GROUPS[group]); grid=document.createElement('div'); grid.className='levels'; box.append(h,grid); }
-    const act=run?.i===i, n=L.tasks.length, b=best[L.id]||{}, d=Math.max(b.done||0,act?run.at:0), el=document.createElement('button');
+    const act=run?.i===i, n=count(L), b=best[L.id]||{}, d=Math.max(b.done||0,act?run.at:0), el=document.createElement('button');
     el.className='lv'+(act?' active':''); el.setAttribute('aria-current',viewing===i?'true':'false');
-    el.innerHTML=`<span class="n"><span>${UI.lvl(i+1)}</span><span>${act&&run.at<n?UI.inProgress:d>=n?(b.solo?'★ ✓':'✓'):d+'/'+n}</span></span><span class="t">${tx(L.name)}</span><span class="bar"><i style="width:${d/n*100}%"></i></span>`;
+    el.innerHTML=`<span class="n"><span>${UI.lvl(i+1)}</span><span>${act&&run.at<n?UI.inProgress:L.graded&&b.grade!=null?b.grade+'/100':d>=n?(b.solo?'★ ✓':'✓'):d+'/'+n}</span></span><span class="t">${tx(L.name)}</span><span class="bar"><i style="width:${d/n*100}%"></i></span>`;
     if(b.solo) el.title=UI.soloBadge;
     el.onclick=()=>{ viewing=i; renderLevels(); document.getElementById('lvcard').scrollIntoView({block:'nearest'}); }; grid.appendChild(el); });
-  const L=LEVELS[viewing], c=document.getElementById('lvcard'), isAct=run?.i===viewing, n=L.tasks.length, saved=best[L.id]?.done||0, done=isAct?run.at:saved, d=isAct?run.d:L.data;
-  const G=o=>gloss(fill(tx(o),d));
+  const L=LEVELS[viewing], c=document.getElementById('lvcard'), isAct=run?.i===viewing, n=count(L), saved=best[L.id]?.done||0, done=isAct?run.at:saved, d=isAct?run.d:L.data;
+  const G=o=>gloss(fill(tx(o),d||{}));
   let h=`<h3>${UI.lvl(viewing+1)} · ${tx(L.name)}</h3><p class="intro">${G(L.intro)}</p><div class="actions">`;
   h+=isAct?`<button class="btn" id="lvRestart">${UI.restartLv}</button><button class="btn ghost" id="lvFree">${UI.exitFree}</button>`
-    :(saved>0&&saved<n?`<button class="btn primary" id="lvResume">${UI.resume(saved+1)}</button><button class="btn" id="lvStart">${UI.fromStart}</button>`:`<button class="btn primary" id="lvStart">${UI.startLv(viewing+1)}</button>`);
-  if(L.vary&&!(isAct&&run.solo&&done<n)) h+=`<button class="btn" id="lvSolo">${UI.solo}</button>`;
+    :(saved>0&&saved<n&&!L.graded?`<button class="btn primary" id="lvResume">${UI.resume(saved+1)}</button><button class="btn" id="lvStart">${UI.fromStart}</button>`:`<button class="btn primary" id="lvStart">${UI.startLv(viewing+1)}</button>`);
+  if((L.vary||L.graded)&&!(isAct&&(run.solo||L.graded)&&done<n)) h+=`<button class="btn" id="lvSolo">${L.graded?UI.otherData:UI.solo}</button>`;
   h+='</div>';
   if(isAct&&done>=n) h+=`<div class="complete">${UI.lvComplete} ${run.solo?resultText():viewing<LEVELS.length-1?UI.lvMore:UI.allDone}</div>`;
+  if(L.graded) h+=`<p class="note">${UI.gradeNote(PASS,PER_ERROR,MAX_ERRORS,PER_HINT)}</p>`;
   h+='<ol class="tasks">';
-  L.tasks.forEach((K,j)=>{ const st=j<done?'done':(isAct&&j===done?'cur':''); h+=`<li class="${st}"><span class="st">${j<done?'✓':(st==='cur'?'▸':j+1)}</span><div><div>${G(K.t)}</div>`;
-    if(st==='cur'&&!run.solo){ h+=hintOpen?`<div class="h">${G(K.h)}</div>`:''; h+=whyOpen?`<div class="w">${G(K.w)}</div>`:''; h+=`<div class="row-actions"><button class="linkbtn" data-act="hint">${hintOpen?UI.hideHint:UI.showHint}</button><button class="linkbtn" data-act="why">${whyOpen?UI.hideWhy:UI.why}</button><button class="linkbtn" data-act="show">${UI.showMe}</button><button class="linkbtn" data-act="skip">${UI.skip}</button></div>`; }
+  // A flight does not show the phases ahead: the clearances come one at a time.
+  if(!L.graded||isAct) L.tasks.forEach((_,j)=>{ if(L.graded&&j>done) return; const K=taskOf(L,j,d), st=j<done?'done':(isAct&&j===done?'cur':''); h+=`<li class="${st}"><span class="st">${j<done?'✓':(st==='cur'?'▸':j+1)}</span><div><div>${G(K.t)}</div>`;
+    if(st==='cur'&&!run.solo&&!L.graded){ h+=hintOpen?`<div class="h">${G(K.h)}</div>`:''; h+=whyOpen?`<div class="w">${G(K.w)}</div>`:''; h+=`<div class="row-actions"><button class="linkbtn" data-act="hint">${hintOpen?UI.hideHint:UI.showHint}</button><button class="linkbtn" data-act="why">${whyOpen?UI.hideWhy:UI.why}</button><button class="linkbtn" data-act="show">${UI.showMe}</button><button class="linkbtn" data-act="skip">${UI.skip}</button></div>`; }
     h+='</div></li>'; });
   h+='</ol>';
-  if(!isAct) h+=`<p class="note">${UI.startNote(viewing>1)} ${L.vary?UI.soloNote:''}</p>`;
+  if(!isAct) h+=`<p class="note">${L.graded?UI.coldNote:UI.startNote(viewing>1)} ${L.vary&&!L.graded?UI.soloNote:''}</p>`;
   c.innerHTML=h;
   const on=(id,f)=>{ const b=document.getElementById(id); if(b) b.onclick=f; };
   on('lvStart',()=>startLevel(viewing)); on('lvRestart',()=>startLevel(viewing,{solo:run.solo})); on('lvResume',()=>startLevel(viewing,{at:saved})); on('lvSolo',()=>startLevel(viewing,{solo:true}));

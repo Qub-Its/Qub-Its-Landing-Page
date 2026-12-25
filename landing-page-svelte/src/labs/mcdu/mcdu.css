@@ -144,6 +144,18 @@ details code{font-family:var(--f-mono);color:var(--cyan);font-size:13px}
 .demoing .mcdu button{pointer-events:none}
 .lv-group{margin:14px 0 8px;font-family:var(--f-ui);font-size:13px;font-weight:700}
 .lv-group:first-child{margin-top:0}
+/* Questions about a message, and the check and grade of a flight. */
+.ask{display:flex;flex-direction:column;gap:6px}
+.ask p,.failed p{margin:0;font-size:13px;color:var(--muted)}
+.ask .btn{text-align:left;text-transform:none;letter-spacing:0;height:auto;white-space:normal}
+.ask .btn.wrong,.failed{border-color:var(--amber)}
+.ask .ask-no{color:var(--amber)}
+.failed{border:1px solid var(--amber);border-radius:6px;padding:8px 10px;font-size:13px}
+.failed ul,.grade-rows{margin:4px 0 0;padding-left:18px;font-size:13px}
+.grade{display:flex;align-items:baseline;gap:8px}
+.grade b{font-family:var(--f-mono);font-size:32px;line-height:1.1}
+.grade.pass b{color:var(--green)} .grade.fail b{color:var(--amber)}
+.sheet .grade-rows{padding:0 10px 8px 28px}
 /* Data sheet of the exercise: always at hand next to the task. */
 .sheet summary{padding:6px 10px;font-size:13px}
 details.sheet dl{margin:0;padding:0 10px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:4px 12px}

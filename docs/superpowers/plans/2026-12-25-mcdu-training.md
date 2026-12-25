@@ -1,7 +1,7 @@
 # MCDU trainer: more training content
 
 Date: 2026-12-25
-Status: approved by Edwin on 2026-12-25 (all three stages). Branch `claude/project-thread-yj6cr4`. Nothing is published yet.
+Status: approved by Edwin on 2026-12-25 (all three stages). Branch `claude/project-thread-yj6cr4`. All three stages are built (levels 1 to 24). Nothing is published yet.
 
 ## Goal
 
@@ -28,6 +28,8 @@ preparation, the arrival, changes in flight, and graded flights without help.
 
 - Predictions use fixed gradients (climb 2.5 NM, descent 3 NM per 1000 ft) and a fixed 450 kt.
 - Constraints in the first half of the route count as climb, the rest as descent.
+- Wind: the nearest level entered for the phase; steps only go up and start at a waypoint; the hold length uses 220 kt corrected for altitude.
+- In the messages level the message is placed by the exercise; the engine does not raise it by itself.
 - A runway change erases V1, VR and V2; the real aircraft handles them differently depending on the standard.
 
 ## To be reviewed by an A320 pilot
