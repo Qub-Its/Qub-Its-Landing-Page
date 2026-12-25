@@ -434,8 +434,20 @@ html:has(.ck){overflow:hidden}
   .ck .c-aux{width:auto;flex:1 1 0;min-width:0}
 }
 
-/* The narrowest phones: arrows without the word, and the flaps in two rows. */
+/* The narrowest phones: one trim button over the other, the flaps in two rows, and the figures in 3 + 2 so their names can be read. */
 @media (max-width: 350px){
-  .ck .c-aux .segbtn .word{display:none}
+  .ck .c-aux{gap:5px;padding:6px}
+  .ck .c-aux .segbtn{min-height:36px}
+  .ck .c-aux [data-part="trimWheel"] .seg{display:grid}
   .ck .c-aux [data-part="flapLever"] .seg{display:grid;grid-template-columns:1fr 1fr}
+  .ck .readouts{grid-template-columns:repeat(6,1fr);gap:4px}
+  .ck .readouts > div{grid-column:span 2;padding:2px}
+  .ck .readouts > div:nth-child(n+4){grid-column:span 3}
+  .ck .c-aux .segbtn .mark{display:none}
+  .ck .c-aux .segbtn{white-space:nowrap}
+  .ck .c-power .lbl{letter-spacing:0;font-size:12px}
+  .ck.hands .readouts{bottom:calc(var(--low) + 214px)}
+  .ck .readouts :is(dt,small){font-size:12px;letter-spacing:0}
+  .ck .readouts small{display:inline;margin-left:3px}
 }
+@media (min-width: 351px) and (max-width: 980px){ .readouts :is(dt,small){font-size:11px} }
