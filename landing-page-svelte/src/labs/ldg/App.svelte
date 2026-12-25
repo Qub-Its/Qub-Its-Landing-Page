@@ -45,7 +45,7 @@
   const PROFILE = { keys: { 'Shift+ArrowDown': null, 'Shift+ArrowUp': null, 'Shift+ArrowLeft': null, 'Shift+ArrowRight': null } };
   const input = createInput({ target: window, profile: PROFILE });
   const perf = createPerf();
-  const cockpit = createCockpit({ view: params.get('view'), captions: t.captions });
+  const cockpit = createCockpit({ view: params.get('view'), captions: t.captions, lang });
   const opts = {}, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
   const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
   let pixelRatio = 1, frames = 0, lastT = 0, aspect = 1;
@@ -138,7 +138,7 @@
     if (session.mode === 'replay') { playback(); perf.add(cost.frame, performance.now() - cost.start, cost.sim); overlay(); return; }
     if (view && placed !== activeAirport()) view.place(placed = activeAirport());
     before = performance.now();
-    shot.fov = cockpit.update(s, session.mode === 'flying', aspect);
+    shot.fov = cockpit.update(s, session.mode === 'flying', aspect, true);
     if (view) {
       const sample = frameSample();
       eyePose(/** @type {any} */ (sample), cockpit.look, opts, eye);
