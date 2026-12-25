@@ -278,6 +278,7 @@
     <button class="btn" type="button" aria-haspopup="dialog" onclick={() => (glossaryOpen = true)}>{t.glossary}</button>
     {#if feedbackKey}<button class="btn" type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
     <a class="btn" href={t.mcduHref}>{t.mcduLink}</a>
+    <a class="btn" href={t.ldgHref}>{t.ldgLink}</a>
     <a class="btn" href={t.langHref} lang={lang === 'es' ? 'en' : 'es'} aria-label={t.langLabel}>{t.langText}</a>
     <a class="btn ghost" href={t.backHref}>{t.back}</a>
   </div>
@@ -304,6 +305,7 @@
     {#if explain}<div class="mobile-explain"><ExplainCard {lang} {part} {explain} onclear={() => (part = null)} /></div>{/if}
     <p class="kbd-note">{t.kbdNote}</p>
     <p class="kbd-note"><a class="mcdu-link" href={t.mcduHref}>{t.mcduFooter}</a></p>
+    <p class="kbd-note"><a class="mcdu-link" href={t.ldgHref}>{t.ldgFooter}</a></p>
   </section>
 
   <Panel {lang} bind:tab open={sheetOpen} {part} {explain} onclearpart={() => (part = null)} onclose={() => (sheetOpen = false)}

@@ -1,7 +1,7 @@
 # Landing Simulator — implementation plan
 
 Date: 2026-12-24
-Status: the lessons of Phase 4 are built (see "Lessons"). Phases 0, 1 and 3 implemented on a branch (not merged), together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0", "Corrections made in Phase 1" and "Corrections made in Phase 3". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
+Status: the lessons of Phase 4 are built (see "Lessons"), and so are the touch controls, the settings and the links (see "Touch controls, settings and links"). Phases 0, 1 and 3 implemented on a branch (not merged), together with the cockpit and sound asked for by the owner. G2 rests on the owner's impression, not on counted landings; G3 and part of G4 are still to be measured on real devices. See "Corrections made in Phase 0", "Corrections made in Phase 1" and "Corrections made in Phase 3". Spec: `docs/superpowers/specs/2026-12-24-landing-simulator-design.md`.
 
 **Goal:** ship `/labs/landing-trainer/` (ES) and `/en/labs/landing-trainer/` (EN): a browser simulator in which the
 visitor hand-flies an A320-type airliner down the last miles of an approach, flares, lands and stops, seen from the
@@ -887,11 +887,26 @@ The teaching half of Phase 4, built before the settings, the links and the rest 
   fail hands off**; `scripts/check-ldg-content.mjs` checks both.
 - The instructor's panel repeats the four PAPI lights: on the screen the real ones merge into one point until about a mile out.
 - "Show me" now has prompts, also in free flight (Task 4.2). Lessons can run at 0.75x; the test cannot.
-- `keys: true` marks lessons that need controls the touch screen lacks (reverse, pedals, flaps, gear). Remove it when Task 2.3 adds them.
 - `goAroundFt` in the state is the height at which a climb with full thrust ends the run; the go-around lesson raises it.
 - Storage: `qubits.ldg.lessons.v1` = `{ [lessonId]: true }`; `lessons` and `slow` in the settings. `?lesson=<id>` opens one.
 
 Left for later: the glossary and the longer guide of Task 4.4 (each lesson explains its own reason), and an assists section in the settings.
+
+## Touch controls, settings and links (2026-12-25)
+
+Tasks 2.3 and 4.3 and the links left in 4.6. These replace the text of the contracts where they differ.
+
+- **Touch buttons** (`TouchControls.svelte`): autothrust, autobrake, spoilers, gear, flaps and TOGA in the air; after touchdown, brakes and reverse take the
+  place of the configuration. The pedals are shown with the rudder assist off. The control the instructor asks for is outlined. `pointerState.taps` holds
+  quick presses until they are read; buttons act on `pointerdown`, because a second finger gives no click.
+- `data-touch` on the stage replaces `(pointer: coarse)` in the styles: the settings can show the touch controls on any computer.
+- **Settings** (`Settings.svelte`, lazy; values in `lib/settings.js` `cleanPrefs`, store in `lib/prefs.svelte.js`). `assists.athr` and `assists.autobrake`
+  (`OFF`, `LO`, `MED`) say how a free flight starts. `fov` is degrees added to the view, not the field itself. `volume` is a key of its own, beside the older
+  `sound` and `radio`. There is no `motion`, because the cockpit camera does not shake, nor `aids`, which do not exist.
+- **Automatic sharpness** (`lib/quality.js`) only goes down within a visit, and goes back up if fewer pixels do not make the frames faster.
+- **Controllers** (`Bindings.svelte`, `reassign()` in `shared/input/bindings.js`): sticks without the standard layout can be bound by moving them. An action has one
+  control and a control flies with one action, so there are no conflicts to show. Stored per device in `qubits.input.v1`, shared with the other labs. Keys cannot be changed.
+- Not built: mouse yoke, thrust on the mouse wheel, presets for the triggers, the inputs' live display, the guide and glossary (4.4) and the budget script (4.5).
 
 ## Tower radio (owner request, 2026-12-24)
 
@@ -1234,7 +1249,7 @@ carries `<meta name="robots" content="noindex">` until Task 4.6.
 
 #### Task 4.6 — Links, documentation, final QA (last)
 
-> Brought forward on 2026-12-24 at Edwin's request: the home card (ES/EN), the sitemap entries and the removal of `noindex`. The links from the MCDU and PFD trainers are still pending.
+> Brought forward on 2026-12-24 at Edwin's request: the home card (ES/EN), the sitemap entries and the removal of `noindex`. The links from the MCDU and PFD trainers were added on 2026-12-25.
 
 - **Owns:** `src/App.svelte` (`copy.labs`), `public/sitemap.xml`, `src/labs/pfd/i18n.js` and
   `src/labs/pfd/App.svelte` (links), removal of `noindex` from the entry HTML, `../AGENTS.md`, the status lines of

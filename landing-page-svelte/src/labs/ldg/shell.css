@@ -5,6 +5,7 @@
 .top a:hover, .top button:hover { color: var(--cyan); }
 .top .help-open { padding: 5px 12px; border: 1px solid #ffffff4d; border-radius: 8px; }
 .top .help-open b { color: var(--cyan); }
+.top :is(nav, .help-open) span { margin-left: .3em; }
 .top nav { display: flex; gap: 16px; align-items: center; }
 .stage[data-mode='briefing'] .card, .stage[data-mode='paused'] .card, .stage[data-mode='debrief'] .card, .stage[data-mode='lessonEnd'] .card { margin-top: 48px; max-height: calc(100dvh - 72px); }
 .stage :is(a, button, input, summary):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
@@ -40,17 +41,17 @@
 .touch { position: absolute; inset: 0; pointer-events: none; }
 .touch > * { position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* View and sound buttons leave the corner to the touch pause button. */
-@media (pointer: coarse) { main.stage .tools { right: calc(max(14px, env(safe-area-inset-right)) + 54px); } }
+main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)) + 54px); }
 .touch .pad { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); width: clamp(110px, 34vmin, 180px); aspect-ratio: 1; border: 1px solid #ffffff80; border-radius: 50%; background: #0b0f1259; }
 .touch .pad i { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--cyan); transform: translate(-50%, -50%); }
 .touch .lever { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); width: 56px; height: clamp(110px, 42vmin, 210px); border: 1px solid #ffffff80; border-radius: 10px; background: #0b0f1259; }
 .touch .lever i { position: absolute; left: 5px; right: 5px; height: 18%; border-radius: 6px; background: var(--fg); }
 .touch .hold { top: max(10px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 10px; color: var(--fg); background: var(--plate); border: 1px solid var(--line); border-radius: 10px; }
 .touch .hold svg { display: block; fill: currentColor; }
-@media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage .tools { right: 76px; } main.stage .tools button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
-@media (max-width: 560px) { .top { flex-wrap: nowrap; } .top strong { visibility: hidden; flex: 1; width: 0; height: 1em; overflow: hidden; } }
+@media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 116px); } .touch .hold { top: calc(max(12px, env(safe-area-inset-top)) + 80px); } main.stage[data-touch] .tools { right: 76px; } main.stage .tools button { padding-inline: 7px; font-size: 13px; white-space: nowrap; } }
+@media (max-width: 560px) { .top { flex-wrap: nowrap; gap: 8px; font-size: 13px; white-space: nowrap; } .top strong, .top :is(nav, .help-open) span { display: none; } .top nav { gap: 12px; margin-left: auto; } .top .help-open { min-width: 34px; padding-inline: 8px; } }
 .by-touch { display: none; }
-@media (pointer: coarse) { .by-touch { display: block; } }
+.stage[data-touch] .by-touch { display: block; }
 /* The main button stays in sight when the card is taller than the screen. */
 .card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
 /* Result screen: more to read than the others. */
@@ -58,5 +59,32 @@
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
 .top[hidden] { display: none; }
 @media (max-width: 380px) and (orientation: portrait) { main.stage .tools button { padding-inline: 4px; } }
-/* With the notice about turning the phone, the radio message goes above the touch stick and lever. */
-main.stage:has(.rotate) .message { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 42vmin + 84px); }
+
+/* Touch buttons: between the stick and the lever; in portrait, under them. */
+.touch .systems { --stick: calc(max(14px, env(safe-area-inset-left)) + clamp(110px, 34vmin, 180px) + 14px); --lever: calc(max(14px, env(safe-area-inset-right)) + 68px); left: var(--stick); right: var(--lever); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 8px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.touch :is(.systems > button, .flaps) { min-width: 74px; min-height: 48px; border: 1px solid #ffffff80; border-radius: 8px; background: #0b0f12b8; color: var(--fg); pointer-events: auto; touch-action: none; }
+.touch .systems button { padding: 4px 6px; font: 500 11px/1.25 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; }
+.touch .systems :is(span, b) { display: block; white-space: nowrap; } .touch .systems b { font-size: 14px; font-weight: 600; }
+.touch .systems button.on { border-color: var(--green); } .touch .systems button.on b { color: var(--green); }
+.touch .systems button:active { background: #ffffff40; }
+.touch .systems .big { min-width: 104px; min-height: 60px; } .touch .systems .big.on { background: var(--green); color: #05240f; } .touch .systems .big.on b { color: inherit; }
+.touch .flaps { display: flex; align-items: stretch; overflow: hidden; }
+.touch .flaps p { min-width: 48px; margin: 0; align-self: center; text-align: center; font: 500 11px/1.25 'IBM Plex Sans', system-ui, sans-serif; }
+.touch .systems .flaps button { width: 46px; border: 0; background: #ffffff1f; color: var(--fg); font-size: 24px; } .touch .flaps button:disabled { opacity: .35; }
+.touch .pedals { right: calc(max(14px, env(safe-area-inset-right)) + 68px); bottom: calc(max(8px, env(safe-area-inset-bottom)) + 74px); display: flex; align-items: center; justify-content: space-between; width: clamp(150px, 27vw, 230px); height: 56px; padding: 0 14px; border: 1px solid #ffffff80; border-radius: 28px; background: #0b0f1280; font: 500 11px 'IBM Plex Sans', system-ui, sans-serif; }
+.touch .pedals b { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); padding: 0 8px; border-radius: 5px; background: #0b0f12b8; font-weight: 500; }
+.touch .pedals :is(span, b) { pointer-events: none; }
+.touch .pedals i { position: absolute; top: 6px; bottom: 6px; width: 34px; margin-left: -17px; border-radius: 17px; background: var(--cyan); opacity: .75; pointer-events: none; }
+.touch .wanted, .touch .systems .wanted { border-color: var(--amber); box-shadow: 0 0 0 3px var(--amber); }
+.touch .systems .flaps .wanted { box-shadow: inset 0 0 0 3px var(--amber); }
+@media (max-width: 800px) and (orientation: landscape) { .touch .pedals { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 122px); } }
+@media (max-width: 760px) and (orientation: portrait) {
+  .touch .systems { left: 12px; right: 12px; justify-content: center; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .touch .pedals { left: calc(26px + clamp(110px, 34vmin, 180px)); right: 82px; width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 116px); }
+}
+/* The radio message leaves the bottom to the buttons: under the view selector, against the sky. */
+@media (orientation: landscape) { main.stage[data-touch] .message { top: calc(max(12px, env(safe-area-inset-top)) + 90px); right: max(12px, env(safe-area-inset-right)); bottom: auto; left: auto; transform: none; max-width: min(420px, 44vw); font-size: 14px; } }
+@media (max-width: 760px) and (orientation: portrait) { main.stage[data-touch] .message { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 34vmin + 130px); } }
+/* On a touch screen the pause button pushes the view selector towards the instruments. */
+@media (max-width: 1160px) and (orientation: landscape) { main.stage[data-touch] .readout { left: max(8px, env(safe-area-inset-left)); transform: none; } }
+@media (max-width: 760px) and (orientation: landscape) { main.stage[data-touch] .readout { gap: 9px; padding-inline: 8px; } main.stage[data-touch] .readout .thrust { min-width: 4.6em; } }

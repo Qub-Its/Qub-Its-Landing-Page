@@ -4,6 +4,7 @@ import { fovFor } from './camera.js';
 import { createCallouts } from './callouts.js';
 import { createRadio } from './radio.js';
 import { createDeckPose, deckPose, LOOK_LIMITS, VIEW_IDS, VIEWS } from './deck-pose.js';
+import { prefs } from './prefs.svelte.js';
 import { RUNWAY } from './sim.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { damp } from '../../shared/three/motion.js';
@@ -74,13 +75,13 @@ export function createCockpit({ view, captions: CAPTION = {}, lang = 'es' } = {}
       deckPose(s, trimmed, pose);
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000), k = calm.matches ? 1 : damp(dt, drag.id !== -1 ? 0.03 : 0.14), v = VIEWS[ui.view]; last = now;
       look.yaw += (v.yaw + drag.yaw - look.yaw) * k; look.pitch += (v.pitch + drag.pitch - look.pitch) * k; fov += (v.fov - fov) * k;
-      if (audio) { audio.setPlaying(flying); audio.update(s); }
+      if (audio) { audio.setVolume(prefs.volume); audio.setPlaying(flying); audio.update(s); }
       // While the sound is still loading the frequency waits, so the clearance is not lost.
       listen(s, live && flying && ui.radio && (!!audio || !context), dt);
       const blocked = ui.sound && flying && context?.state !== 'running';
       if (blocked !== ui.blocked) ui.blocked = blocked;
       if (ui.caption && now > captionUntil) ui.caption = '';
-      return fovFor(aspect, fov);
+      return fovFor(aspect, fov + prefs.fov);
     },
     /** Pointer handlers of the canvas. */
     pointer: {

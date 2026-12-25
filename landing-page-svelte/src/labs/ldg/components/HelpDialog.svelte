@@ -40,7 +40,7 @@
         </table>
       {/each}
       <section><h2>{h.mouse}</h2><dl>{#each h.mouseRows as [k, what]}<div><dt>{k}</dt><dd>{what}</dd></div>{/each}</dl></section>
-      <p class="note">{control.pad ? t.padFound : control.otherPad ? t.padOther : t.padHint} {h.key}</p>
+      <p class="note">{control.custom ? t.padCustom : control.pad ? t.padFound : control.otherPad ? t.padOther : t.padHint} {h.key}</p>
     </div>
   </div>
 </dialog>

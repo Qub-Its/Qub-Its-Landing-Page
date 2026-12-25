@@ -57,6 +57,32 @@ export function withProfile(defaults, profile) {
 
 const targets = (/** @type {Binding|null|undefined} */ b) => (b == null ? [] : [b].flat().map(parseTarget).filter((t) => t !== null));
 
+/** What each control of a controller does now, before compiling. @param {typeof DEFAULTS} defaults @param {Stored} stored @param {string} id @param {string} mapping @returns {PadBindings} */
+export function padBindings(defaults, stored, id, mapping) {
+  const d = stored.devices[id];
+  if (mapping !== 'standard') return d ?? { axes: {}, buttons: {} };
+  return !d ? defaults.pad : d.preset === 'standard' ? overlay(defaults.pad, d) : d;
+}
+
+const plain = (/** @type {string} */ a) => a.replace(/[+-]$/, '');
+/**
+ * Moves actions to another control of the same controller. Each action ends on one control and a control flies with one thing;
+ * what a control does in the replay stays with it.
+ * @param {PadBindings} pad as padBindings() gives it @param {string[]} actions
+ * @param {{ type: 'axis'|'button', index: number }|null} control null = no control @param {Omit<AxisBinding, 'action'>} [travel] of an axis
+ * @returns {{ axes: Record<string, AxisBinding|null>, buttons: Record<string, Binding|null> }} only what changes
+ */
+export function reassign(pad, actions, control, travel = {}) {
+  const out = { axes: /** @type {Record<string, AxisBinding|null>} */ ({}), buttons: /** @type {Record<string, Binding|null>} */ ({}) };
+  const pack = (/** @type {string[]} */ list) => (list.length > 1 ? list : list[0] ?? null);
+  const all = (/** @type {Binding|null|undefined} */ b) => [b ?? []].flat(), kept = (/** @type {string[]} */ list) => list.filter((a) => a.startsWith('replay'));
+  for (const [i, b] of Object.entries(pad.axes)) if (b && all(b.action).some((a) => actions.includes(plain(a)))) { const rest = pack(all(b.action).filter((a) => !actions.includes(plain(a)))); out.axes[i] = rest && { ...b, action: rest }; }
+  for (const [i, b] of Object.entries(pad.buttons)) if (all(b).some((a) => actions.includes(plain(a)))) out.buttons[i] = pack(all(b).filter((a) => !actions.includes(plain(a))));
+  if (control?.type === 'axis') out.axes[control.index] = { ...travel, action: /** @type {Binding} */ (pack([...actions, ...kept(all(pad.axes[control.index]?.action))])) };
+  else if (control) out.buttons[control.index] = pack([...actions, ...kept(all(pad.buttons[control.index]))]);
+  return out;
+}
+
 /** Bindings of one controller, ready to be read every frame. @param {PadBindings} pad @param {Curves} curves */
 function compilePad(pad, curves) {
   const axes = Object.entries(pad.axes).flatMap(([i, b]) => {
@@ -149,8 +175,8 @@ function digital(f, m, to) {
  * Turns a snapshot of every device into actions.
  * @param {ReturnType<typeof mergeBindings>} bindings
  * @param {{ keys: Set<string>, pads: ArrayLike<{ id: string, index?: number, mapping: string, axes: ArrayLike<number>, buttons: ArrayLike<{ pressed: boolean, value: number }> }>,
- *   pointer: { stickX: number, stickY: number, lookX: number, lookY: number, lever: number|null, rudder: number, buttons: Set<string> }, t: number }} snapshot
- *   keys = codes held down; pointer.buttons = action ids of the on-screen buttons held; t in ms
+ *   pointer: { stickX: number, stickY: number, lookX: number, lookY: number, lever: number|null, rudder: number, buttons: Set<string>, taps?: Set<string> }, t: number }} snapshot
+ *   keys = codes held down; pointer.buttons = action ids of the on-screen buttons held; taps = those pressed since the previous call; t in ms
  * @param {ReturnType<typeof createMemory>} m @param {Frame} frame
  */
 export function resolve(bindings, snapshot, m, frame) {
@@ -179,10 +205,10 @@ export function resolve(bindings, snapshot, m, frame) {
   }
 
   // On-screen controls: they already give the value they show.
-  if (pointer.stickX || pointer.stickY || pointer.rudder || pointer.lookX || pointer.lookY || pointer.buttons.size) f.device = 'pointer';
+  if (pointer.stickX || pointer.stickY || pointer.rudder || pointer.lookX || pointer.lookY || pointer.buttons.size || pointer.taps?.size) f.device = 'pointer';
   axis(f, 'roll', finite(pointer.stickX)); axis(f, 'pitch', finite(pointer.stickY)); axis(f, 'yaw', finite(pointer.rudder)); axis(f, 'lookX', finite(pointer.lookX)); axis(f, 'lookY', finite(pointer.lookY));
   if (pointer.lever !== null) f.level.throttleAxis = Math.max(0, finite(pointer.lever));
-  for (const id of pointer.buttons) { const kind = ACTIONS[id]; if (kind) digital(f, m, { id, kind }); }
+  for (const set of [pointer.buttons, pointer.taps]) if (set) for (const id of set) { const kind = ACTIONS[id]; if (kind) digital(f, m, { id, kind }); }
 
   for (const p of m.pads.values()) p.seen = false;
   for (let i = 0; i < pads.length; i++) padInput(bindings, pads[i], i, t, m, f);

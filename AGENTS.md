@@ -148,6 +148,10 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 - `localStorage`: `qubits.tko.settings.v1`, `.progress.v1`, `.lessons.v1`. Address options: `?scenario=`, `?lesson=`, `?view=`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`.
 - Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
 
+## Landing Simulator: touch controls and settings
+
+On-screen controls in `src/labs/ldg/components/TouchControls.svelte`: a new action that a lesson needs also needs a button there and its id in `TOUCH_KEYS` (`content/controls.js`; checked by `check-ldg-content.mjs`). Settings in `components/Settings.svelte` (texts in `content/settings.js`, valid values in `lib/settings.js`), controller set-up in `components/Bindings.svelte`. Details: the plan, section "Touch controls, settings and links".
+
 ## Landing Simulator: tower radio
 
 `/labs/landing-trainer/` (`src/labs/ldg/`; plan `docs/superpowers/plans/2026-12-24-landing-simulator.md`, section "Tower radio"). Messages and winds in `content/atc.js`, timing in `lib/radio.js`, clips in `audio/radio/` made by `scripts/generate-atc-voices.py` (Kokoro, Apache-2.0). A new wind in a situation or lesson, or a new airport, needs new clips. Check: `node scripts/check-ldg-atc.mjs`. Do not use LiveATC.net audio: its terms do not allow it.

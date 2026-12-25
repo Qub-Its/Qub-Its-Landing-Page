@@ -15,7 +15,7 @@
     <p class="title">{#if session.demo}<b>{l.demo}</b>{/if}{lesson?.name[lang] ?? ''}
       {#if coach.whites !== null}<span class="papi" role="img" aria-label={l.papi(coach.whites)}>{#each [3, 2, 1, 0] as i}<i class:white={i >= 4 - coach.whites}></i>{/each}</span>{/if}</p>
     <p class="say" aria-live="polite">{coach.cue?.say[lang] ?? ''}
-      {#if use}{#if control.device === 'gamepad'}<kbd>{padName(use.pad, lang)}</kbd>{:else if !coarse}<span>{#each keyCaps(use.key, lang) as cap, k}{#if k}+{/if}<kbd>{cap}</kbd>{/each}</span>{/if}{/if}</p>
+      {#if use}{#if control.device === 'gamepad'}{#if !control.custom}<kbd>{padName(use.pad, lang)}</kbd>{/if}{:else if !coarse}<span>{#each keyCaps(use.key, lang) as cap, k}{#if k}+{/if}<kbd>{cap}</kbd>{/each}</span>{/if}{/if}</p>
     {#if coach.need}
       <div class="hold" role="progressbar" aria-label={l.held} aria-valuemin="0" aria-valuemax={coach.need} aria-valuenow={Math.floor(coach.held)}><i style:width="{Math.min(100, (coach.held / coach.need) * 100)}%"></i></div>
     {/if}

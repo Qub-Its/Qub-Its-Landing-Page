@@ -30,10 +30,8 @@
   <p>{lesson.task[lang]}</p>
   <p class="why">{lesson.why[lang]}</p>
 </div>
-{#if coarse && !control.pad}
-  {#if lesson.keys}<p class="needs">{l.needs}</p>{/if}
-{:else}
-  <dl class="uses">{#each uses as r (r.es)}<div><dt>{#if control.pad}{r.pad?.map((b) => padName(b, lang)).join(' · ')}{:else}{#each r.keys ?? [] as code}<span>{#each keyCaps(code, lang) as cap, k}{#if k}+{/if}<kbd>{cap}</kbd>{/each}</span>{' '}{/each}{/if}</dt><dd>{r[lang]}</dd></div>{/each}</dl>
+{#if !(coarse && !control.pad)}
+  <dl class="uses">{#each uses as r (r.es)}<div><dt>{#if control.pad && !control.custom}{r.pad?.map((b) => padName(b, lang)).join(' · ')}{:else}{#each r.keys ?? [] as code}<span>{#each keyCaps(code, lang) as cap, k}{#if k}+{/if}<kbd>{cap}</kbd>{/each}</span>{' '}{/each}{/if}</dt><dd>{r[lang]}</dd></div>{/each}</dl>
 {/if}
 {#if !lesson.exam}<label class="switch"><input type="checkbox" checked={session.slow} onchange={(e) => setSlowTime(e.currentTarget.checked)} /><span><b>{l.slow}</b> {l.slowText}</span></label>{/if}
 <button type="button" class="go" onclick={fly}>{l.start}</button>
@@ -55,7 +53,6 @@
   .goal { border-top: 1px solid var(--line); padding-top: 14px; }
   .goal h2 { font-size: 18px; }
   .why { color: var(--muted); font-size: 15px; }
-  .needs { padding: 8px 12px; border: 1px solid var(--amber); border-radius: 8px; font-size: 14px; }
   .uses { margin: 0 0 12px; font-size: 14px; }
   .uses div { display: flex; gap: 12px; padding: 3px 0; }
   .uses dt { flex: 0 0 min(200px, 40%); } .uses dt span { white-space: nowrap; } .uses dd { margin: 0; color: var(--muted); }
