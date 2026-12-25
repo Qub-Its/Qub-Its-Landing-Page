@@ -6,24 +6,27 @@
   import { classAt, zonesOver } from '../lib/airspace.js';
   import { formatLatLon, FT, milesBetween, toLatLon } from '../lib/geo.js';
   import { describe, feet } from '../lib/rounds.js';
-  import { bearing, deg3, magnetic } from '../lib/plotter.js';
+  import { bearing, deg3, magnetic, ROSE } from '../lib/plotter.js';
   import { board, lay } from '../lib/store.svelte.js';
   import Altitude from './Altitude.svelte';
   import Cut from './Cut.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
-  /** @type {{ t: any, lang: 'es'|'en', terrain: any, side: boolean, find: (at: Metres, dist?: number) => void }} */
-  let { t, lang, terrain, side, find } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', terrain: any, side: boolean, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void }} */
+  let { t, lang, terrain, side, find, frame } = $props();
   let at = $state.raw(/** @type {Metres|null} */ (null)), zones = $state(/** @type {''|'B'|'D'|'all'} */ ('')), slice = $state(false);
   const thing = $derived(at ? nearest(at, 1500) : null), over = $derived(at ? zonesOver(at) : []), low = $derived(at && terrain ? Math.round(terrain.height(...at) / FT / 50) * 50 : null), cls = $derived(at ? classAt(at, board.alt) : 'none');
   const under = $derived(low !== null && board.alt < low);
   const say = $derived(thing ? KINDS[lang][thing.kind]({ ...thing, feet: (/** @type {number} */ n) => feet(n)[lang], mef: printMef(thing.kind === 'mef' ? thing.ft ?? 0 : 0), shelf: thing.kind === 'shelf' ? printShelf(thing) : '' }) : null);
-  function put() { board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(at ? { plane: at, holds: true } : {}) }; }
+  function put() {
+    if (measuring) { board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(ends[0] ? { rose: ends[0] } : {}), ...(ends[1] ? { route: [ends[0], ends[1]] } : {}) }; return; }
+    board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(at ? { plane: at, holds: true } : {}) };
+  }
   /** Measuring: two taps make a route; a third one starts again. */
   let measuring = $state(false), ends = $state.raw(/** @type {Metres[]} */ ([]));
   const route = $derived(ends.length === 2 ? { tc: bearing(ends[0], ends[1]), nm: milesBetween(ends[0], ends[1]) } : null), one = (/** @type {number} */ v) => v.toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   function measure(on = true) { measuring = on; ends = []; at = null; board.marks = []; put(); }
   function tapped(/** @type {Metres} */ p) {
-    if (measuring) { ends = ends.length === 1 && milesBetween(ends[0], p) > 0.5 ? [ends[0], p] : [p]; board.marks = ends.length === 1 ? [{ at: p, good: null }] : []; board.show = { ...(zones ? { zones } : {}), rose: ends[0], ...(ends[1] ? { route: [ends[0], ends[1]] } : {}) }; return; }
+    if (measuring) { ends = ends.length === 1 && milesBetween(ends[0], p) > 0.5 ? [ends[0], p] : [p]; board.marks = ends.length === 1 ? [{ at: p, good: null }] : []; put(); if (ends[1]) frame([...ends, [ends[0][0] - ROSE, ends[0][1] - ROSE], [ends[0][0] + ROSE, ends[0][1] + ROSE]]); return; }
     at = p; put(); board.marks = [{ at: p, good: null }];
   }
   onMount(() => { lay(); board.alt = 3500; board.tap = tapped; return () => { board.tap = null; }; });
@@ -37,10 +40,10 @@
   <p class="here" class:in={cls !== 'none' || under}>{t.atAlt(feet(board.alt)[lang])} <b>{under ? t.under : t.inClass[cls]}</b></p>
 {/if}
 <div class="row"><button type="button" aria-pressed={measuring} onclick={() => measure(!measuring)}>{t.measure}</button></div>
-{#if !measuring}<Altitude {t} {lang} />{/if}
+{#if !measuring || slice}<Altitude {t} {lang} />{/if}
 {#if side}<Cut {t} {lang} {terrain} inside />{/if}
-<div class="row" role="group" aria-label={t.airspace}>{#each /** @type {const} */ (['', 'B', 'D', 'all']) as z (z)}<button type="button" aria-pressed={zones === z} onclick={() => { zones = z; if (measuring) measure(); else put(); }}>{t.zones[z || 'none']}</button>{/each}</div>
-<div class="row"><button type="button" aria-pressed={slice} onclick={() => { slice = !slice; if (measuring) measure(); else put(); }}>{t.slice}</button></div>
+<div class="row" role="group" aria-label={t.airspace}>{#each /** @type {const} */ (['', 'B', 'D', 'all']) as z (z)}<button type="button" aria-pressed={zones === z} onclick={() => { zones = z; put(); }}>{t.zones[z || 'none']}</button>{/each}</div>
+<div class="row"><button type="button" aria-pressed={slice} onclick={() => { slice = !slice; put(); }}>{t.slice}</button></div>
 <p class="note">{t.goTo}</p>
 <div class="row">{#each ['SAN', 'MYF', 'SEE', 'RNM', 'SDM'] as c (c)}<button type="button" onclick={() => { tapped(AIRPORT[c].at); if (!measuring) find(AIRPORT[c].at); }}>{AIRPORT[c].name}</button>{/each}</div>
 

@@ -9,7 +9,7 @@ import { clip, legOf, withMast, within, zonesOver } from '../lib/airspace.js';
 import { eye, FOV, metresPerPx } from '../lib/camera.js';
 import { COLS, EAST, FT, NORTH, ROWS, SOUTH, TILE_H, TILE_W, WEST } from '../lib/geo.js';
 import { PIECES, WHOLE, WHOLE_M } from '../lib/pieces.js';
-import { arrowsOf, planeOf, ROSE } from '../lib/plotter.js';
+import { arrowsOf, FEW_PX, PLAIN, planeOf, ROSE, ROSE_PX } from '../lib/plotter.js';
 import { paintRose } from '../lib/rose.js';
 import { ZONES } from '../data/airspace.js';
 
@@ -18,7 +18,7 @@ const THREE = { BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, C
 export const RAISE = 3;
 const KM = 1 / 1000, SEG = 60, BASE = 0.7, SUN = /** @type {[number, number, number]} */ ([-0.45, 0.72, -0.53]);
 /** The lines of the plotter. `Flat.svelte` and the legend of `Learn.svelte` use the same colours. */
-const LINES = { route: 0xe0218a, aim: 0xe0218a, heading: 0x1f6fff, wind: 0xf07800, track: 0x0f9d55 };
+const LINES = { route: 0xe0218a, aim: 0xe0218a, heading: 0x1f6fff, wind: 0xf07800, track: 0x0f9d55, sight: 0x10202c, beam: 0x10202c };
 const INK = { good: 0x35d07f, bad: 0xff5a4a, ring: 0xe0218a };
 /** @typedef {import('../lib/geo.js').Metres} Metres */
 /** @typedef {import('../lib/camera.js').View} View */
@@ -75,13 +75,18 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   // ---- What lies on it ----
   const extra = new Group(), sheet = new Mesh(new PlaneGeometry((EAST - WEST) * KM, (NORTH - SOUTH) * KM), new MeshBasicMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }));
   sheet.rotation.x = -Math.PI / 2; sheet.position.set(((WEST + EAST) / 2) * KM, 0, (-(NORTH + SOUTH) / 2) * KM); sheet.renderOrder = 4; scene.add(extra, sheet);
-  const plane = new Group(), body = buildC172(THREE, SUN); plane.add(body); body.userData.lamps.points.visible = false; body.userData.propeller.turn(2300, 0.01); scene.add(plane);
+  const plane = new Group(), body = buildC172(THREE, SUN); plane.add(body); body.userData.lamps.points.visible = false; body.userData.propeller.turn(2300, 0.01);
+  // A dark edge, as on the flat chart: a white aeroplane over pale ground would be lost.
+  {
+    const dark = new MeshBasicMaterial({ color: 0x10202c, side: BackSide }); dark.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.16;'); };
+    const edge = new Group(); plane.updateMatrixWorld(true); body.traverse((/** @type {any} */ o) => { if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.normal || [o.material].flat()[0].transparent) return; const m = new Mesh(o.geometry, dark); m.applyMatrix4(o.matrixWorld); edge.add(m); }); plane.add(edge);
+  } scene.add(plane);
   const drop = new Mesh(new CylinderGeometry(1, 1, 1, 6), new MeshBasicMaterial({ color: 0xffffff })); scene.add(drop);
   const post = new Mesh(drop.geometry, new MeshBasicMaterial({ color: 0x0a3f80 })), mast = new Mesh(new CylinderGeometry(0.35, 1, 1, 8), new MeshBasicMaterial({ color: 0x1b1010 })); scene.add(post, mast);
   const rings = new Group(); rings.renderOrder = 20; scene.add(rings);
   const steps = 48, leg = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: 0xffffff }), steps), M = new Matrix4(), Q = new Quaternion(), tint = new Color(); leg.frustumCulled = false; scene.add(leg);
   // Lines of the plotter: they follow the ground, with a white edge so that they stand out from the chart.
-  const LINES_MAX = 5, flat = (/** @type {any} */ more = {}) => new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, ...more }), halo = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), ink = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), tip = new ConeGeometry(1, 2.4, 3), tips = Array.from({ length: LINES_MAX }, () => [new Mesh(tip, flat()), new Mesh(tip, flat())]);
+  const LINES_MAX = 7, flat = (/** @type {any} */ more = {}) => new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, ...more }), halo = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), ink = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), tip = new ConeGeometry(1, 2.4, 3), tips = Array.from({ length: LINES_MAX }, () => [new Mesh(tip, flat()), new Mesh(tip, flat())]);
   halo.frustumCulled = ink.frustumCulled = false; halo.renderOrder = 15; ink.renderOrder = 16; scene.add(halo, ink); for (const [a, b] of tips) { a.renderOrder = 15; b.renderOrder = 16; scene.add(a, b); }
   const rose = new Mesh(new PlaneGeometry(ROSE * 2 * KM, ROSE * 2 * KM), flat()), roses = /** @type {Record<string, any>} */ ({}); rose.rotation.x = -Math.PI / 2; rose.renderOrder = 14; rose.visible = false; scene.add(rose);
   const SIDE = new Vector3(1, 0, 0), LEAN = new Quaternion();
@@ -132,10 +137,10 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     leg.instanceMatrix.needsUpdate = true; if (leg.instanceColor) leg.instanceColor.needsUpdate = true;
   }
   function placeLines(/** @type {number} */ size) {
-    const list = arrowsOf(now.show, now.dial).slice(0, LINES_MAX), px = metresPerPx(view, h) * KM, k = Math.max(size * 0.42, px * 4.5), edge = px * 1.7, head = Math.max(size * 0.62, px * 8); let i = 0; Q.identity();
+    const list = arrowsOf(now.show, now.dial, now.clock).slice(0, LINES_MAX), px = metresPerPx(view, h) * KM, thin = Math.max(size * 0.42, px * 4.5), edge = px * 1.7; let i = 0; Q.identity();
     list.forEach(({ a, b, kind }, j) => {
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) * KM, turn = -Math.atan2(b[0] - a[0], b[1] - a[1]), arrow = kind !== 'route', body = Math.max(0.01, long - (arrow ? head * 1.8 : 0)); Q.setFromAxisAngle(new Vector3(0, 1, 0), turn);
-      const at = (/** @type {number} */ q) => { const f = (q / steps) * (body / long), e = a[0] + (b[0] - a[0]) * f, n = a[1] + (b[1] - a[1]) * f; return new Vector3(e * KM, ground([e, n]) + size * 0.1, -n * KM); };
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) * KM, turn = -Math.atan2(b[0] - a[0], b[1] - a[1]), arrow = !PLAIN.includes(kind), head = Math.min(Math.max(size * 0.62, px * 8), long * 0.2), k = thin * (kind === 'route' && now.show.wind ? 2.4 : arrow ? 1 : 0.6), body = Math.max(0.01, long - (arrow ? head * 1.8 : 0)); Q.setFromAxisAngle(new Vector3(0, 1, 0), turn);
+      const at = (/** @type {number} */ q) => { const f = (q / steps) * (body / long), e = a[0] + (b[0] - a[0]) * f, n = a[1] + (b[1] - a[1]) * f; return new Vector3(e * KM, (kind === 'sight' ? ground(a) + (ground(b) - ground(a)) * f : ground([e, n])) + size * 0.1, -n * KM); };
       for (let q = 0, p = at(0); q < steps; q++, i++) {
         // Each piece leans with the ground, so that the line has no gaps on a slope.
         const next = at(q + 1), run = body / steps, up1 = next.y - p.y, mid = p.clone().add(next).multiplyScalar(0.5), piece = Math.hypot(run, up1) * 1.06, lean = Q.clone().multiply(LEAN.setFromAxisAngle(SIDE, Math.atan2(up1, run))); p = next;
@@ -146,7 +151,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     for (let j = list.length; j < LINES_MAX; j++) for (const m of tips[j]) m.visible = false;
     halo.count = ink.count = i; halo.visible = ink.visible = i > 0; halo.instanceMatrix.needsUpdate = ink.instanceMatrix.needsUpdate = true; if (ink.instanceColor) ink.instanceColor.needsUpdate = true;
     const at = now.show.rose; rose.visible = !!at; if (!at) return;
-    const key = String(!!now.show.mag); if (!roses[key]) { const t = new CanvasTexture(paintRose(!!now.show.mag)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; roses[key] = t; } if (rose.material.map !== roses[key]) { rose.material.map = roses[key]; rose.material.needsUpdate = true; }
+    const r = Math.max(ROSE * KM, px * ROSE_PX), few = r / px < FEW_PX, key = `${!!now.show.mag}${few}`; rose.scale.setScalar(r / (ROSE * KM)); if (!roses[key]) { const t = new CanvasTexture(paintRose(!!now.show.mag, few)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; roses[key] = t; } if (rose.material.map !== roses[key]) { rose.material.map = roses[key]; rose.material.needsUpdate = true; }
     rose.position.set(at[0] * KM, ground(at) + size * 0.05, -at[1] * KM);
   }
   function sharpen() {
@@ -184,7 +189,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     sheet.visible = !!now.show.slice && alt >= 100; sheet.position.y = level; cut.value = now.show.slice ? up(alt) : -1;
     const on = me?.at; plane.visible = !!on; drop.visible = !!over;
     if (me && on) {
-      const s = view.dist * KM * (now.show.trip?.chase ? 0.0125 : 0.0085), low = ground(on), tall = Math.max(0.01, Math.abs(level - low));
+      const s = view.dist * KM * (now.show.trip?.chase ? 0.0125 : me.low || now.show.lines ? 0.006 : 0.0085), low = ground(on), tall = Math.max(0.01, Math.abs(level - low));
       plane.position.set(on[0] * KM, me.low ? low + size : level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.y = (-me.hdg * Math.PI) / 180;
       drop.position.set(on[0] * KM, (level + low) / 2, -on[1] * KM); drop.scale.set(size * 0.07, tall, size * 0.07);
     }

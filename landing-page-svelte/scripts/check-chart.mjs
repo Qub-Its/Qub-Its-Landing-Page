@@ -80,7 +80,7 @@ check('the wind triangle closes: with the heading of the log, the drift ends at 
   const calm = navlog({ from: RNM.at, to: SEE.at, tas: 100, wdir: 0, wspd: 0, gph: 8.5 }); near(calm.gs, 100, 1e-9); near(calm.wca, 0, 1e-9);
 });
 check('an aeroplane under way is where the clock says, and stops at the end', () => {
-  const leg = /** @type {[[number, number], [number, number]]} */ ([[0, 0], [0, 18520]]), show = { trip: { leg, gs: 120 } }; near(planeOf(show, 0, 2.5)?.at[1] ?? 0, 9260, 1e-6); near(planeOf(show, 0, 60)?.at[1] ?? 0, 18520, 1e-6); assert.equal(planeOf({}, 0, 0), null); assert.equal(arrowsOf(show, 0).length, 1);
+  const leg = /** @type {[[number, number], [number, number]]} */ ([[0, 0], [0, 18520]]), show = { trip: { leg, gs: 120 } }; near(planeOf(show, 0, 2.5)?.at[1] ?? 0, 9260, 1e-6); near(planeOf(show, 0, 60)?.at[1] ?? 0, 18520, 1e-6); assert.equal(planeOf({}, 0, 0), null); assert.deepEqual(arrowsOf(show, 0).map((x) => x.kind), ["route", "beam"]);
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4,7 +4,7 @@
 //   sayFlat: the words when the chart is flat, if the others speak of the relief model;
 //   tap: a place (near + reach in NM, or ok); pick: options, the first one is the right one (they are mixed on the page);
 //   alt: the altitude slider; dial: the angle of the plotter, and clock: the time of a flight, both answered with a button (`set`: a dial that cannot be moved);
-//   log: lines of the navigation log (`after`: once it is solved); round: a game of lib/rounds.js. `demo` is the answer that "Show me" gives.
+//   log: lines of the navigation log (`after`: once it is solved); then: what the board adds once it is solved; round: a game of lib/rounds.js. `demo` is the answer that "Show me" gives.
 import { milesBetween, NM, toMetres } from '../lib/geo.js';
 import { classAt, legOf, meets, withMast, zonesOver } from '../lib/airspace.js';
 import { NAVIGATION } from './navigation.js';
@@ -14,10 +14,10 @@ import { AIRPORT, PLACE } from './places.js';
 /** zones: airspace to draw ('B', 'D', 'all' or ids); rings: places marked; grid: names of the parallels and meridians;
  *  mast: an obstacle drawn up to its tip, that a route must clear; holds: point out the airspace that holds the aeroplane; from: the ruler starts here; plane: an aeroplane above a place; leg: a flight between two; slice: paint red what is above the altitude;
  *  route: a line on the chart; rose: a compass rose on a place (mag: with magnetic north), with an arrow of `reach` NM where the dial points, or with the triangle of a wind;
- *  trip: an aeroplane under way, where the clock says (chase: seen from behind); hdg: where the nose of `plane` points; bare: the altitude does not matter, it is not shown.
- * @typedef {{ zones?: 'B'|'D'|'all'|string[], rings?: Metres[], grid?: true, from?: Metres, plane?: Metres, leg?: [Metres, Metres], mast?: import('./places.js').Place, holds?: true, slice?: true, route?: [Metres, Metres], rose?: Metres, mag?: true, reach?: number, wind?: { dir: number, kt: number, tas: number, min: number }, trip?: { leg: [Metres, Metres], gs: number, chase?: true }, hdg?: number, bare?: true }} Show */
+ *  trip: an aeroplane under way, where the clock says (chase: seen from behind); hdg: where the nose of `plane` points; bare: the altitude does not matter, it is not shown; lines, labels: anything else to draw or to name.
+ * @typedef {{ zones?: 'B'|'D'|'all'|string[], rings?: Metres[], grid?: true, from?: Metres, plane?: Metres, leg?: [Metres, Metres], mast?: import('./places.js').Place, holds?: true, slice?: true, route?: [Metres, Metres], rose?: Metres, mag?: true, reach?: number, wind?: { dir: number, kt: number, tas: number, min: number }, trip?: { leg: [Metres, Metres], gs: number, chase?: true }, hdg?: number, bare?: true, lines?: { a: Metres, b: Metres, kind: import('../lib/plotter.js').Kind }[], labels?: { at: Metres, text: Text, left?: boolean }[] }} Show */
 /** @typedef {{ key: string, value: string|Text, after?: true }} Row */
-/** @typedef {{ say: Text, sayFlat?: Text, view: number[], fit?: Metres[], show?: Show, flat?: true,  tap?: { near?: Metres, reach?: number, ok?: (at: Metres) => boolean, demo: Metres }, pick?: Text[], alt?: { from: number, ok: (ft: number) => boolean, demo: number }, dial?: { from: number, ok: (deg: number) => boolean, demo: number }, set?: number, clock?: { max: number, ok: (min: number) => boolean, demo: number }, log?: Row[], fixed?: number, round?: import('../lib/rounds.js').Kind, hint?: Text, why?: Text }} Step */
+/** @typedef {{ say: Text, sayFlat?: Text, view: number[], fit?: Metres[], show?: Show, flat?: true,  tap?: { near?: Metres, reach?: number, ok?: (at: Metres) => boolean, demo: Metres }, pick?: Text[], alt?: { from: number, ok: (ft: number) => boolean, demo: number }, dial?: { from: number, ok: (deg: number) => boolean, demo: number, range?: [number, number] }, then?: Show, set?: number, clock?: { max: number, ok: (min: number) => boolean, demo: number }, log?: Row[], fixed?: number, round?: import('../lib/rounds.js').Kind, hint?: Text, why?: Text }} Step */
 /** @typedef {{ id: string, name: Text, about: Text, steps: Step[] }} Lesson */
 
 const { RNM, SEE, MYF, SAN, NKX } = AIRPORT;

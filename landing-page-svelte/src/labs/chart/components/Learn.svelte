@@ -27,10 +27,10 @@
   /** The text of a new step or question is seen from its first line. */
   const top = () => tick().then(() => title?.closest('.card')?.scrollTo(0, 0));
   function begin(/** @type {import('../content/lessons.js').Lesson} */ l) { lesson = l; over = helped = false; go(0); }
-  function solve() { passed = true; board.tap = null; }
+  function solve() { passed = true; board.tap = null; if (step?.then) { const { labels = [], lines = [] } = board.show, { labels: l2 = [], lines: n2 = [] } = step.then; board.show = { ...board.show, ...step.then, labels: [...labels, ...l2], lines: [...lines, ...n2] }; if (step.fit) frame(step.fit); } }
   function tapped(/** @type {Metres} */ at) {
     if (!step?.tap || passed) return; const ok = tapOk(step, at);
-    if (step.show?.from) board.to = at; if (step.fixed) board.show = { ...board.show, plane: at };
+    if (step.show?.from) board.to = at; if (step.fixed && !step.show?.plane) board.show = { ...board.show, plane: at };
     board.marks = [{ at, good: ok }]; if (ok) solve(); else note = t.notThere;
   }
   function choose(/** @type {number} */ i) { if (passed) return; if (i === 0) solve(); else { wrong = [...wrong, i]; note = t.notThat; } }
@@ -40,7 +40,7 @@
   const wind = $derived(!!board.show.wind);
   function demo() {
     if (!step) return; helped = true; note = '';
-    if (step.tap) { const at = step.tap.demo; if (step.show?.from) board.to = at; if (step.fixed) board.show = { ...board.show, plane: at }; board.marks = [{ at, good: true }]; if (step.show?.from) frame([step.show.from, at]); else find(at, 40000); } else if (step.alt) board.alt = step.alt.demo; else if (step.dial) board.dial = step.dial.demo; else if (step.clock) board.clock = step.clock.demo;
+    if (step.tap) { const at = step.tap.demo; if (step.show?.from) board.to = at; if (step.fixed && !step.show?.plane) board.show = { ...board.show, plane: at }; board.marks = [{ at, good: true }]; if (step.show?.from) frame([step.show.from, at]); else if (!step.fit) find(at, 40000); } else if (step.alt) board.alt = step.alt.demo; else if (step.dial) board.dial = step.dial.demo; else if (step.clock) board.clock = step.clock.demo;
     solve();
   }
   $effect(() => { const s = step, a = board.alt; if (s?.alt && !untrack(() => passed) && s.alt.ok(a)) untrack(solve); });
@@ -61,7 +61,8 @@
   }
   function reply(/** @type {number|Metres} */ a) {
     const x = round?.[q]; if (!x || answer !== null || ended) return; answer = a; const ok = isRight(x, a); if (ok) right++; board.tap = null;
-    if (Array.isArray(a) && !ok) frame([a, /** @type {Metres} */ (x.near)]);
+    if (x.then) board.show = { ...board.show, ...x.then };
+    if (Array.isArray(a) && (!ok || x.seen)) frame([a, /** @type {Metres} */ (x.near), ...(x.seen ?? [])]);
     if (Array.isArray(a)) board.marks = ok ? [{ at: a, good: true }] : [{ at: a, good: false }, { at: /** @type {Metres} */ (x.near), good: true }];
   }
   function onward() { if (!round) return; if (q + 1 < round.length) { q++; show(); } else close(right >= (rule?.pass ?? 0) ? 'pass' : 'fail'); }
@@ -90,7 +91,7 @@
     {#if answer !== null}<p class="why" class:no={!isRight(x, answer)} role="status"><b>{isRight(x, answer) ? t.right : t.wrong}</b> {x.why[lang]}</p><div class="row"><button type="button" class="main" onclick={onward}>{q + 1 < round.length ? t.nextQuestion : t.result}</button></div>{/if}
   {:else}
     <p class="say" aria-live="polite">{((flat && step.sayFlat) || step.say)[lang]}</p>
-    {#if step.dial}<Dial {t} label={wind ? t.heading : t.course} locked={passed} />{/if}
+    {#if step.dial}<Dial {t} label={wind ? t.heading : t.course} range={step.dial.range} locked={passed} />{/if}
     {#if wind}<ul class="key">{#each arrowsOf(board.show, board.dial) as a (a.kind)}{#if a.kind !== 'route'}<li class={a.kind}><i></i>{t.legend[a.kind]}{a.kind === 'heading' && !step.dial ? ` (${deg3(board.dial)})` : ''}</li>{/if}{/each}</ul>{/if}
     {#if step.clock}<Clock {t} max={step.clock.max} locked={passed} />{/if}
     {#if step.log}<Log {t} {lang} rows={step.log.filter((r) => passed || !r.after)} fresh={passed && step.log.some((r) => r.after)} />{/if}

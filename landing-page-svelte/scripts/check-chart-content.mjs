@@ -1,12 +1,14 @@
 // Checks the lessons of the navigation chart course: "Show me" solves every task, no task starts solved, both languages are complete.
 import assert from 'node:assert/strict';
 import { LESSONS, tapOk } from '../src/labs/chart/content/lessons.js';
-import { AIRPORTS, nearest, PLACES } from '../src/labs/chart/content/places.js';
+import { AIRPORT, AIRPORTS, nearest, PLACES } from '../src/labs/chart/content/places.js';
 import { ZONES } from '../src/labs/chart/data/airspace.js';
 import { KINDS, UI } from '../src/labs/chart/i18n.js';
 import { FAR, FLATTEST, NEAR } from '../src/labs/chart/lib/camera.js';
 import { inside } from '../src/labs/chart/lib/geo.js';
-import { ABEAM, ABEAM_MIN, PLAN, WITH_RESERVE } from '../src/labs/chart/content/navigation.js';
+import { zonesOver } from '../src/labs/chart/lib/airspace.js';
+import { ahead } from '../src/labs/chart/lib/plotter.js';
+import { ABEAM, ABEAM_MIN, FLOORS, PLAN, WITH_RESERVE } from '../src/labs/chart/content/navigation.js';
 import { RULES } from '../src/labs/chart/lib/rounds.js';
 
 let passed = 0, failed = 0;
@@ -49,6 +51,8 @@ check('everything that can be touched has its card in both languages', () => {
 check('the figures written in the navigation lessons are the ones of the model', () => {
   assert.deepEqual([PLAN.tc, PLAN.th, PLAN.mh, PLAN.gs, PLAN.min, PLAN.nm].map(Math.round), [193, 201, 190, 85, 9, 13]); assert.ok(Math.abs(WITH_RESERVE - 5.6) < 0.05); assert.equal(Math.round(ABEAM_MIN), 5);
   assert.ok(ABEAM.along.toFixed(0) === '7' && ABEAM.side.toFixed(1) === '-1.3'); assert.equal(Math.round((1.3 * 60) / 7), 11);
+  // What the lesson says of the class B over the route, against the airspace itself.
+  const floors = new Set(Array.from({ length: 40 }, (_, i) => zonesOver(ahead(AIRPORT.RNM.at, PLAN.tc, (PLAN.nm * i) / 40)).filter((z) => z.cls === 'B').map((z) => z.floor)[0])); for (const f of FLOORS) { assert.ok(floors.has(f.ft), `no floor of ${f.ft} on the route`); assert.equal(zonesOver(f.at).find((z) => z.cls === 'B')?.floor, f.ft); } assert.equal(Math.min(...[...floors].filter((f) => f !== undefined)), Math.min(...FLOORS.map((f) => f.ft)));
   const keys = new Set(steps.flatMap(({ s }) => (s.log ?? []).map((r) => r.key))); for (const k of keys) for (const lang of /** @type {const} */ (['es', 'en'])) assert.ok(UI[lang].log[/** @type {'tc'} */ (k)], k);
 });
 check('the page has the same words in both languages, and says it is not for navigation', () => {

@@ -26,13 +26,15 @@ export function navlog({ from, to, tas, wdir, wspd, gph }) {
 /** Where a heading really takes an aeroplane in some minutes: without wind, and with it. @param {Metres} a @param {number} heading @param {{ dir: number, kt: number, tas: number, min: number }} w */
 export function drift(a, heading, w) { const still = ahead(a, heading, (w.tas * w.min) / 60); return { still, end: ahead(still, w.dir + 180, (w.kt * w.min) / 60) }; }
 
-/** @typedef {'route'|'aim'|'heading'|'wind'|'track'} Kind */
-/** Lines and arrows that a step draws. @param {import('../content/lessons.js').Show} show @param {number} dial @returns {{ a: Metres, b: Metres, kind: Kind }[]} */
-export function arrowsOf(show, dial) {
-  const out = /** @type {{ a: Metres, b: Metres, kind: Kind }[]} */ ([]), { route, rose, wind, reach, trip } = show;
+/** @typedef {'route'|'aim'|'heading'|'wind'|'track'|'sight'|'beam'} Kind */
+/** Lines and arrows that a step draws. @param {import('../content/lessons.js').Show} show @param {number} dial @param {number} [clock] minutes @returns {{ a: Metres, b: Metres, kind: Kind }[]} */
+export function arrowsOf(show, dial, clock = 0) {
+  const out = /** @type {{ a: Metres, b: Metres, kind: Kind }[]} */ ([]), { route, rose, wind, reach, trip, lines = [] } = show;
   if (trip) out.push({ a: trip.leg[0], b: trip.leg[1], kind: 'route' }); if (route) out.push({ a: route[0], b: route[1], kind: 'route' });
   if (rose && wind) { const { still, end } = drift(rose, dial, wind); out.push({ a: rose, b: still, kind: 'heading' }, { a: still, b: end, kind: 'wind' }, { a: rose, b: end, kind: 'track' }); } else if (rose && reach) out.push({ a: rose, b: ahead(rose, dial, reach), kind: 'aim' });
-  return out;
+  // From wing to wing over the ground: what it touches is abeam.
+  if (trip) { const { at, hdg } = /** @type {{ at: Metres, hdg: number }} */ (planeOf(show, dial, clock)); out.push({ a: ahead(at, hdg - 90, 2.2), b: ahead(at, hdg + 90, 2.2), kind: 'beam' }); }
+  return [...out, ...lines];
 }
 /** The aeroplane: above a place, at the start of a leg, on its way, or drifting (`low`: drawn on the chart). @param {import('../content/lessons.js').Show} show @param {number} dial @param {number} clock minutes @returns {{ at: Metres, hdg: number, low?: true }|null} */
 export function planeOf(show, dial, clock) {
@@ -44,3 +46,7 @@ export function planeOf(show, dial, clock) {
 }
 /** Radius of the compass rose, m. */
 export const ROSE = 6500;
+/** The rose never gets smaller than this on the screen, px of radius; when small it has only four figures. */
+export const ROSE_PX = 54, FEW_PX = 115;
+/** Lines without a tip. */
+export const PLAIN = ['sight', 'beam'];

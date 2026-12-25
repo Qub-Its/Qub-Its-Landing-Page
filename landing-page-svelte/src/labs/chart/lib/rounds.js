@@ -2,11 +2,11 @@
 import { AIRPORTS, PLACE, PLACES, printMef } from '../content/places.js';
 import { classAt, zonesOver } from './airspace.js';
 import { ahead, bearing, beside, deg3, magnetic, navlog, norm, turnTo, VAR } from './plotter.js';
-import { formatLatLon, milesBetween, NM, toLatLon } from './geo.js';
+import { formatLatLon, milesBetween, NM, toLatLon, toMetres } from './geo.js';
 /** @typedef {import('./geo.js').Metres} Metres */
 /** @typedef {{ es: string, en: string }} Text */
 /** A question: options to choose from (`right` is the index), or a place to tap (`near`, within `reach` metres). `look`: what is marked, `box`: corners of what must be seen.
- * @typedef {{ ask: Text, options?: Text[], right?: number, near?: Metres, reach?: number, look?: Metres, box?: [Metres, Metres], plane?: { at: Metres, alt: number }, show?: import('../content/lessons.js').Show, log?: import('../content/lessons.js').Row[], why: Text }} Question */
+ * @typedef {{ ask: Text, options?: Text[], right?: number, near?: Metres, reach?: number, look?: Metres, box?: Metres[], plane?: { at: Metres, alt: number }, show?: import('../content/lessons.js').Show, log?: import('../content/lessons.js').Row[], then?: import('../content/lessons.js').Show, seen?: Metres[], why: Text }} Question */
 /** @typedef {'coords'|'heights'|'labels'|'classes'|'courses'|'navlog'|'pilotage'|'lost'} Kind */
 
 /** n: questions; pass: right answers needed; seconds: of the clock, for the whole round. */
@@ -84,11 +84,13 @@ function classes(r) {
 
 // ---- Lessons 5 to 8 ----
 /** 10:07 for minute 7 of a flight that left at ten. */
-export const hhmm = (/** @type {number} */ min) => `${10 + Math.floor(min / 60)}:${String(Math.floor(min % 60)).padStart(2, '0')}`;
+export const hhmm = (/** @type {number} */ min) => `${10 + Math.floor(Math.round(min) / 60)}:${String(Math.round(min) % 60).padStart(2, '0')}`;
 const unit = (/** @type {number} */ v, /** @type {string} */ u, d = 0) => ({ es: `${v.toFixed(d).replace('.', ',')} ${u}`, en: `${v.toFixed(d)} ${u}` });
 /** @typedef {{ a: import('../content/places.js').Airport, b: import('../content/places.js').Airport, ends: [Metres, Metres], tc: number, nm: number }} Leg */
 /** Straight lines between airports with a runway for light aircraft, long enough to be measured. @param {() => number} r @returns {Leg[]} */
 const legs = (r) => { const list = AIRPORTS.filter((a) => !a.military); return shuffle(r, list.flatMap((a) => list.filter((b) => b !== a && milesBetween(a.at, b.at) >= 9).map((b) => ({ a, b, ends: /** @type {[Metres, Metres]} */ ([a.at, b.at]), tc: bearing(a.at, b.at), nm: milesBetween(a.at, b.at) })))); };
+/** Both marked parallels, 32° 45′ and 33° 00′, are the scale of the questions about distance. */
+const PARALLELS = [32.75, 33].map((lat) => toMetres({ lat, lon: -117 })[1]);
 /** Different routes, and not one after its own way back. @param {Leg[]} list */
 const apart = (list) => { const seen = new Set(); return list.filter((l) => { const k = [l.a.code, l.b.code].sort().join(); return !seen.has(k) && seen.add(k); }); };
 const names = (/** @type {Leg} */ l, /** @type {'es'|'en'} */ lang) => (lang === 'es' ? `De ${l.a.name} a ${l.b.name}` : `From ${l.a.name} to ${l.b.name}`);
@@ -98,7 +100,7 @@ function courses(r) {
   const kinds = shuffle(r, ['way', 'way', 'far', 'far', 'mag']);
   return apart(legs(r)).slice(0, 5).map((l, i) => {
     const tc = Math.round(l.tc), show = { route: l.ends }, box = l.ends;
-    if (kinds[i] === 'far') return { box, show: { ...show, rings: l.ends, grid: /** @type {const} */ (true) }, ask: line((x) => `${names(l, x)}: ${x === 'es' ? '¿qué distancia hay? Entre los dos paralelos marcados hay 15 NM.' : 'how far is it? There are 15 NM between the two marked parallels.'}`), ...choices(r, unit(l.nm, 'NM'), [unit(l.nm * 0.55, 'NM'), unit(l.nm * 1.6, 'NM'), unit(l.nm * 2.3, 'NM')]), why: line((x) => (x === 'es' ? `La regla da ${unit(l.nm, 'NM', 1).es}.` : `The ruler gives ${unit(l.nm, 'NM', 1).en}.`)) };
+    if (kinds[i] === 'far') return { box: [...box, [l.ends[0][0], PARALLELS[0]], [l.ends[0][0], PARALLELS[1]]], show: { ...show, rings: l.ends, grid: /** @type {const} */ (true) }, ask: line((x) => `${names(l, x)}: ${x === 'es' ? '¿qué distancia hay? Entre los dos paralelos marcados hay 15 NM.' : 'how far is it? There are 15 NM between the two marked parallels.'}`), ...choices(r, unit(l.nm, 'NM'), [unit(l.nm * 0.55, 'NM'), unit(l.nm * 1.6, 'NM'), unit(l.nm * 2.3, 'NM')]), why: line((x) => (x === 'es' ? `La regla da ${unit(l.nm, 'NM', 1).es}.` : `The ruler gives ${unit(l.nm, 'NM', 1).en}.`)) };
     if (kinds[i] === 'mag') return { box, show: { ...show, rose: l.a.at, mag: /** @type {const} */ (true) }, ask: line((x) => `${names(l, x)} ${x === 'es' ? `la derrota verdadera es ${deg3(tc)} y la variación, ${VAR}° E. ¿Cuál es la magnética?` : `the true course is ${deg3(tc)} and the variation ${VAR}° E. What is the magnetic one?`}`), ...choices(r, same(deg3(magnetic(tc))), [same(deg3(tc + VAR)), same(deg3(tc)), same(deg3(tc + 180))]), why: line((x) => (x === 'es' ? `Variación este, se resta: ${tc} menos ${VAR}.` : `East variation, subtract it: ${tc} minus ${VAR}.`)) };
     return { box, show: { ...show, rose: l.a.at }, ask: line((x) => `${names(l, x)}: ${x === 'es' ? '¿qué derrota verdadera llevas?' : 'what is the true course?'}`), ...choices(r, same(deg3(tc)), [same(deg3(tc + 180)), same(deg3(tc + 90)), same(deg3(tc - 40)), same(deg3(tc + 40))]), why: line((x) => (x === 'es' ? `La línea corta el círculo en ${deg3(tc)}.` : `The line crosses the circle at ${deg3(tc)}.`)) };
   });
@@ -147,7 +149,7 @@ function lost(r) {
     const at = /** @type {Metres} */ ([Math.round(1000 + r() * 34000), Math.round(-13000 + r() * 45000)]); if (out.some((q) => milesBetween(q.near, at) < 5)) continue;
     const seen = shuffle(r, known.map((p) => { const b = bearing(at, p.at), k = Math.round(b / 45); return { p, b, k: k % 8, off: Math.abs(b - k * 45), nm: milesBetween(at, p.at) }; }).filter((s) => s.off < 5 && s.nm > 3 && s.nm < 11)); if (seen.length < 2) continue;
     const one = seen[0], two = seen.find((s) => { const d = Math.abs(turnTo(one.b, s.b)); return d > 55 && d < 125; }); if (!two) continue;
-    out.push({ near: at, reach: REACH_LOST * NM, ask: line((x) => (x === 'es' ? `Ves ${one.p.name} ${POINTS[one.k].es}, a unas ${Math.round(one.nm)} NM, y ${two.p.name} ${POINTS[two.k].es}, a unas ${Math.round(two.nm)} NM. ¿Dónde estás?` : `You see ${one.p.name} ${POINTS[one.k].en}, about ${Math.round(one.nm)} NM away, and ${two.p.name} ${POINTS[two.k].en}, about ${Math.round(two.nm)} NM away. Where are you?`)), why: line((x) => (x === 'es' ? `Si algo queda ${POINTS[one.k].es}, tú estás ${POINTS[(one.k + 4) % 8].es} de ello. Dos líneas así se cruzan en tu posición.` : `If something lies ${POINTS[one.k].en}, you are ${POINTS[(one.k + 4) % 8].en} of it. Two such lines cross at your position.`)) });
+    out.push({ near: at, reach: REACH_LOST * NM, seen: [one.p.at, two.p.at], then: { rings: [one.p.at, two.p.at], lines: [one, two].map((s) => ({ a: s.p.at, b: at, kind: /** @type {const} */ ('sight') })), labels: [one, two].map((s) => ({ at: s.p.at, text: same(s.p.name ?? '') })) }, ask: line((x) => (x === 'es' ? `Ves ${one.p.name} ${POINTS[one.k].es}, a unas ${Math.round(one.nm)} NM, y ${two.p.name} ${POINTS[two.k].es}, a unas ${Math.round(two.nm)} NM. ¿Dónde estás?` : `You see ${one.p.name} ${POINTS[one.k].en}, about ${Math.round(one.nm)} NM away, and ${two.p.name} ${POINTS[two.k].en}, about ${Math.round(two.nm)} NM away. Where are you?`)), why: line((x) => (x === 'es' ? `Si algo queda ${POINTS[one.k].es}, tú estás ${POINTS[(one.k + 4) % 8].es} de ello. Dos líneas así se cruzan en tu posición.` : `If something lies ${POINTS[one.k].en}, you are ${POINTS[(one.k + 4) % 8].en} of it. Two such lines cross at your position.`)) });
   }
   return out;
 }

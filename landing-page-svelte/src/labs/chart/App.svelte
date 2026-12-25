@@ -26,7 +26,7 @@
   <header class="top"><a href={t.backHref}>{t.back}</a><h1>{t.title}</h1><nav aria-label={t.nav}><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav></header>
   <div class="modes" role="group" aria-label={t.modes}>{#each MODES as m (m)}<button type="button" aria-pressed={mode === m} onclick={() => { mode = m; }}>{t.mode[m]}</button>{/each}</div>
   <section class="card" aria-label={t.mode[mode]}>
-    {#if mode === 'learn'}<Learn {t} {lang} {fly} {find} {frame} {flat} {terrain} {side} ask={query.get('lesson')} />{:else}<Explore {t} {lang} {terrain} {side} {find} />{/if}
+    {#if mode === 'learn'}<Learn {t} {lang} {fly} {find} {frame} {flat} {terrain} {side} ask={query.get('lesson')} />{:else}<Explore {t} {lang} {terrain} {side} {find} {frame} />{/if}
     <p class="legal">{t.legal}</p>
   </section>
   <div class="board"><Board bind:this={table} {t} {lang} {flat} onflat={(on) => { flat = on; }} onterrain={(x) => { terrain = x; }} /></div>
