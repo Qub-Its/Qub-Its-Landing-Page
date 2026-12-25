@@ -902,7 +902,9 @@ Left for later: the glossary and the longer guide of Task 4.4 (each lesson expla
   a situation or a lesson needs its clearance**; `scripts/check-ldg-atc.mjs` fails without it.
 - `lib/radio.js` (pure) decides what is heard: clearance and readback, random traffic that ends above 120 ft, the climb after going around, the exit after
   landing. It runs on real time. Nobody else is ever cleared onto the runway while we are on final.
-- `audio.js` downloads each clip shortly before its turn (528 kB in all, about 14 kB each) and lowers the radio while a height callout speaks.
+- `audio.js` downloads each clip shortly before its turn (1.3 MB in all, about 14 kB each) and lowers the radio while a height callout speaks.
+- **Real airports:** the clearance, the readback and some traffic name the runway in use, and the wind is magnetic, to the nearest ten degrees. No frequencies,
+  taxiways or exit side are given there, because they would not be the real ones. **A new airport needs its clips**: the same check fails without them.
 - Messages for us are captioned in the language of the page. Switch in the pause screen (`radio` in the settings). The replay has no radio.
 
 ## Tasks

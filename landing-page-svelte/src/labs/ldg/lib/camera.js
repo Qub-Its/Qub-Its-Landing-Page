@@ -17,12 +17,13 @@ export function fovFor(aspect, fovV = 50) {
  * @param {{yaw: number, pitch: number}} look head turned right / up, deg
  * @param {{horizonLock?: boolean}} opts
  * @param {{pos: number[], yaw: number, pitch: number, roll: number}} out
+ * @param {number[]} [eye] pilot's eye in the body: [fwd, right, down], m
  */
-export function eyePose(sample, look, opts, out) {
+export function eyePose(sample, look, opts, out, eye = AC.eye) {
   const p = sample.pitch * RAD, b = sample.bank * RAD, h = sample.hdg * RAD;
   const sp = Math.sin(p), cp = Math.cos(p), sb = Math.sin(b), cb = Math.cos(b), sh = Math.sin(h), ch = Math.cos(h);
   // Eye offset: fwd / right / up in the body, then pitched and banked into (ahead, right, up).
-  const [F, R, D] = AC.eye, U = -D;
+  const [F, R, D] = eye, U = -D;
   const right = R * cb + U * sb, lift = U * cb - R * sb;
   const ahead = F * cp - lift * sp, up = F * sp + lift * cp;
   out.pos[0] = sample.x + ahead * sh + right * ch; out.pos[1] = sample.y + ahead * ch - right * sh; out.pos[2] = sample.h + up;
