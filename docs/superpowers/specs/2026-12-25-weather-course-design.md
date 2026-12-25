@@ -1,7 +1,9 @@
 # Aviation weather course: design and build plan
 
 Date: 2026-12-25
-Status: **waiting for Edwin's approval. Nothing is built.** Edwin chose the scope on 2026-12-25: private and commercial level, eight modules.
+Status: **approved and built on 2026-12-25, on a branch; not published.** Edwin chose the scope (private and commercial level, eight modules) and then to build all of it in a row, without stopping at a sample. The same day Edwin asked for illustrations as polished as possible, looked at by a reviewer agent. Two changes from the plan below: the pictures are canvas scenes, not SVG, and there was no sample stop.
+
+Pending: a pilot or instructor should read modules 4, 6 and 7, and it has not been tried on a real phone.
 
 ## Intent
 

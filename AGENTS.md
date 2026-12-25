@@ -178,6 +178,17 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 - Study page of that panel: `labs/737-overhead/` (`src/labs/ovh/`), without `three`. Published on 2026-12-25. Flat SVG from the same `engraving.js`; `desk.js` (what a tap does) and `ItemCard.svelte` are shared with the simulator. Tours in `ovh/content/tours.js`, questions in `ovh/lib/quiz.js`, printed sheets in `ovh/lib/print.js` (SVG in mm of paper). Check: `check-overhead-page.mjs`, which plays every tour; after changing the rules of the lights, run it. After changing the print styles, print to PDF and look at every page. Test URLs: `?mode=learn|quiz|print`, `?debug` (`window.__ovh`).
 - Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
 
+## Weather course
+
+`labs/weather-course/` (`src/labs/wx/`): aviation weather for private and commercial level, eight modules, 25 lessons, practice, eight graded flights and a glossary. Built on 2026-12-25 on a branch. Spec and status: `docs/superpowers/specs/2026-12-25-weather-course-design.md`.
+- No `three`: each picture is a canvas 2D scene in `art/`, listed in `art/scenes.js` and loaded when needed: `{ id, draw(g, W, H, state, t, env), labels(state, lang, W, H), controls, ready?, report? }`. `components/Stage.svelte` glides the numbers, places the labels as HTML inside the picture and off each other, and stops drawing out of sight. With reduced motion a scene must still teach its idea as a fixed picture.
+- Text drawn on the canvas is 12 px or more. Give shorter labels when `W < 420`, and look at 320 px wide and at 844x390.
+- The rules are pure files in `lib/` (`metar.js` reads METAR and TAF, `air.js` the standard atmosphere, `fuel.js`, `warned.js` the SIGMET, `case.js` the grade of a flight). Pictures, practice and grade use the same functions, so a drawing cannot disagree with its text.
+- Lessons in `content/m1.js` to `m8.js`; a task has its goal, its hint and a solution that "Muéstrame" sets. Reports are invented for training and say so. Rain figures: `content/climate.js` (IMN averages). Nothing is copied from Jeppesen; sources in `content/sources.js`.
+- Relief maps `img/{cr,region}.webp` come from `scripts/build-weather-maps.py`; their limits must match `lib/map.js`.
+- `localStorage`: `qubits.wx.progress.v1`. Address options: `?lesson=<id>`, `?mode=practice|flights|words`, `?debug` (`window.__wx.set({ id, ...values }, keys)`).
+- Checks: `check-wx.mjs` (reports, air, fuel, practice, grade), `check-wx-content.mjs` (every task solved by its solution, both languages, flights). After changing a scene, look at it with the visual reviewer.
+
 ## Points, ranks and badges (all trainers)
 
 `src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.

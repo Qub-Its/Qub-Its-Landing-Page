@@ -96,7 +96,7 @@ export function weatherWords(code, lang) {
 /** Costa Rica is six hours behind UTC all year. */
 export const localHour = (/** @type {number} */ utc) => ((utc - 6) % 24 + 24) % 24;
 export const clock = (/** @type {number} */ h, m = 0) => `${two(Math.floor(((h % 24) + 24) % 24))}:${two(m)}`;
-export const visWords = (/** @type {number} */ v, /** @type {'es'|'en'} */ lang) => (v >= 9999 ? (lang === 'es' ? '10 km o más' : '10 km or more') : v >= 5000 ? `${String(v / 1000).replace('.', lang === 'es' ? ',' : '.')} km` : `${v} m`);
+export const visWords = (/** @type {number} */ v, /** @type {'es'|'en'} */ lang) => (v >= 9999 ? (lang === 'es' ? '10 km o más' : '10 km or more') : v >= 5000 ? `${String(v / 1000).replace('.', lang === 'es' ? ',' : '.')} km` : `${v < 1000 ? v : String(v).replace(/(\d)(\d{3})$/, lang === 'es' ? '$1.$2' : '$1,$2')} m`);
 /** One group in words. @param {Group} g @param {'es'|'en'} lang @returns {string} */
 export function explain(g, lang) {
   const es = lang === 'es', s = g.text, c = empty(); let m;

@@ -61,8 +61,10 @@ export const parcel = {
     if (c.kind === 'st') { for (let i = 0; i < 4; i++) drawCloud(g, 'st', w * (0.02 + 0.33 * i), Y(c.base), w * 0.5, { h: Y(c.base) - Y(c.top) + 26, dark: 0.1, seed: 1 + (i % 3), flip: i % 2 > 0 }); }
     else if (c.kind !== 'none') { const grow = env.still ? 1 : 0.9 + 0.1 * Math.sin(t * 0.5), high = (Y(c.base) - Y(c.top)) * grow, cw = Math.min(w * 0.62, high / ratio(c.kind)); drawCloud(g, c.kind, x, Y(c.base) + 2, Math.max(cw, w * 0.26), { h: high, dark: c.kind === 'tcu' ? 0.18 : 0.02 }); }
     // The bubble: it swells as it rises.
-    const h = reach * (sinks && !env.still ? Math.sin(life * Math.PI) * 0.8 : life ** 0.9), r = Math.max(15, (15 + 13 * (h / PTOP)) * clamp(W / 600, 0.75, 1.25)), by = Math.min(Y(h), top(x) - r), wet = h >= c.base, T = parcelTemp(s.t, td, h), a = smooth(0, 0.05, life) * (1 - smooth(0.93, 1, env.still ? 0 : life));
+    const h = reach * (sinks && !env.still ? Math.sin(life * Math.PI) * 0.8  : life ** 1.25), r = Math.max(15, (15 + 13 * (h / PTOP)) * clamp(W / 600, 0.75, 1.25)), by = Math.min(Y(h), top(x) - r), wet = h >= c.base, T = parcelTemp(s.t, td, h), a = smooth(0, 0.05, life) * (1 - smooth(0.93, 1, env.still ? 0 : life));
     g.save(); g.globalAlpha = a; const q = g.createRadialGradient(x - r * 0.35, by - r * 0.4, r * 0.1, x, by, r); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.35, wet ? 'rgba(214,236,248,.72)' : 'rgba(255,220,150,.62)'); q.addColorStop(1, wet ? 'rgba(130,196,232,.72)' : 'rgba(246,168,70,.72)'); g.fillStyle = q; g.beginPath(); g.arc(x, by, r, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#10202a'; g.font = `700 ${Math.round(Math.max(12, r * 0.74))}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${Math.round(T)}°`, x, by + 0.5); g.restore();
+    { // Who does the work: until it is warmer than the air around it, something has to push it.
+      const alone = T > s.t - (s.rate * h) / 1000 + 0.05, say = env.lang === 'es' ? (alone ? 'sube sola' : 'empujada') : alone ? 'rises alone' : 'pushed up'; g.save(); g.globalAlpha = a; g.font = `600 12px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = 'left'; const wide = g.measureText(say).width + 12; const [tx, ty] = w < 260 ? [x - wide / 2, by - r - 15] : [x + r + 5, by]; g.fillStyle = 'rgba(11,15,18,.8)'; g.beginPath(); g.roundRect(tx, ty - 10, wide, 20, 6); g.fill(); g.fillStyle = alone ? TONE.amber : '#9cc8ff'; g.fillText(say, tx + 6, ty + 0.5); g.restore(); }
     scale(g, [0, 5000, 10000], Y, env.lang);
     if (!graph) return;
     // Temperature against height.
@@ -70,11 +72,11 @@ export const parcel = {
     const line = (/** @type {(h: number) => number} */ f, /** @type {string} */ col, wide = 2.6, dash = /** @type {number[]} */ ([]), to = PTOP) => { g.strokeStyle = col; g.lineWidth = wide; g.setLineDash(dash); g.beginPath(); for (let k = 0; k <= to; k += 250) { const a2 = X(f(k)), b2 = Y(k); if (k) g.lineTo(a2, b2); else g.moveTo(a2, b2); } g.stroke(); g.setLineDash([]); };
     const env2 = (/** @type {number} */ k) => s.t - (s.rate * k) / 1000, up = (/** @type {number} */ k) => parcelTemp(s.t, td, k);
     for (let k = 0; k < PTOP; k += 125) { const a2 = X(env2(k)), b2 = X(up(k)); g.fillStyle = b2 > a2 ? 'rgba(243,176,74,.3)' : 'rgba(125,184,255,.24)'; g.fillRect(Math.min(a2, b2), Y(k + 125), Math.abs(a2 - b2), Y(0) - Y(125) + 0.6); }
-    line(env2, TONE.blue); line(up, TONE.amber); line((k) => td - 0.56 * (k / 1000), 'rgba(255,255,255,.55)', 1.4, [4, 4], Math.min(c.base, PTOP)); g.fillStyle = TONE.amber; g.beginPath(); g.arc(X(T), Y(h), 5, 0, 7); g.fill(); g.strokeStyle = '#201300'; g.stroke();
+    line(env2, TONE.blue); line(up, TONE.amber); if (c.free > 300 && c.free < PTOP - 2500) { g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.beginPath(); g.arc(X(up(c.free)), Y(c.free), 9, 0, 7); g.stroke(); } line((k) => td - 0.56 * (k / 1000), 'rgba(255,255,255,.55)', 1.4, [4, 4], Math.min(c.base, PTOP)); g.fillStyle = TONE.amber; g.beginPath(); g.arc(X(T), Y(h), 5, 0, 7); g.fill(); g.strokeStyle = '#201300'; g.stroke();
   },
   labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) {
     const es = l === 'es', td = Math.min(s.td, s.t), c = cloudOf(s.t, td, s.rate), gw = s.graph !== false ? Math.min(W * 0.36, 230) : 0, y = parcel.y(c.base, H) / H, out = [];
-    if (c.kind !== 'none') out.push({ x: ((W - gw) * 0.98) / W, y: clamp(y + 0.045, 0.06, 0.8), side: 'right', tone: 'white', text: `${es ? 'Base' : 'Base'}: ${nf(Math.round(c.base / 100) * 100, l)} ft` }); else out.push({ x: (W - gw) * 0.5 / W, y: 0.06, tone: 'white', text: es ? 'Aire demasiado seco para formar nube' : 'Air too dry to make a cloud' });
+    if (c.kind !== 'none') out.push({ x: ((W - gw) * 0.98) / W, y: clamp(y + 0.045, 0.06, 0.8), side: 'right', tone: 'white', text: `${es ? 'Base' : 'Base'}: ${nf(Math.round(c.base / 100) * 100, l)} ft` }); else out.push({ x: (W - gw) * 0.5 / W, y: 0.06, tone: 'white', text: W < 520 ? `${es ? 'Aire seco: base a' : 'Dry air: base at'} ${nf(Math.round(c.base / 100) * 100, l)} ft` : es ? `Aire seco: tendría que subir a ${nf(Math.round(c.base / 100) * 100, l)} ft para formar nube` : `Dry air: it would have to rise to ${nf(Math.round(c.base / 100) * 100, l)} ft to make a cloud` });
     if (gw) out.push({ x: 1 - gw / 2 / W, y: 0.05, tone: 'amber', text: es ? 'Aire que sube' : 'Rising air' }, { x: 1 - gw / 2 / W, y: 0.115, tone: 'blue', text: es ? 'Aire de alrededor' : 'Air around it' });
     return out;
   },
@@ -82,15 +84,15 @@ export const parcel = {
 
 /** The ten kinds of cloud: place in the picture, drawing and what each one means. */
 export const KINDS = /** @type {{ id: string, x: number, ft: number, w: number, k: string, h?: number, dark?: number, name: { es: string, en: string }, say: { es: string, en: string } }[]} */ ([
-  { id: 'Ci', x: 0.19, ft: 33000, w: 0.3, k: 'ci', name: L('Cirros', 'Cirrus'), say: L('de hielo, sin lluvia', 'ice, no rain') },
-  { id: 'Cc', x: 0.46, ft: 28500, w: 0.2, k: 'ac', h: 0.04, name: L('Cirrocúmulos', 'Cirrocumulus'), say: L('granos muy pequeños, altos', 'tiny grains, high') },
-  { id: 'Cs', x: 0.2, ft: 25500, w: 0.36, k: 'st', h: 0.05, name: L('Cirrostratos', 'Cirrostratus'), say: L('velo que deja ver el sol', 'a veil that lets the sun through') },
+  { id: 'Ci', x: 0.17, ft: 33000, w: 0.3, k: 'ci', name: L('Cirros', 'Cirrus'), say: L('de hielo, sin lluvia', 'ice, no rain') },
+  { id: 'Cc', x: 0.62, ft: 28500, w: 0.17, k: 'ac', h: 0.04, name: L('Cirrocúmulos', 'Cirrocumulus'), say: L('granos muy pequeños, altos', 'tiny grains, high') },
+  { id: 'Cs', x: 0.4, ft: 24500, w: 0.32, k: 'st', h: 0.05, name: L('Cirrostratos', 'Cirrostratus'), say: L('velo que deja ver el sol', 'a veil that lets the sun through') },
   { id: 'Ac', x: 0.2, ft: 16500, w: 0.3, k: 'ac', name: L('Altocúmulos', 'Altocumulus'), say: L('bancos en copos a media altura', 'patches of tufts at mid height') },
-  { id: 'As', x: 0.5, ft: 14500, w: 0.32, k: 'st', h: 0.07, dark: 0.18, name: L('Altostratos', 'Altostratus'), say: L('capa gris; el sol, borroso', 'grey sheet; the sun looks blurred') },
-  { id: 'Ns', x: 0.58, ft: 5200, w: 0.27, k: 'st', h: 0.13, dark: 0.55, name: L('Nimbostratos', 'Nimbostratus'), say: L('capa oscura de lluvia continua', 'dark sheet with steady rain') },
-  { id: 'Sc', x: 0.27, ft: 6500, w: 0.24, k: 'sc', dark: 0.05, name: L('Estratocúmulos', 'Stratocumulus'), say: L('rollos bajos, turbulencia ligera', 'low rolls, light turbulence') },
-  { id: 'St', x: 0.09, ft: 1400, w: 0.24, k: 'st', h: 0.055, dark: 0.12, name: L('Estratos', 'Stratus'), say: L('capa muy baja, llovizna', 'very low sheet, drizzle') },
-  { id: 'Cu', x: 0.4, ft: 3000, w: 0.12, k: 'cu', name: L('Cúmulos', 'Cumulus'), say: L('aire que sube; saltos debajo', 'rising air; bumps below') },
+  { id: 'As', x: 0.47, ft: 14500, w: 0.26, k: 'st', h: 0.07, dark: 0.18, name: L('Altostratos', 'Altostratus'), say: L('capa gris; el sol, borroso', 'grey sheet; the sun looks blurred') },
+  { id: 'Ns', x: 0.62, ft: 9000, w: 0.25, k: 'st', h: 0.12, dark: 0.55, name: L('Nimbostratos', 'Nimbostratus'), say: L('lluvia continua; puede bajar más', 'steady rain; may sink lower') },
+  { id: 'Sc', x: 0.26, ft: 3900, w: 0.22, k: 'sc', h: 0.075, dark: 0.05, name: L('Estratocúmulos', 'Stratocumulus'), say: L('rollos bajos, turbulencia ligera', 'low rolls, light turbulence') },
+  { id: 'St', x: 0.12, ft: 1100, w: 0.22, k: 'st', h: 0.055, dark: 0.12, name: L('Estratos', 'Stratus'), say: L('capa muy baja, llovizna', 'very low sheet, drizzle') },
+  { id: 'Cu', x: 0.46, ft: 3000, w: 0.11, k: 'cu', name: L('Cúmulos', 'Cumulus'), say: L('aire que sube; saltos debajo', 'rising air; bumps below') },
   { id: 'Cb', x: 0.85, ft: 3000, w: 0.3, k: 'cb', dark: 0.2, name: L('Cumulonimbos', 'Cumulonimbus'), say: L('tormenta: se rodea de lejos', 'storm: stay well away') },
 ]);
 export const gallery = {
@@ -110,7 +112,7 @@ export const gallery = {
     ground(g, top, W, H); trees(g, top, 0, W, 40, 6);
     // The three floors: low, middle and high clouds.
     scale(g, [6500, 20000], Y, env.lang); { const es = env.lang === 'es'; g.save(); g.font = `600 12px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = '#06202f'; g.shadowBlur = 4; for (const [ft, dy, a] of /** @type {[number, number, string][]} */ ([[20000, -20, es ? 'Altas' : 'High'], [20000, 20, es ? 'Medias' : 'Middle'], [6500, 20, es ? 'Bajas' : 'Low']])) g.fillText(a, 9, Y(ft) + dy); g.restore(); }
-    const hit = KINDS.find((k) => k.id === s.kind); if (hit) { const y = Y(hit.ft), w = W * hit.w * 0.5, h = hit.id === 'Cb' ? y - Y(38500) : hit.h ? H * hit.h : W * hit.w * ratio(/** @type {any} */ (hit.k)); g.strokeStyle = TONE.amber; g.lineWidth = 2; g.beginPath(); g.roundRect(clamp(W * hit.x - w - 5, 2, W), y - h - 6, Math.min(w * 2 + 10, W - 4 - clamp(W * hit.x - w - 5, 2, W)), h + 13, 10); g.stroke(); }
+    const hit = KINDS.find((k) => k.id === s.kind); if (hit) { const y = Y(hit.ft), w = W * hit.w * 0.5, h = hit.id === 'Cb' ? y - Y(38500) : hit.h ? H * hit.h : W * hit.w * ratio(/** @type {any} */ (hit.k)); g.strokeStyle = TONE.amber; g.lineWidth = 2; const up = hit.k === 'st' ? h * 0.72 : hit.k === 'cu' ? h * 0.75 : h * 0.9; g.beginPath(); g.roundRect(clamp(W * hit.x - w - 5, 2, W), y - up - 6, Math.min(w * 2 + 10, W - 4 - clamp(W * hit.x - w - 5, 2, W)), up + 13, 10); g.stroke(); }
   },
-  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const k = KINDS.find((x) => x.id === s.kind), small = W < 520; return [...KINDS.filter((x) => x.id !== s.kind).map((x) => ({ x: x.x, y: Math.min(0.9, gallery.y(x.ft, H) / H + 17 / H), tone: 'dim', text: small ? x.id : x.name[/** @type {'es'} */ (l)], pick: { kind: x.id } })), ...(k ? [{ x: 0.5, y: 0.955, tone: 'amber', text: `${k.name[/** @type {'es'} */ (l)]}: ${k.say[/** @type {'es'} */ (l)]}` }] : [])]; },
+  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const k = KINDS.find((x) => x.id === s.kind), small = W < 520; const say = k ? [{ x: 0.5, y: 0.955, tone: 'amber', text: `${k.name[/** @type {'es'} */ (l)]}: ${k.say[/** @type {'es'} */ (l)]}` }] : []; return [...say, ...KINDS.filter((x) => x.id !== s.kind).map((x) => ({ x: x.x, y: Math.min(0.9, gallery.y(x.ft, H) / H + 17 / H), tone: 'dim', text: small ? x.id : x.name[/** @type {'es'} */ (l)], pick: { kind: x.id } }))]; },
 };
