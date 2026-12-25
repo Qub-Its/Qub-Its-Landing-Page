@@ -105,8 +105,9 @@ export function buildOutdoor(THREE, { runway, layout, airport, haze = DAY.haze }
   }));
   sky.renderOrder = -2; sky.frustumCulled = false; scene.add(behind(sky));
 
+  // In pieces: seen from a few metres up, two triangles this large sometimes disappear when they are clipped.
   // The ground writes no depth and is drawn before the runway, so the two can lie in the same plane.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(110000, 110000), new THREE.ShaderMaterial({
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(110000, 110000, 16, 16), new THREE.ShaderMaterial({
     vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, depthWrite: false,
     uniforms: { uFog: { value: new THREE.Color(haze) }, uFogNear: { value: DAY.fogNear }, uFogFar: { value: DAY.fogFar }, uEye: { value: new THREE.Vector2() }, uAlong: { value: new THREE.Vector2() }, uRunway: { value: new THREE.Vector3() } },
   }));
