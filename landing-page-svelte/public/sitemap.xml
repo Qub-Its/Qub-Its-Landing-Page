@@ -162,4 +162,22 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://www.qub-its.com/labs/737-overhead/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/737-overhead/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/737-overhead/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/737-overhead/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.qub-its.com/en/labs/737-overhead/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/737-overhead/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/737-overhead/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/737-overhead/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>

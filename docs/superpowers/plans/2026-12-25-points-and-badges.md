@@ -1,7 +1,7 @@
 # Points and badges without sign-up
 
 Date: 2026-12-25
-Status: approved by Edwin on 2026-12-25 (all three stages) and built on branch `claude/project-thread-2v2r8b`. Not published.
+Status: approved by Edwin on 2026-12-25 (all three stages) and built on branch `claude/project-thread-2v2r8b`. Published on 2026-12-25.
 Plan given to Edwin (Spanish): https://claude.ai/artifact/MGbBdd1RY4Nd6rjD8jcvLv
 
 ## Goal

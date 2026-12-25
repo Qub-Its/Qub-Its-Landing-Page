@@ -54,6 +54,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/737-overhead",
+      "destination": "/labs/737-overhead/",
+      "permanent": true
+    },
+    {
       "source": "/labs/c172-trainer",
       "destination": "/labs/c172-trainer/",
       "permanent": true
@@ -91,6 +96,11 @@
     {
       "source": "/en/labs/takeoff-trainer",
       "destination": "/en/labs/takeoff-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/737-overhead",
+      "destination": "/en/labs/737-overhead/",
       "permanent": true
     },
     {

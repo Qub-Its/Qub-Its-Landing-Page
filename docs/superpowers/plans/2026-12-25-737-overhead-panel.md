@@ -2,7 +2,7 @@
 
 > **For agentic workers:** use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **approved by the owner on 2026-12-25 (full scope). Tasks 1 to 6 built on 2026-12-25; not merged, not published.**
+Status: **approved by the owner on 2026-12-25 (full scope). Tasks 1 to 6 built and published on 2026-12-25.**
 
 **Goal:** the forward and aft overhead of the 737-8, operable in the 3D cockpit of the takeoff simulator, plus a flat study page with a printable sheet.
 
@@ -95,4 +95,4 @@ overhead for `src/labs/tko/`, an SVG panel for a new page and a print layout. St
 - [x] Links between simulator and page, card on the home page, "Overhead" section in `AGENTS.md`.
 - [x] Full build and every check, three screen sizes, weight against the spec. Push. Merge only when the owner asks.
 
-To publish (only when the owner asks): remove `noindex` from `labs/737-overhead/index.html`, add both languages to `public/sitemap.xml`, and merge.
+Published on 2026-12-25 at the owner's request: `noindex` removed, both languages in `public/sitemap.xml`, and the address without a final slash redirects.
