@@ -31,7 +31,7 @@
   function link(x) {
     const url = `${t.base}${LAB[x.lab].path}/`, [a, s] = x.id.includes(':') ? x.id.split(':') : [null, x.id];
     if (x.lab === 'ovh') return `${url}?mode=${x.kind === 'grade' ? 'quiz' : 'learn'}`;
-    if (x.lab !== 'ldg' && x.lab !== 'tko') return url;
+    if (x.lab !== 'ldg' && x.lab !== 'tko' && x.lab !== 'chart') return url;
     if (x.kind === 'lesson') return `${url}?lesson=${x.id}`;
     return x.kind === 'departure' ? `${url}?departure=${x.id}` : `${url}?scenario=${s}${a ? `&airport=${a}` : ''}`;
   }

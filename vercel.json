@@ -64,6 +64,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/chart-trainer",
+      "destination": "/labs/chart-trainer/",
+      "permanent": true
+    },
+    {
       "source": "/labs/c172-trainer",
       "destination": "/labs/c172-trainer/",
       "permanent": true
@@ -111,6 +116,11 @@
     {
       "source": "/en/labs/737-overhead",
       "destination": "/en/labs/737-overhead/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/chart-trainer",
+      "destination": "/en/labs/chart-trainer/",
       "permanent": true
     },
     {

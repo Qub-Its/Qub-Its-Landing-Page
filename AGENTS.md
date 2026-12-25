@@ -178,6 +178,15 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 - Study page of that panel: `labs/737-overhead/` (`src/labs/ovh/`), without `three`. Published on 2026-12-25. Flat SVG from the same `engraving.js`; `desk.js` (what a tap does) and `ItemCard.svelte` are shared with the simulator. Tours in `ovh/content/tours.js`, questions in `ovh/lib/quiz.js`, printed sheets in `ovh/lib/print.js` (SVG in mm of paper). Check: `check-overhead-page.mjs`, which plays every tour; after changing the rules of the lights, run it. After changing the print styles, print to PDF and look at every page. Test URLs: `?mode=learn|quiz|print`, `?debug` (`window.__ovh`).
 - Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
 
+## Navigation Chart Course
+
+`labs/chart-trainer/` (`src/labs/chart/`), plan `docs/superpowers/plans/2026-12-25-chart-course.md`. Stage 1 of 3: lessons 1–4 and free look; stages 2 and 3 wait for Edwin's opinion.
+- The board is flat metres east/north of KSAN (`lib/geo.js`), the frame of the real airports, so chart, terrain (`shared/world/terrain`) and airspace lie on each other. Heights are drawn ×3 (`RAISE`), and the page says so.
+- Data: `data/*.webp` is the FAA San Diego terminal chart (public domain) resampled by `scripts/import-chart.py`; `data/airspace.js` comes from the FAA CIFP by `scripts/import-airspace.mjs`. The chart expires (`EDITION` in `geo.js`): a new edition means both imports, `EDITION`, the dates in `i18n.js` `legal`, a look at the positions in `content/places.js`, and the numbers quoted in the lesson texts. Never retouch the chart; keep the credit and "not for navigation".
+- `view3d/board3d.js` is the only module with `three`, loaded by `Board.svelte`; it draws on demand. Each airspace class is depth first and then tint, so volumes do not pile up; the aeroplane and its route go in a second pass over everything. `Flat.svelte` shows the same in SVG and is the fallback without WebGL. Both read only `lib/store.svelte.js` (`board`).
+- A step of `content/lessons.js` asks one thing (`tap`, `pick`, `alt` or `round`); in `pick` the first option is the right one and the page shuffles. "Muéstrame" finishes a lesson without points (`own`). After adding a lesson: `node scripts/build-pilot-items.mjs`.
+- Checks: `check-chart.mjs`, `check-chart-content.mjs`. Test URLs: `?mode=explore`, `?lesson=scale|terrain|airports|airspace`, `?view=flat`, `?debug` (`window.__chart`), `?debug3d` (`window.__chart3d`), `?debug3d=nowebgl`.
+
 ## Points, ranks and badges (all trainers)
 
 `src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.

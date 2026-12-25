@@ -1,7 +1,7 @@
 # Navigation chart course (VFR), /labs/chart-trainer/
 
 Date: 2026-12-25
-Status: WAITING for Edwin's approval. Nothing is built.
+Status: Edwin approved stage 1 on 2026-12-25; stage 1 is BUILT on this branch, not merged. Stages 2 and 3 wait for his opinion.
 
 ## Goal
 

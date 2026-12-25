@@ -171,3 +171,13 @@ write('en/labs/737-overhead/index.html', localizeHead(readSpanish('labs/737-over
   labs.item = seo.hub.en.url;
   Object.assign(page, { name: '737 MAX Overhead Panel', item: ovh.url });
 }));
+
+const chart = seo.chart.en;
+write('en/labs/chart-trainer/index.html', localizeHead(readSpanish('labs/chart-trainer/index.html', seo.chart.es), chart, (graph) => {
+  const app = byType(graph, 'WebApplication');
+  Object.assign(app, { '@id': `${chart.url}#app`, name: 'Navigation Charts', url: chart.url, description: chart.description, inLanguage: 'en' });
+  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  labs.item = seo.hub.en.url;
+  Object.assign(page, { name: 'Navigation Charts', item: chart.url });
+}));
