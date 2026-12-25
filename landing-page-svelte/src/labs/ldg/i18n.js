@@ -10,7 +10,7 @@ export const UI = {
   es: {
     title: 'Simulador de aterrizaje A320', back: '← Qub-its', backHref: '/#labs', nav: 'Más laboratorios', pfdHref: '/labs/pfd-trainer/', mcduHref: '/labs/mcdu-trainer/',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/landing-trainer/', feedback: 'Feedback',
-    viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido',
+    viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido', radio: 'Radio de la torre (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Toma', spoilers: 'Aerofrenos de tierra desplegados', reverse: 'Reversa', crash: 'Impacto' },
     view: 'Vista desde la cabina', loading: 'Cargando la cabina…', reload: 'Recargar', failed: 'No se ha podido cargar el resultado',
     noWebgl: 'No se puede mostrar la vista 3D', noWebglText: 'Este navegador no tiene WebGL disponible. Activa la aceleración por hardware o prueba con otro navegador.',
@@ -44,12 +44,12 @@ export const UI = {
     rotate: 'Con el teléfono en horizontal verás mejor la pista.', dismiss: 'Entendido',
     touchStick: 'Palanca de mando táctil', touchLever: 'Palanca de empuje', pauseLabel: 'Pausar',
     readout: { label: 'Instrumentos', ias: 'Velocidad', ra: 'Altura', vs: 'Vertical', thrust: 'Empuje', idle: 'RALENTÍ' },
-    legal: 'Los datos del avión y la pista de práctica son ficticios. Las pistas reales usan datos públicos de la FAA vigentes desde el 24 de diciembre de 2026 y relieve del U.S. Geological Survey, simplificados y sin garantía: no sirven para navegar. Los edificios son aproximados. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura usan una voz sintética.',
+    legal: 'Los datos del avión y la pista de práctica son ficticios. Las pistas reales usan datos públicos de la FAA vigentes desde el 24 de diciembre de 2026 y relieve del U.S. Geological Survey, simplificados y sin garantía: no sirven para navegar. Los edificios son aproximados. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura y la radio usan voces sintéticas; la radio no es de un aeropuerto real.',
   },
   en: {
     title: 'A320 Landing Simulator', back: '← Qub-its', backHref: '/en/#labs', nav: 'More labs', pfdHref: '/en/labs/pfd-trainer/', mcduHref: '/en/labs/mcdu-trainer/',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/landing-trainer/', feedback: 'Feedback',
-    viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound',
+    viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound', radio: 'Tower radio (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Touchdown', spoilers: 'Ground spoilers out', reverse: 'Reverse', crash: 'Impact' },
     view: 'View from the cockpit', loading: 'Loading the cockpit…', reload: 'Reload', failed: 'The result could not be loaded',
     noWebgl: 'The 3D view cannot be shown', noWebglText: 'WebGL is not available in this browser. Turn on hardware acceleration or try another browser.',
@@ -83,6 +83,6 @@ export const UI = {
     rotate: 'Turn your phone sideways to see the runway better.', dismiss: 'Got it',
     touchStick: 'Touch control stick', touchLever: 'Thrust lever', pauseLabel: 'Pause',
     readout: { label: 'Instruments', ias: 'Speed', ra: 'Height', vs: 'Vertical', thrust: 'Thrust', idle: 'IDLE' },
-    legal: 'The aircraft data and the practice runway are fictional. The real runways use public FAA data in effect from 24 December 2026 and terrain from the U.S. Geological Survey, simplified and with no warranty: not for navigation. Buildings are approximate. This simulator is not for real flight training and is not affiliated with Airbus or any manufacturer. “A320” is used only as a nominative reference. The height callouts use a synthetic voice.',
+    legal: 'The aircraft data and the practice runway are fictional. The real runways use public FAA data in effect from 24 December 2026 and terrain from the U.S. Geological Survey, simplified and with no warranty: not for navigation. Buildings are approximate. This simulator is not for real flight training and is not affiliated with Airbus or any manufacturer. “A320” is used only as a nominative reference. The height callouts and the radio use synthetic voices; the radio is not from a real airport.',
   },
 };

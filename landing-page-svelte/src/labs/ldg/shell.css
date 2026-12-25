@@ -58,3 +58,5 @@
 .stage:has(.rotate) .card { align-self: start; max-height: calc(100dvh - 144px) !important; }
 .top[hidden] { display: none; }
 @media (max-width: 380px) and (orientation: portrait) { main.stage .tools button { padding-inline: 4px; } }
+/* With the notice about turning the phone, the radio message goes above the touch stick and lever. */
+main.stage:has(.rotate) .message { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 42vmin + 84px); }
