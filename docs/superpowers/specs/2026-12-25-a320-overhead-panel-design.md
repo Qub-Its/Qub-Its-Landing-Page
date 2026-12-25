@@ -96,7 +96,7 @@ Same as the 737 unless said here.
 
 - **In the simulator:** a "Superior" view and an entry on the start screen. The flight waits; nothing moved there changes the flight, the lessons or the grade, and the page says so.
 - **Sounds, all synthesised here:** button, selector, switch and guard; repetitive chime while a FIRE TEST is held; evacuation horn until HORN SHUT OFF; high-low call chime; seat belt chime.
-- **Study page:** `/labs/a320-overhead/` and `/en/labs/a320-overhead/`: Explore, Learn (tours by system, then cold and dark to ready for flight), Quiz, Print (A4, A3, poster of A4 pages). `noindex` until the owner asks to publish.
+- **Study page:** `/labs/a320-overhead/` and `/en/labs/a320-overhead/`: Explore, Learn (tours by system, then cold and dark to ready for flight), Quiz, Print (A4, A3, poster of A4 pages). Not merged until the owner asks to publish.
 - **One engine for both aircraft.** The 737's shared code becomes `src/labs/shared/overhead/`, which receives a panel; each aircraft keeps only its data, rules and texts. The 737 must look and work exactly as before.
 - **Weight:** loaded when first opened. In the simulator at most 40 kB gzip in one language; the study page under 95 kB gzip and without `three`.
 - **Not included:** failures and their procedures, individual circuit breakers, engine start figures, other Airbus models.
@@ -104,9 +104,11 @@ Same as the 737 unless said here.
 
 ## What the build confirmed and decided
 
-- The order of the modules comes from photographs on Wikimedia Commons, only looked at: "Overhead panel of A320 aircraft at parking stand.jpg", "Overhead panel of an Airbus A320 during cruise.jpg", "1549Overhead.jpg" and "Airbus A319 Overhead Panel (14759350062).jpg". Sizes are not measured.
+- The order of the modules comes from photographs on Wikimedia Commons, only looked at: "Overhead panel of A320 aircraft at parking stand.jpg", "Overhead panel of an Airbus A320 during cruise.jpg", "1549Overhead.jpg" and "Airbus A319 Overhead Panel (14759350062).jpg".
 - Rules and texts: FlyByWire A32NX documentation, AviationHunt and airbusdriver.net notes; each card links its own.
-- EXT PWR ON is blue here (airbusdriver.net); FlyByWire and AviationHunt say white.
+- EXT PWR ON is blue (airbusdriver.net, a pilots' card deck of the A320 overhead, and the lit button in FlyByWire's own picture); the texts of FlyByWire and AviationHunt say white.
 - PACK FAULT without air is not lit: not confirmed.
-- The places on the aft plate are not confirmed. Six items are marked "not confirmed" on their card.
+- Second round of sources, asked for by the owner (2026-12-25): [SIMon A320](https://sim-on-a320.com/gallery/a320-cockpit-dimensions/) (photographs of a real cockpit with a tape measure, and a real ADIRS panel), [Skalarki](https://skalarki-electronics.com/products/homeline-aft-overhead) and [Flight Simulator Center](https://www.fsc.it/en/97-A320-overhead-panel-aft-airbus-style.html) (makers of replicas), plus two card decks on Brainscape. They confirmed the six items that were marked M (none is left) and corrected four things: the aft plate has another layout and is more than twice as long; READING LT is a knob, OFF to BRT; FADEC GND PWR has guards; the APU test button also has an ON legend.
+- Measured with the tape: about 610 mm wide, aft plate about 519 mm long, side of the forward one about 544 mm. Ours is 5 % larger, and the forward plate longer still, so that the names fit: it is not a drawing to scale. In the real one the front corners are cut at an angle.
+- Read in one source only: the temperatures of the cargo knob (5, 15 and 26 °C) and the places of ELT and COCKPIT DOOR. The order of the leak valves (B, G, Y in the measured aircraft) and of ENG and APU changes between aircraft. That aircraft has no cargo heating: it is an airline option.
 - Whether the engines run belongs to each setting of the panel, also in the simulator.

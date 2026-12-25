@@ -3,7 +3,7 @@ export { detectLang } from '../ldg/i18n.js';
 
 export const UI = {
   es: {
-    title: 'Simulador de despegue 737 MAX', back: '← Qub-its', backHref: '/#labs', nav: 'Más laboratorios', ldgHref: '/labs/landing-trainer/', ldgText: 'Aterrizaje A320 →',
+    title: 'Simulador de despegue 737 MAX', back: '← Labs', backHref: '/labs/', nav: 'Más laboratorios', ldgHref: '/labs/landing-trainer/', ldgText: 'Aterrizaje A320 →',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/takeoff-trainer/', view: 'Vista desde la cabina', loading: 'Cargando la cabina…', reload: 'Recargar', failed: 'No se ha podido cargar el resultado',
     noWebgl: 'No se puede mostrar la vista 3D', noWebglText: 'Este navegador no tiene WebGL disponible. Activa la aceleración por hardware o prueba con otro navegador.', lost: 'La vista 3D se ha detenido', lostText: 'Recarga la página para volver a intentarlo.',
     viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, overhead: { view: 'Superior', open: 'Estudiar el panel superior', loading: 'Cargando el panel…', failed: 'No se ha podido cargar el panel superior.', back: 'Volver a la cabina' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido',
@@ -30,7 +30,7 @@ export const UI = {
     legal: 'Datos ficticios y velocidades aproximadas, no de un manual. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Boeing ni a ningún fabricante. “737 MAX” se usa solo como referencia nominativa. Los avisos usan una voz sintética.',
   },
   en: {
-    title: '737 MAX Takeoff Simulator', back: '← Qub-its', backHref: '/en/#labs', nav: 'More labs', ldgHref: '/en/labs/landing-trainer/', ldgText: 'A320 landing →',
+    title: '737 MAX Takeoff Simulator', back: '← Labs', backHref: '/en/labs/', nav: 'More labs', ldgHref: '/en/labs/landing-trainer/', ldgText: 'A320 landing →',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/takeoff-trainer/', view: 'View from the cockpit', loading: 'Loading the cockpit…', reload: 'Reload', failed: 'The result could not be loaded',
     noWebgl: 'The 3D view cannot be shown', noWebglText: 'WebGL is not available in this browser. Turn on hardware acceleration or try another browser.', lost: 'The 3D view has stopped', lostText: 'Reload the page to try again.',
     viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, overhead: { view: 'Overhead', open: 'Study the overhead panel', loading: 'Loading the panel…', failed: 'The overhead panel could not be loaded.', back: 'Back to the cockpit' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound',

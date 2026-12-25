@@ -12,7 +12,7 @@ export const UI = {
   es: {
     plate: 'LABS', title: 'Simulador C172', subtitle: 'Cessna 172 con panel analógico · datos ficticios',
     explain: '? Modo explicar', explainTitle: 'Cuando está activo, tocar un instrumento o un mando lo explica', glossary: 'Glosario', guide: 'Guía', lessons: 'Lecciones', maneuvers: 'Maniobras', feedback: 'Feedback',
-    back: '← Qub-its', backHref: '/#labs', g1000Link: 'G1000 →', g1000Href: '/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/labs/e6b-trainer/',
+    back: '← Labs', backHref: '/labs/', g1000Link: 'G1000 →', g1000Href: '/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/labs/e6b-trainer/',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/c172-trainer/',
     simLabel: 'Simulador', dialsLabel: 'Panel de instrumentos del Cessna 172 y vista por el parabrisas', panelLabel: 'Guía, lecciones y maniobras', closePanel: 'Cerrar panel', collapsePanel: 'Contraer panel', railLabel: 'Abrir guía, lecciones y maniobras', close: 'Cerrar',
     view3d: '3D', view3dTitle: 'Vista exterior 3D', ext3dTitle: 'Vista exterior', camChase: 'Detrás', camSide: 'Lateral', camTower: 'Torre',
@@ -51,7 +51,7 @@ export const UI = {
   en: {
     plate: 'LABS', title: 'C172 Simulator', subtitle: 'Cessna 172 with the analogue panel · fictional data',
     explain: '? Explain mode', explainTitle: 'When on, tapping an instrument or a control explains it', glossary: 'Glossary', guide: 'Guide', lessons: 'Lessons', maneuvers: 'Manoeuvres', feedback: 'Feedback',
-    back: '← Qub-its', backHref: '/en/#labs', g1000Link: 'G1000 →', g1000Href: '/en/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/en/labs/e6b-trainer/',
+    back: '← Labs', backHref: '/en/labs/', g1000Link: 'G1000 →', g1000Href: '/en/labs/g1000-trainer/', e6bLink: 'E6B →', e6bHref: '/en/labs/e6b-trainer/',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/c172-trainer/',
     simLabel: 'Simulator', dialsLabel: 'Instrument panel of the Cessna 172 and view through the windshield', panelLabel: 'Guide, lessons and manoeuvres', closePanel: 'Close panel', collapsePanel: 'Collapse panel', railLabel: 'Open guide, lessons and manoeuvres', close: 'Close',
     view3d: '3D', view3dTitle: '3D outside view', ext3dTitle: 'Outside view', camChase: 'Chase', camSide: 'Side', camTower: 'Tower',

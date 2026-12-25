@@ -42,6 +42,7 @@ npx postcss HTML/css/*.css -o HTML/css/output.css  # or similar
 - **Tailwind v4**: configured in `tailwind.config.js` with `darkMode: "class"`
 - **jsconfig.json**: `checkJs: true` — Svelte files are type-checked
 - Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) and `labs/c172-trainer/index.html` (C172 simulator) and `labs/logbook/index.html` (pilot logbook) are separate entries in `vite.config.js`
+- `labs/index.html` (`src/labs/hub/`) is the index of the aviation lab
 - No test framework, no ESLint/Prettier, no CI
 
 ## Contact Form
@@ -55,6 +56,13 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 - Key: `VITE_WEB3FORMS_FEEDBACK_KEY` (Vercel env vars, or `landing-page-svelte/.env.local`). Read through `import.meta.env` at build time. Without a key the button stays hidden; a new key needs a new build/deploy. Never commit the key.
 - Use a dedicated feedback key with **hCaptcha enabled** in the Web3Forms dashboard — it is the only anti-spam layer a direct API caller cannot skip. Rotate the key if it gets abused.
 - Logic checks: `node scripts/check-feedback.mjs` (from `landing-page-svelte/`).
+
+## Aviation Lab Index
+
+`/labs/` (`labs/index.html` → `src/labs/hub/`) lists every trainer; the home page shows only the ones with `home: true` (keep it to a few) and links to it. Trainers go back to `/labs/`.
+- `catalog.js` is the only list. A new trainer needs: an entry there (group, `phase` of the flight, texts in es/en), `img/<id>.webp` (800 × 500, under 40 KB, a real capture of the trainer without its interface), its entry in `vite.config.js`, `public/sitemap.xml` and the redirects of `vercel.json`. Use the same id as `shared/pilot/items.js` so that its points show.
+- The page loads no trainer and no `three`. The score is downloaded only if the browser has stored progress. English head: `seo.hub`.
+- Check: `node scripts/check-labs-hub.mjs`.
 
 ## MCDU Trainer
 
@@ -171,7 +179,7 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 
 ## Overhead panels (737 MAX and A320)
 
-One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a320}-overhead-panel*`. The 737 is published; the A320 (`labs/a320-overhead/`, and "Superior" in the landing simulator) is on a branch with `noindex`: to publish it, change its `robots`, add both languages to the sitemap and merge.
+One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a320}-overhead-panel*`. The 737 is published; the A320 (`labs/a320-overhead/`, and "Superior" in the landing simulator) is on a branch, ready to be merged when the owner asks.
 - Engine, `src/labs/shared/overhead/`: `panel.js` (how a panel is described), `controls.js`, `engraving.js` (drawing), `view.js`, `gestures.js`, `sound.js`, `desk.js` (what a tap does), `cockpit.svelte.js` (the panel in a simulator), `ItemCard.svelte`, `OverheadBar.svelte`. 3D in `shared/three/overhead.js` (`setState` says where things go, `tick` moves them), shapes in `overhead-parts.js`.
 - One folder for each aircraft, `overhead737/` and `overhead320/`, put together in its `kit.js`: `panel.js` (place and label of each item, mm; `source: 'M'` = not confirmed), `systems.js` (rules of the lights), `faces.js` (gauges), `content/{es,en}.js` (short text), `content/more.{es,en}.js` (long help, loaded after the card), `help.js` (related items and sources). The A320 also has `art.js`: panels that are only drawn (`still: true`).
 - A320: CFM56 engines, neo differences on the cards. Its buttons are of kind `korry`, with up to two legends, whose ids are the button's plus the word (`bleed1Off`). Whether the engines run is not decided on the panel: it comes in `ctx.engines`. MCAS is named only in SPEED TRIM FAIL of the 737.
@@ -183,7 +191,7 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 `src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.
 - The score (`localStorage`, `qubits.pilot.v1`: best points per item, badges, stamps) is worked out from the progress that each trainer stores; `sources.js` holds those keys and their valid shapes, `points.js` the points and ranks, `badges.js` the badges, `store.js` `sync()`.
 - After adding a lesson, exercise, graded flight or airport: `node scripts/build-pilot-items.mjs` (writes `items.js` and `names.js`). A new function that stores progress must call `noteProgress()` from `note.js` once, never in the simulation loop. A new trainer: its key in `sources.js`, its cases in `points.js`, its list in the build script, its name in `logbook/i18n.js` and `mountPilot()` in its `main.js`.
-- Points are never taken away. What the instructor flies must not be stored as progress; the MCDU levels keep `own` and `aid` for that.
+- Points are never taken away. What the instructor flies must not be stored as progress; the MCDU levels keep `own` and `aid` for that. The tours of the overhead page do the same: `tours` is finished, `own` is finished without "Hazlo por mí" (keys `qubits.ovh.progress.v1` and `qubits.ovh320.progress.v1`, `createProgress` in `ovh/lib/progress.js`; it takes over the progress kept earlier in `qubits.ovh.v1`).
 - Check: `node scripts/check-pilot.mjs`.
 
 ## Landing Simulator: touch controls and settings

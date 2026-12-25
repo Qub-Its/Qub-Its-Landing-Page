@@ -81,7 +81,7 @@ write('en/labs/mcdu-trainer/index.html', localizeHead(readSpanish('labs/mcdu-tra
   Object.assign(app, { '@id': `${mcdu.url}#app`, name: 'A320 MCDU Trainer', url: mcdu.url, description: mcdu.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'A320 MCDU Trainer', item: mcdu.url });
 }));
 
@@ -91,7 +91,7 @@ write('en/labs/pfd-trainer/index.html', localizeHead(readSpanish('labs/pfd-train
   Object.assign(app, { '@id': `${pfd.url}#app`, name: 'A320 PFD Trainer', url: pfd.url, description: pfd.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'A320 PFD Trainer', item: pfd.url });
 }));
 
@@ -101,7 +101,7 @@ write('en/labs/e6b-trainer/index.html', localizeHead(readSpanish('labs/e6b-train
   Object.assign(app, { '@id': `${e6b.url}#app`, name: 'E6B Flight Computer Trainer', url: e6b.url, description: e6b.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'E6B Flight Computer Trainer', item: e6b.url });
 }));
 
@@ -111,8 +111,16 @@ write('en/labs/g1000-trainer/index.html', localizeHead(readSpanish('labs/g1000-t
   Object.assign(course, { '@id': `${g1000.url}#course`, name: 'G1000 Course', url: g1000.url, description: g1000.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'G1000 Course', item: g1000.url });
+}));
+
+const hub = seo.hub.en;
+write('en/labs/index.html', localizeHead(readSpanish('labs/index.html', seo.hub.es), hub, (graph) => {
+  Object.assign(byType(graph, 'CollectionPage'), { '@id': `${hub.url}#page`, name: 'Aviation lab', url: hub.url, description: hub.description, inLanguage: 'en' });
+  const [site, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  Object.assign(page, { name: 'Aviation lab', item: hub.url });
 }));
 
 const logbook = seo.logbook.en;
@@ -120,7 +128,7 @@ write('en/labs/logbook/index.html', localizeHead(readSpanish('labs/logbook/index
   Object.assign(byType(graph, 'WebPage'), { '@id': `${logbook.url}#page`, name: 'Pilot logbook', url: logbook.url, description: logbook.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'Pilot logbook', item: logbook.url });
 }));
 
@@ -130,7 +138,7 @@ write('en/labs/landing-trainer/index.html', localizeHead(readSpanish('labs/landi
   Object.assign(app, { '@id': `${ldg.url}#app`, name: 'A320 Landing Simulator', url: ldg.url, description: ldg.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'A320 Landing Simulator', item: ldg.url });
 }));
 
@@ -140,7 +148,7 @@ write('en/labs/takeoff-trainer/index.html', localizeHead(readSpanish('labs/takeo
   Object.assign(app, { '@id': `${tko.url}#app`, name: '737 MAX Takeoff Simulator', url: tko.url, description: tko.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: '737 MAX Takeoff Simulator', item: tko.url });
 }));
 
@@ -150,7 +158,7 @@ write('en/labs/c172-trainer/index.html', localizeHead(readSpanish('labs/c172-tra
   Object.assign(app, { '@id': `${c172.url}#app`, name: 'C172 Simulator', url: c172.url, description: c172.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'C172 Simulator', item: c172.url });
 }));
 
@@ -160,7 +168,7 @@ write('en/labs/737-overhead/index.html', localizeHead(readSpanish('labs/737-over
   Object.assign(app, { '@id': `${ovh.url}#app`, name: '737 MAX Overhead Panel', url: ovh.url, description: ovh.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: '737 MAX Overhead Panel', item: ovh.url });
 }));
 
@@ -170,6 +178,6 @@ write('en/labs/a320-overhead/index.html', localizeHead(readSpanish('labs/a320-ov
   Object.assign(app, { '@id': `${ovh320.url}#app`, name: 'A320 Overhead Panel', url: ovh320.url, description: ovh320.description, inLanguage: 'en' });
   const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
   site.item = seo.home.en.url;
-  labs.item = `${seo.home.en.url}#labs`;
+  labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'A320 Overhead Panel', item: ovh320.url });
 }));

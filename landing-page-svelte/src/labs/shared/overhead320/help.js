@@ -15,14 +15,17 @@ export const SOURCES = {
   ...Object.fromEntries(Object.entries(PAGES).flatMap(([k, [name, f, h]]) => [[k, /** @type {[string, string]} */ ([`FlyByWire A32NX, ${name}`, `${FBW}${f}/`])], [`${k}H`, /** @type {[string, string]} */ ([`AviationHunt, A320 ${name}`, `${HUNT}${h}/`])]])),
   cargoVent: ['FlyByWire A32NX, cargo ventilation', `${FBW}ovhd/cargo-vent/`], cb: ['FlyByWire A32NX, circuit breakers', `${FBW}ovhd-aft/circuit/`], reading: ['FlyByWire A32NX, reading lights', `${FBW}ovhd-aft/reading-light/`], pedestal: ['FlyByWire A32NX, audio switching', `${FBW}ovhd-aft/pedestal-light/`],
   notes: ['Airbus Driver, A319/320/321 notes', 'http://www.airbusdriver.net/airbusnotes.pdf'], switches: ['The Airline Pilots, A320 lights and switches', 'https://www.theairlinepilots.com/forumarchive/a320/a320-lights-switches.pdf'],
+  tape: ['SIMon A320, a real cockpit with a tape measure', 'https://sim-on-a320.com/gallery/a320-cockpit-dimensions/'], cdu: ['SIMon A320, a real ADIRS panel', 'https://sim-on-a320.com/pin-out/adirs-cdu-panel/'],
+  skalarki: ['Skalarki, replica of the aft overhead', 'https://skalarki-electronics.com/products/homeline-aft-overhead'], fsc: ['Flight Simulator Center, replica of the aft overhead', 'https://www.fsc.it/en/97-A320-overhead-panel-aft-airbus-style.html'],
+  cards: ['Pilots’ study cards, A320 electrical panel', 'https://www.brainscape.com/flashcards/9756013/packs/17223834'], cards2: ['Pilots’ study cards, A320 cargo heating', 'https://www.brainscape.com/flashcards/pressurization-732445/packs/1377277'],
   photo: ['Wikimedia Commons, overhead of an A320', 'https://commons.wikimedia.org/wiki/File:Overhead_panel_of_A320_aircraft_at_parking_stand.jpg'],
 };
 const both = (/** @type {string} */ k) => [k, `${k}H`];
 /** Sources of each module. @type {Record<string, string[]>} */
 export const FROM = {
-  adirs: both('adirs'), fltL: [...both('flt'), 'switches'], fltR: [...both('flt'), 'switches'], evacMod: both('evac'), emerElec: both('emer'), gpws: both('gpws'), rcdr: both('rcdr'), oxygen: both('oxy'), calls: both('calls'), wipL: both('wiper'), wipR: both('wiper'), fire: both('fire'), hyd: both('hyd'), fuel: [...both('fuel'), 'notes'], elec: [...both('elec'), 'notes'],
-  air: [...both('air'), 'switches'], ice: both('ice'), press: both('press'), extLt: both('ext'), apu: [...both('apu'), 'notes'], intLt: both('int'), signs: both('signs'), acpMod: both('acp'), rmpMod: ['photo'], cargoHeat: ['cargoVent', 'photo'], cargoSmoke: both('smoke'), vent: both('vent'), manStart: both('man'),
-  cbMod: ['cb'], maint: [...both('maint'), 'reading'], eltMod: both('elt'), doorMod: both('door'), loadMod: both('load'), audioMod: ['pedestal'],
+  adirs: [...both('adirs'), 'cdu'], fltL: [...both('flt'), 'switches'], fltR: [...both('flt'), 'switches'], evacMod: both('evac'), emerElec: both('emer'), gpws: both('gpws'), rcdr: both('rcdr'), oxygen: both('oxy'), calls: both('calls'), wipL: both('wiper'), wipR: both('wiper'), fire: both('fire'), hyd: both('hyd'), fuel: [...both('fuel'), 'notes'], elec: [...both('elec'), 'notes', 'cards'],
+  air: [...both('air'), 'switches'], ice: both('ice'), press: both('press'), extLt: both('ext'), apu: [...both('apu'), 'notes'], intLt: both('int'), signs: both('signs'), acpMod: both('acp'), rmpMod: ['photo'], cargoHeat: ['cargoVent', 'photo', 'cards2'], cargoSmoke: both('smoke'), vent: both('vent'), manStart: both('man'),
+  cbMod: ['cb', 'skalarki', 'fsc'], maint: [...both('maint'), 'tape', 'fsc'], readModL: ['reading', 'tape', 'skalarki', 'fsc'], readModR: ['reading', 'tape', 'skalarki', 'fsc'], eltMod: both('elt'), doorMod: both('door'), loadMod: [...both('load'), 'tape'], audioMod: ['pedestal', 'skalarki', 'fsc'],
 };
 /** Items to look at together, by the name of their text; each one leads back too. */
 const TOGETHER = [

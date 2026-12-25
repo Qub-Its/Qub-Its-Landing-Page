@@ -14,6 +14,9 @@ import { LESSONS as LDG } from '../src/labs/ldg/content/lessons.js';
 import { SCENARIO_LIST as LDG_FLIGHTS } from '../src/labs/ldg/lib/scenarios.js';
 import { LESSONS as TKO } from '../src/labs/tko/content/lessons.js';
 import { SCENARIO_LIST as TKO_FLIGHTS } from '../src/labs/tko/lib/scenarios.js';
+import { TOURS } from '../src/labs/ovh/content/tours-737.js';
+import { TOURS as TOURS_A320 } from '../src/labs/ovh/content/tours-a320.js';
+import { UI as OVH } from '../src/labs/ovh/i18n.js';
 import { AIRPORTS } from '../src/labs/shared/world/airports.js';
 import { DEPARTURES } from '../src/labs/shared/world/departures.js';
 import { LEVELS as MCDU, count } from '../src/labs/mcdu/levels.js';
@@ -21,6 +24,11 @@ import { LEVELS as MCDU, count } from '../src/labs/mcdu/levels.js';
 const at = (name, place) => ({ es: `${name.es}, ${place.es}`, en: `${name.en}, ${place.en}` });
 const list = (items, name = (x) => x.name) => items.map((x) => [x.id, name(x)]);
 
+/** Tours and questions of the study page of an overhead panel. */
+const overhead = (tours) => ({
+  lesson: list(tours),
+  grade: Object.keys(OVH.es.scopes).map((k) => [k, { es: `${OVH.es.mode.quiz}: ${OVH.es.scopes[k].toLowerCase()}`, en: `${OVH.en.mode.quiz}: ${OVH.en.scopes[k].toLowerCase()}` }]),
+});
 /** Trainer → kind → [id, name] in the order in which they are learnt. Kinds: see points.js. */
 export const CONTENT = {
   c172: {
@@ -40,6 +48,8 @@ export const CONTENT = {
     lesson: list(TKO), grade: list(TKO_FLIGHTS),
     departure: DEPARTURES.map((d) => [d.icao, { es: `Salida publicada de ${d.airport.name.es}`, en: `Published departure from ${d.airport.name.en}` }]),
   },
+  ovh: overhead(TOURS),
+  ovh320: overhead(TOURS_A320),
   e6b: { task: list(E6B, (e) => e.task) },
 };
 const map = (f) => Object.fromEntries(Object.entries(CONTENT).map(([lab, kinds]) => [lab, Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, f(l)]))]));

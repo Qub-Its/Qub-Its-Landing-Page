@@ -41,7 +41,7 @@ const words = { title: 'T <1>', plates: { fwd: 'F', aft: 'A' }, notice: 'n', til
 test('sheets: sizes, number of pages and no broken values', () => {
   for (const paper of ['a4', 'a3', 'poster']) for (const plates of [['fwd'], ['aft'], ['fwd', 'aft']]) for (const ink of [false, true]) for (const numbers of [false, true]) {
     const j = makeSheets({ plates, paper, ink, numbers }, words), all = j.defs + j.sheets.map((s) => s.body).join(''); assert.ok(!/NaN|undefined|Infinity|T <1>/.test(all)); for (const s of j.sheets) assert.equal(`${s.w}mm ${s.h}mm`, j.page);
-    const ids = plates.length; assert.equal(j.sheets.length, paper === 'poster' ? { fwd: 6, aft: 2, 'fwd,aft': 10 }[plates.join()] : paper === 'a4' ? ids : 1);
+    const ids = plates.length; assert.equal(j.sheets.length, paper === 'poster' ? { fwd: 6, aft: 6, 'fwd,aft': 12 }[plates.join()] : paper === 'a4' ? ids : 1);
   }
 });
 test('the poster is close to real size and its letters can be read', () => { const j = makeSheets({ plates: ['fwd', 'aft'], paper: 'poster', ink: false, numbers: false }, words); assert.ok(j.scale > 0.8 && j.letter >= 1.4, `${j.scale} ${j.letter}`); });

@@ -70,6 +70,8 @@ export function buildOverhead(THREE, kit, { sheet, small = false }) {
   // ---- What is behind: a dark tray, wider than the plates, that covers the lining of the ceiling ----
   const s = buildDeckShape(), tray = (/** @type {'fwd'|'aft'} */ p, /** @type {number} */ y0, /** @type {number} */ y1, /** @type {number} */ side) => { const W = PLATES[p].w, a = [[-side, y1], [W + side, y1], [W + side, y0], [-side, y0]]; s.face(a.map(([x, y]) => point(p, x, y, -6)), COL.trim, [0.7, 0.7, 0.55, 0.55]); };
   tray('aft', -160, PLATES.aft.h + 8, 16); tray('fwd', -8, PLATES.fwd.h + 10, 16);
+  // A long aft plate goes past the lining of the ceiling: more of it, behind, so that the sky does not show around the plate.
+  if (PLATES.aft.h > 400) { const W = PLATES.aft.w, y0 = -900, y1 = PLATES.aft.h + 8; s.face([[-1500, y1], [W + 1500, y1], [W + 1500, y0], [-1500, y0]].map(([x, y]) => point('aft', x, y, -9)), COL.wall, [0.6, 0.6, 0.45, 0.45]); }
   const rim = PLATES.fwd.h + 10; s.face([point('fwd', -16, rim, -6), point('fwd', PLATES.fwd.w + 16, rim, -6), point('fwd', PLATES.fwd.w + 16, rim, -60), point('fwd', -16, rim, -60)], COL.trim);
   const flatPaint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   add(new THREE.Mesh(geometry(s.pos, { color: [s.col, 3] }), flatPaint), 'tray');

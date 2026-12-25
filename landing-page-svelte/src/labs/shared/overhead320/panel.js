@@ -1,13 +1,13 @@
 // Overhead panel of the A320 (CFM56 engines): every module, control, light and gauge, with its place (pure data). The 3D
-// cockpit, the study page and the printed sheet are all drawn from here. Own drawing: the order comes from photographs, the
-// sizes are not measured. Millimetres on each plate, x to the right, y towards the windscreen (down on paper). `source`: 'S' = read in a source or seen in a
+// cockpit, the study page and the printed sheet are all drawn from here. Own drawing: the order comes from photographs. The
+// real panel is about 610 mm wide; here everything is some 5 % larger, and the forward plate a little longer, so that the names fit. Millimetres on each plate, x to the right, y towards the windscreen (down on paper). `source`: 'S' = read in a source or seen in a
 // photograph, 'M' = from memory, not confirmed (docs/superpowers/specs/2026-12-25-a320-overhead-panel-design.md).
 import { as, createBuilder, indexPanel, knob, lamp, push, sw } from '../overhead/panel.js';
 import * as ART from './art.js';
 
 /** @typedef {import('../overhead/panel.js').Item} Item */
 
-export const PLATES = /** @type {const} */ ({ fwd: { w: 640, h: 672 }, aft: { w: 640, h: 236 } });
+export const PLATES = /** @type {const} */ ({ fwd: { w: 640, h: 672 }, aft: { w: 640, h: 540 } });
 const { MODULES, ITEMS, module } = createBuilder();
 
 // ---------------------------------------------------------------- Push buttons with two legends
@@ -28,7 +28,7 @@ const word = (/** @type {string} */ s, /** @type {number} */ x, /** @type {numbe
 // ================================================================ Left column
 module('fwd', 'adirs', 4, 4, 156, 214, 'ADIRS', [
   ['gauge', 'adirsDisplay', '', 48, 20, { w: 84, h: 16, called: 'display' }], ['gauge', 'adirsKeys', '', 125, 40, { w: 50, h: 56, called: 'keys', still: true }],
-  knob('adirsData', 'DATA', 24, 50, ['TEST', 'TK/GS', 'PPOS', 'WIND', 'HDG', 'STS'], { source: 'M' }), knob('adirsSys', 'SYS', 74, 50, ['OFF', '1', '3', '2'], { source: 'M' }),
+  knob('adirsData', 'DATA', 24, 50, ['TEST', 'TK/GS', 'PPOS', 'WIND', 'HDG', 'STS']), knob('adirsSys', 'SYS', 74, 50, ['OFF', '1', '3', '2']),
   lamp('onBat', 'ON BAT', 78, 84),
   ...[1, 3, 2].flatMap((n, k) => { const x = 28 + k * 50; return [korry(`ir${n}`, `IR ${n}`, x, 108, FAULT_OFF, OFF_ON, as('ir')), knob(`irs${n}`, '', x, 140, ['OFF', 'NAV', 'ATT'], as('irs', { w: 22, h: 22 })), korry(`adr${n}`, `ADR ${n}`, x, 188, FAULT_OFF, OFF_ON, as('adr'))]; }),
 ], false, [...[28, 78, 128].flatMap((x) => line(x, 156, x, 171)), ...ART.keyboard()]);
@@ -84,7 +84,7 @@ module('fwd', 'signs', 346, low + 90, 130, 44, 'SIGNS', [sw('belts', 'SEAT BELTS
 module('fwd', 'acpMod', 480, 4, 156, 104, 'AUDIO CONTROL PANEL 3', [['gauge', 'acp', '', 78, 54, { w: 146, h: 90, called: 'panel', still: true }]], false, ART.audio());
 module('fwd', 'rmpMod', 480, 110, 156, 90, 'RADIO MANAGEMENT PANEL 3', [['gauge', 'rmp', '', 78, 47, { w: 146, h: 76, called: 'panel', still: true }]], false, ART.radio());
 module('fwd', 'fltR', 480, 220, 156, CTL.h, 'FLT CTL', [korry('elac2', 'ELAC 2', 20, CTL.y, FAULT_OFF, OFF_ON, as('elac')), korry('sec2', 'SEC 2', 58.5, CTL.y, FAULT_OFF, OFF_ON, as('sec')), korry('sec3', 'SEC 3', 97.5, CTL.y, FAULT_OFF, OFF_ON, as('sec')), korry('fac2', 'FAC 2', 136, CTL.y, FAULT_OFF, OFF_ON, as('fac'))]);
-module('fwd', 'cargoHeat', 480, 264, 156, 48, 'CARGO HEAT', [korry('cargoHot', 'HOT AIR', 28, 33, FAULT_OFF, OFF_ON), korry('cargoIso', 'AFT ISOL VALVE', 78, 33, FAULT_OFF, OFF_ON), ['dial', 'cargoTemp', 'AFT', 128, 28, { min: 5, max: 25, step: 1, source: 'M' }]], false, [word('COLD', 113, 36, 2.6), word('HOT', 143, 36, 2.6)]);
+module('fwd', 'cargoHeat', 480, 264, 156, 48, 'CARGO HEAT', [korry('cargoHot', 'HOT AIR', 28, 33, FAULT_OFF, OFF_ON), korry('cargoIso', 'AFT ISOL VALVE', 78, 33, FAULT_OFF, OFF_ON), ['dial', 'cargoTemp', 'AFT', 128, 28, { min: 5, max: 26, step: 1 }]], false, [word('COLD', 113, 36, 2.6), word('HOT', 143, 36, 2.6)]);
 module('fwd', 'cargoSmoke', 480, 314, 156, 50, 'CARGO SMOKE', [
   korry('cargoFwd', 'FWD AGENT', 18, 34, ['', 'Disch'], null, { guard: 'out', ...red, ...as('cargoAgent') }), lamp('smokeFwd', 'SMOKE', 50, 34, 'red', as('cargoLamp')), push('cargoTest', 'TEST', 78, 28), lamp('smokeAft', 'SMOKE', 106, 34, 'red', as('cargoLamp')), korry('cargoAft', 'AFT AGENT', 138, 34, ['', 'Disch'], null, { guard: 'out', ...red, ...as('cargoAgent') }),
 ], false, [word('FWD', 50, 27), word('AFT', 106, 27)]);
@@ -92,17 +92,21 @@ module('fwd', 'vent', 480, 366, 156, 44, 'VENTILATION', [korry('blower', 'BLOWER
 module('fwd', 'manStart', 480, 412, 156, 44, 'ENG MAN START', [korry('man1', '1', 52, 32, ['', 'Blue'], OFF_ON, { guard: 'OFF', ...black, ...as('man') }), korry('man2', '2', 104, 32, ['', 'Blue'], OFF_ON, { guard: 'OFF', ...black, ...as('man') })]);
 module('fwd', 'wipR', 480, 534, 156, 60, 'WIPER', [knob('wiperR', '', 44, 38, ['OFF', 'SLOW', 'FAST'], as('wiper', { w: 22, h: 22 })), push('rainR', 'RAIN RPLNT', 112, 30, as('rain'))]);
 
-// ================================================================ Behind: circuit breakers and maintenance. Its places are not confirmed.
-const far = { source: 'M' };
-module('aft', 'cbMod', 4, 4, 632, 78, 'CIRCUIT BREAKERS', [['gauge', 'breakers', '', 316, 42, { w: 620, h: 64, called: 'panel', still: true }]], false, ART.breakers());
-module('aft', 'maint', 4, 84, 420, 148, 'MAINTENANCE', [
-  korry('fadec1', '1', 34, 46, ['', 'On'], OFF_ON, as('fadec')), korry('fadec2', '2', 66, 46, ['', 'On'], OFF_ON, as('fadec')), korry('apuTest', 'TEST', 118, 46, ['', 'Ok'], null), push('apuReset', 'RESET', 148, 44), korry('blueOvrd', 'BLUE PUMP OVRD', 210, 46, ['', 'On'], OFF_ON, { guard: 'OFF', ...black }), korry('leakG', 'G', 280, 46, ['', 'Off'], OFF_ON, { guard: 'ON', ...black, ...as('leak') }), korry('leakB', 'B', 320, 46, ['', 'Off'], OFF_ON, { guard: 'ON', ...black, ...as('leak') }), korry('leakY', 'Y', 360, 46, ['', 'Off'], OFF_ON, { guard: 'ON', ...black, ...as('leak') }),
-  korry('oxyReset', 'OXYGEN\nTMR RESET', 50, 112, ['White', 'On'], null), korry('svceInt', 'SVCE INT OVRD', 134, 112, ['', 'On'], ['AUTO', 'ON']), korry('avionicsLt', 'AVIONICS COMPT LT', 210, 112, ['', 'On'], ['AUTO', 'ON']), sw('readL', 'READING LT L', 300, 112, ['ON', 'OFF'], as('reading', far)), sw('readR', 'READING LT R', 360, 112, ['ON', 'OFF'], as('reading', far)),
-], false, [word('ENG FADEC GND PWR', 50, 26), word('APU', 132, 26), word('HYD LEAK MEASUREMENT VALVES', 320, 26)]);
-module('aft', 'eltMod', 426, 84, 104, 72, 'ELT', [sw('elt', '', 34, 40, ['ON', 'ARMED', 'RESET/TEST'], { rest: { 'RESET/TEST': 'ARMED' } }), lamp('eltLight', 'ON/TEST', 86, 40, 'amber')]);
-module('aft', 'doorMod', 532, 84, 104, 72, 'COCKPIT DOOR', [['gauge', 'doorPanel', '', 52, 42, { w: 88, h: 46, called: 'panel', still: true }]], false, ART.door());
-module('aft', 'loadMod', 426, 158, 104, 74, 'DATA LOADING', [['gauge', 'dataLoad', '', 52, 42, { w: 88, h: 46, called: 'panel', still: true }]], false, ART.loading());
-module('aft', 'audioMod', 532, 158, 104, 74, 'AUDIO SWITCHING', [knob('audioSw', '', 52, 44, ['CAPT 3', 'NORM', 'F/O 3'], far)]);
+// ================================================================ Behind: circuit breakers and maintenance. Its places and proportions come
+// from photographs of a real cockpit with a tape measure (519 mm long) and from two makers of replicas: help.js.
+module('aft', 'eltMod', 4, 56, 156, 48, 'ELT', [sw('elt', '', 38, 28, ['ON', 'ARMED', 'RESET/TEST'], { rest: { 'RESET/TEST': 'ARMED' } }), lamp('eltLight', 'ON/TEST', 112, 28, 'amber')]);
+module('aft', 'doorMod', 4, 106, 156, 50, 'COCKPIT DOOR', [['gauge', 'doorPanel', '', 78, 29, { w: 146, h: 36, called: 'panel', still: true }]], false, ART.door());
+const reading = (/** @type {string} */ id) => knob(id, 'READING LT', 118, 38, ['OFF', 'BRT'], as('reading'));
+module('aft', 'readModL', 4, 236, 156, 78, 'READING LT', [reading('readL')], false, ART.lampGlass(46, 42));
+module('aft', 'cbMod', 164, 4, 312, 424, 'CIRCUIT BREAKERS', [['gauge', 'breakers', '', 156, 216, { w: 304, h: 408, called: 'panel', still: true }]], false, [...ART.breakers(), ...ART.covers([[4, 4, 156, 50], [4, 158, 156, 76], [4, 316, 156, 220], [480, 172, 156, 198]], 164, 4)]);
+module('aft', 'audioMod', 164, 430, 312, 106, 'AUDIO SWITCHING', [knob('audioSw', '', 250, 58, ['CAPT 3', 'NORM', 'F/O 3'])], false, [...ART.lampGlass(156, 58), { t: 'rect', x: 216, y: 30, w: 68, h: 50, r: 0.5, stroke: INKED, sw: 0.4 }]);
+module('aft', 'maint', 480, 4, 156, 166, 'MAINTENANCE', [
+  korry('oxyReset', 'OXYGEN\nTMR RESET', 26, 42, ['White', 'On'], null), korry('svceInt', 'SVCE INT\nOVRD', 74, 42, ['', 'On'], ['AUTO', 'ON']), korry('avionicsLt', 'AVIONICS\nCOMPT LT', 122, 42, ['', 'On'], ['AUTO', 'ON']),
+  korry('blueOvrd', 'BLUE PUMP\nOVRD', 26, 91, ['', 'On'], OFF_ON, { guard: 'OFF', ...black }), ...[['leakB', 'B', 74], ['leakG', 'G', 102], ['leakY', 'Y', 130]].map(([id, label, x]) => korry(/** @type {string} */ (id), /** @type {string} */ (label), /** @type {number} */ (x), 91, ['', 'Off'], OFF_ON, { guard: 'ON', ...black, ...as('leak') })),
+  ...[1, 2].map((n) => korry(`fadec${n}`, String(n), n * 32 - 6, 144, ['', 'On'], OFF_ON, { guard: 'OFF', ...black, ...as('fadec') })), korry('apuTest', 'TEST', 102, 144, ['Ok', 'On'], null), push('apuReset', 'RESET', 134, 142),
+], false, [word('CVR HEAD SET', 112, 16), { t: 'circle', x: 138, y: 16, r: 4, fill: '#14191c', stroke: '#c9d1d3', sw: 1.2 }, word('AUTO', 137, 42), word('HYD', 78, 63), word('LEAK MEASUREMENT VALVES', 102, 70), word('ENG', 42, 115), word('FADEC GND PWR', 42, 121), word('APU', 118, 115), word('AUTO EXTING', 118, 121), ...[[6, 57, 150, 57], [6, 108, 150, 108], [82, 111, 82, 160], [50, 26, 50, 52], [98, 26, 98, 52]].map(([x, y, x2, y2]) => ({ t: 'line', x, y, x2, y2, stroke: '#c9d1d3', sw: 0.5 }))]);
+module('aft', 'readModR', 480, 372, 156, 78, 'READING LT', [reading('readR')], false, ART.lampGlass(46, 42));
+module('aft', 'loadMod', 480, 452, 156, 84, 'DATA LOADING', [['gauge', 'dataLoad', '', 78, 46, { w: 146, h: 66, called: 'panel', still: true }]], false, ART.loading());
 
 export { ITEMS, MODULES };
 export const { BY_ID, LIGHTS, GAUGES, CONTROLS, LAMPS, itemAt, moduleAt } = indexPanel(PLATES, MODULES, ITEMS);

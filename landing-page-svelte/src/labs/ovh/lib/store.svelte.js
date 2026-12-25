@@ -1,14 +1,18 @@
 // State of the study page: the panel, the chosen item, the sounds and the clock that moves the slow things.
 import { deskOf } from '../../shared/overhead/desk.js';
 import { createPanelSound } from '../../shared/overhead/sound.js';
+import { createProgress } from './progress.js';
 
 /** @typedef {ReturnType<typeof createStore>} Store */
-/** @param {import('../../shared/overhead/kit.js').Kit} kit @param {string} KEY where the visitor's progress is kept */
-export function createStore(kit, KEY) {
+/** @param {import('../../shared/overhead/kit.js').Kit} kit @param {string} KEY where the settings of the visitor are kept @param {string} PROGRESS where what they have completed is */
+export function createStore(kit, KEY, PROGRESS) {
   const { O: { gauges, lights, towards }, P: { BY_ID, LAMPS } } = kit;
-  /** @returns {{ sound?: boolean, tours?: string[], best?: number }} */
+  /** @returns {{ sound?: boolean }} */
   function load() { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
   function save(/** @type {object} */ part) { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...part })); } catch { /* private window: it is simply not kept */ } }
+  const keep = createProgress(PROGRESS, KEY);
+  /** Tours and questions done; replaced with every change. */
+  const study = $state({ progress: keep.loadProgress() });
   const stored = load();
 
   const ui = $state({ item: /** @type {string|null} */ (null), at: /** @type {string|number} */ (''), open: false, lamp: /** @type {'off'|'dim'|'bright'} */ ('off'), lamps: /** @type {Record<string, 'off'|'dim'|'bright'>} */ ({}), shown: /** @type {string|null} */ (null), reading: true, sound: stored.sound !== false, caption: '' });
@@ -54,5 +58,5 @@ export function createStore(kit, KEY) {
   }
   publish();
   const isControl = (/** @type {string} */ id) => !['light', 'gauge'].includes(BY_ID[id].kind);
-  return { stored, save, ui, shown, setCaptions, toggleSound, movers, desk, rest, select, card, publish, reset, start, isControl, kit };
+  return { keep, study, ui, shown, setCaptions, toggleSound, movers, desk, rest, select, card, publish, reset, start, isControl, kit };
 }

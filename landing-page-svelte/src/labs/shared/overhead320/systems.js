@@ -105,7 +105,7 @@ export function lights(s) {
   for (const n of [1, 2]) on(`engIce${n}Fault`, moving(`engIce${n}`)); on('wingIceFault', moving('wingIce') || (sw.wingIce === 'ON' && !air(s).every(Boolean)));
   // APU and the rest.
   on('apuStartBlue', s.apu.state === 'starting'); on('apuStartAvail', s.apu.state === 'running' && sw.apuMaster === 'ON');
-  on('emerOff', sw.emerExit === 'OFF'); on('eltLight', sw.elt === 'ON' || sw.elt === 'RESET/TEST'); on('apuTestOk', sw.apuTest === 'in' && sw.apuMaster === 'ON'); on('oxyResetOn', sw.oxyReset === 'in');
+  on('emerOff', sw.emerExit === 'OFF'); on('eltLight', sw.elt === 'ON' || sw.elt === 'RESET/TEST'); on('apuTestOk', sw.apuTest === 'in' && sw.apuMaster === 'ON'); on('apuTestOn', sw.apuTest === 'in'); on('oxyResetOn', sw.oxyReset === 'in');
   return out;
 }
 

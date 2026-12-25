@@ -1,6 +1,7 @@
 <script>
   // Study page of an overhead panel: explore it, follow a tour, answer questions or print it. The aircraft comes from main*.js.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { mountPilot } from '../shared/pilot/chip.js';
   import { seo } from '../../seo.js';
   import ItemCard from '../shared/overhead/ItemCard.svelte';
   import { detectLang } from './i18n.js';
@@ -10,7 +11,7 @@
   /** @type {{ aircraft: import('./aircraft/737.js').Aircraft }} */
   let { aircraft } = $props();
   // svelte-ignore state_referenced_locally
-  const { kit } = aircraft, store = createStore(kit, aircraft.key), { card, desk, reset, rest, select, setCaptions, shown, start, toggleSound, ui } = store, { BY_ID, MODULES } = kit.P;
+  const { kit } = aircraft, store = createStore(kit, aircraft.key, aircraft.progress), { card, desk, reset, rest, select, setCaptions, shown, start, toggleSound, ui } = store, { BY_ID, MODULES } = kit.P;
   // svelte-ignore state_referenced_locally
   const lang = /** @type {'es'|'en'} */ (detectLang()), t = aircraft.UI[lang], words = kit.TEXT[lang], meta = seo[aircraft.seo][lang];
   // The static head is Spanish; localize-heads.mjs writes the English build, this keeps the dev server in sync.
@@ -27,7 +28,7 @@
   function setMode(/** @type {typeof MODES[number]} */ m) { if (mode === m) return; rest(); if (mode === 'learn') reset(kit.ready); mode = m; hidden = false; marks = []; pick = null; select(null); desk.changed = true; const q = new URLSearchParams(location.search); if (m === 'explore') q.delete('mode'); else q.set('mode', m); history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`); }
   $effect(() => { const m = mode; if (m !== 'explore' && !late[m]) LATE[m]().then((c) => { late = { ...late, [m]: c.default }; }).catch(() => { failed = true; }); });
   onMount(() => {
-    kit.parts(lang).then((p) => { parts = p; }).catch(() => { failed = true; });
+    kit.parts(lang).then((p) => { parts = p; return tick(); }).then(mountPilot).catch(() => { failed = true; });
     const stop = start((now) => panel?.tick(now)), off = () => rest(), hide = () => { if (document.hidden) rest(); };
     addEventListener('blur', off); document.addEventListener('visibilitychange', hide);
     if (new URLSearchParams(location.search).has('debug')) /** @type {any} */ (window).__ovh = { where: (/** @type {string} */ id, dy = 0) => panel?.where(id, dy), state: () => ({ ...shown.now, item: ui.item, caption: ui.caption }) };

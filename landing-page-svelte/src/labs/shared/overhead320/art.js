@@ -24,14 +24,26 @@ export const radio = () => [
 ];
 /** Keyboard of the inertial units. @returns {Shape[]} */
 export const keyboard = () => ['1', 'N 2', '3', 'W 4', 'H 5', 'E 6', '7', 'S 8', '9', 'ENT', '0', 'CLR'].flatMap((s, n) => { const x = 109 + (n % 3) * 16, y = 19.5 + Math.floor(n / 3) * 13.6; return [key(x, y, 13.4, 11, '#dfe4e4'), word(s, x, y, 4, DARK)]; });
-/** Circuit breakers; the green ones are watched by the warning computer. @returns {Shape[]} */
-export const breakers = () => [
-  ...['FLIGHT CONTROLS', 'NAVIGATION', 'COMMUNICATIONS', 'ELEC', 'ENGINES', 'HYDRAULICS'].flatMap((s, n) => [word(s, 57 + n * 103.6, 13, 2.8), ...(n ? [{ t: 'line', x: 5.4 + n * 103.6, y: 12, x2: 5.4 + n * 103.6, y2: 73, stroke: EDGE, sw: 0.4 }] : [])]),
-  ...Array.from({ length: 3 * 54 }, (_, n) => { const c = n % 54, r = Math.floor(n / 54), x = 13.8 + c * 11.05 + Math.floor(c / 9) * 4.15, y = 24 + r * 19; return [{ t: 'circle', x, y, r: 3.5, fill: DARK, stroke: (c * 5 + r * 3) % 7 < 3 ? GREEN : EDGE, sw: 0.8 }, word(['2', '3', '5', '7½', '10', '15'][(c * 3 + r) % 6], x, y, 2.6, '#f2f5f5'), { t: 'line', x: x - 3, y: y + 6, x2: x + 3, y2: y + 6, stroke: EDGE, sw: 0.4 }]; }).flat(),
+/** Rows of circuit breakers, from the back of the aircraft to the front: letter, and [name, first column, last one]. @type {[string, [string, number, number][]][]} */
+const ROWS = [
+  ['HA', [['OXYGEN', 1, 8], ['COM', 9, 12]]], ['H', [['LIGHTING', 3, 8], ['ELEC', 10, 12], ['NAV', 14, 14]]], ['G', [['COM', 1, 10], ['NAV', 11, 14]]], ['F', [['FWS', 1, 1], ['SDAC', 2, 5], ['NAV & PROBES', 6, 9], ['NAV', 10, 14]]], ['E', [['EIS', 1, 12], ['COM', 13, 14]]],
+  ['D', [['ANTI ICE', 1, 4], ['AIR COND', 5, 10], ['AIR BLEED', 11, 13], ['HYD', 14, 14]]], ['C', [['ANTI ICE', 1, 4], ['AIR COND', 5, 8], ['L/G', 9, 10], ['HYD', 11, 14]]], ['B', [['AUTO FLT', 1, 5], ['FLIGHT CONTROLS', 6, 12], ['APU', 14, 14]]], ['A', [['ENGINE', 1, 7], ['FUEL', 8, 14]]],
 ];
+/** Circuit breakers; the green ones are watched by the warning computer. Which ones are green is only an example. @returns {Shape[]} */
+export const breakers = () => {
+  const at = (/** @type {number} */ c) => 24 + (c - 1) * 20.4;
+  return [...ROWS.flatMap(([letter, groups], r) => { const y = 38 + r * 43; return [word(letter, 9, y, 4), word(letter, 303, y, 4),
+    ...groups.flatMap(([name, a, b]) => [{ t: 'line', x: at(a) - 7, y: y - 11, x2: at(b) + 7, y2: y - 11, stroke: '#c9d1d3', sw: 0.4 }, word(name, (at(a) + at(b)) / 2, y - 15, 3)]),
+    { t: 'rect', x: 15, y: y - 8, w: 282, h: 16, r: 1, fill: '#2f3a42' },
+    ...Array.from({ length: 14 }, (_, n) => { const on = groups.some(([, a, b]) => n + 1 >= a && n + 1 <= b); return on ? [{ t: 'circle', x: at(n + 1), y, r: 5.4, fill: DARK, stroke: (n * 5 + r * 3) % 7 < 3 ? GREEN : EDGE, sw: 1.1 }, word(['3', '3', '5', '7½', '3', '10'][(n * 3 + r) % 6], at(n + 1), y, 3.4, '#f2f5f5')] : [{ t: 'circle', x: at(n + 1), y, r: 4.6, fill: '#3c464c', stroke: EDGE, sw: 0.4 }]; }).flat()]; }),
+    ...Array.from({ length: 14 }, (_, n) => word(String(n + 1), at(n + 1), 396, 3.4))];
+};
+/** Plates without controls: [x, y, w, h] on the plate, for the module whose corner is at (ox, oy). @param {number[][]} list @param {number} ox @param {number} oy @returns {Shape[]} */
+export const covers = (list, ox, oy) => list.flatMap(([x, y, w, h]) => [{ t: 'rect', x: x - ox, y: y - oy, w, h, r: 2, fill: '#566675', stroke: '#1d252b', sw: 0.6 }, ...[[4, 4], [w - 4, 4], [4, h - 4], [w - 4, h - 4]].map(([a, b]) => ({ t: 'circle', x: x - ox + a, y: y - oy + b, r: 1.7, fill: EDGE, stroke: '#2a3339', sw: 0.5 }))]);
+/** Glass of a lamp. @param {number} x @param {number} y @returns {Shape[]} */
+export const lampGlass = (x, y) => [{ t: 'circle', x, y, r: 25, fill: DARK, stroke: EDGE, sw: 0.5 }, { t: 'circle', x, y, r: 18, fill: '#c9d1d3', stroke: EDGE, sw: 0.5 }, ...[5, 10, 14].map((r) => ({ t: 'circle', x, y, r, stroke: '#8b969b', sw: 0.5 }))];
+const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({ t: 'circle', x, y, r: 2.4, fill: '#3c464c', stroke: EDGE, sw: 0.4 });
 /** Status of the cockpit door. @returns {Shape[]} */
-export const door = () => [word('STRIKE', 24, 20, 3), word('PRESS SENSOR', 76, 20, 3), { t: 'line', x: 48, y: 17, x2: 48, y2: 64, stroke: EDGE, sw: 0.4 },
-  ...['TOP', 'MID', 'BOT'].flatMap((s, n) => [{ t: 'circle', x: 16, y: 31 + n * 13, r: 2.4, fill: '#3c464c', stroke: EDGE, sw: 0.4 }, word(s, 31, 31 + n * 13, 3)]),
-  ...['CHAN 1', 'CHAN 2'].flatMap((s, n) => [{ t: 'circle', x: 60, y: 35 + n * 17, r: 2.4, fill: '#3c464c', stroke: EDGE, sw: 0.4 }, word(s, 80, 35 + n * 17, 3)])];
+export const door = () => [word('STRIKE', 22, 15, 3), word('CKPT DOOR CONT', 78, 29, 3.6), word('CHAN', 134, 15, 3), ...['TOP', 'MID', 'BOT'].flatMap((s, n) => [spot(14, 22 + n * 9), word(s, 26, 22 + n * 9, 3)]), ...['1', '2'].flatMap((s, n) => [spot(130, 24 + n * 12), word(s, 140, 24 + n * 12, 3)])];
 /** Data loading selector. @returns {Shape[]} */
-export const loading = () => [key(52, 26, 80, 13, GLASS), word('SYSTEM', 28, 26, 4, '#7fc79a'), ...['PREV', 'NEXT', 'SEL'].flatMap((s, n) => [key(20 + n * 22, 50, 16, 11), word(s, 20 + n * 22, 50, 3)]), key(88, 50, 9, 15), word('ON', 88, 39.6), word('OFF', 88, 60.8)];
+export const loading = () => [...['NEXT', 'PREV', 'SEL CTL'].flatMap((s, n) => [key(20, 25 + n * 19, 20, 12), word(s, 20, 25 + n * 19, 3)]), key(78, 40, 72, 18, GLASS), word('SYSTEM', 62, 40, 4.4, '#7fc79a'), key(136, 40, 9, 15), word('ON', 136, 28), word('OFF', 136, 52)];

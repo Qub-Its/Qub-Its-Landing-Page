@@ -103,6 +103,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  hub: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/`,
+      title: 'Lab de aviación · Simuladores de vuelo gratis | Qub-its Labs',
+      description: 'Simuladores de vuelo y entrenamientos gratis en el navegador: Cessna 172, despegue del Boeing 737 MAX, aterrizaje del Airbus A320, PFD, MCDU, Garmin G1000 y E6B.',
+      ogDescription: 'Vuela, conoce la cabina y planifica desde el navegador. Gratis y sin registro.',
+      imageAlt: 'Pista a la vista desde la cabina del simulador del A320'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/`,
+      title: 'Aviation Lab · Free Flight Simulators | Qub-its Labs',
+      description: 'Free flight simulators and training in your browser: Cessna 172, Boeing 737 MAX takeoff, Airbus A320 landing, PFD, MCDU, Garmin G1000 and E6B.',
+      ogDescription: 'Fly, learn the flight deck and plan from your browser. Free, with no sign-up.',
+      imageAlt: 'Runway in sight from the cockpit of the A320 simulator'
+    }
+  },
   logbook: {
     es: {
       lang: 'es',

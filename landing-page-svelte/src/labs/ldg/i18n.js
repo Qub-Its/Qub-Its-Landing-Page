@@ -11,7 +11,7 @@ const WANTED = { pull: 'pad', push: 'pad', left: 'pad', right: 'pad', more: 'lev
 
 export const UI = {
   es: {
-    title: 'Simulador de aterrizaje A320', back: '← Qub-its', backHref: '/#labs', nav: 'Más laboratorios', pfdHref: '/labs/pfd-trainer/', mcduHref: '/labs/mcdu-trainer/',
+    title: 'Simulador de aterrizaje A320', back: '← Labs', backHref: '/labs/', nav: 'Más laboratorios', pfdHref: '/labs/pfd-trainer/', mcduHref: '/labs/mcdu-trainer/',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/landing-trainer/', feedback: 'Feedback',
     viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, overhead: { view: 'Superior', open: 'Estudiar el panel superior', loading: 'Cargando el panel…', failed: 'No se ha podido cargar el panel superior.', back: 'Volver a la cabina' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido', radio: 'Radio de la torre (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Toma', spoilers: 'Aerofrenos de tierra desplegados', reverse: 'Reversa', crash: 'Impacto' },
@@ -55,7 +55,7 @@ export const UI = {
     legal: 'Los datos del avión y la pista de práctica son ficticios. Las pistas reales usan datos públicos de la FAA vigentes desde el 24 de diciembre de 2026 y relieve del U.S. Geological Survey, simplificados y sin garantía: no sirven para navegar. Los edificios son aproximados. Este simulador no sirve para instrucción de vuelo real y no está afiliado a Airbus ni a ningún fabricante. “A320” se usa solo como referencia nominativa. Los avisos de altura y la radio usan voces sintéticas; la radio es inventada, también en las pistas reales.',
   },
   en: {
-    title: 'A320 Landing Simulator', back: '← Qub-its', backHref: '/en/#labs', nav: 'More labs', pfdHref: '/en/labs/pfd-trainer/', mcduHref: '/en/labs/mcdu-trainer/',
+    title: 'A320 Landing Simulator', back: '← Labs', backHref: '/en/labs/', nav: 'More labs', pfdHref: '/en/labs/pfd-trainer/', mcduHref: '/en/labs/mcdu-trainer/',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/landing-trainer/', feedback: 'Feedback',
     viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, overhead: { view: 'Overhead', open: 'Study the overhead panel', loading: 'Loading the panel…', failed: 'The overhead panel could not be loaded.', back: 'Back to the cockpit' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound', radio: 'Tower radio (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Touchdown', spoilers: 'Ground spoilers out', reverse: 'Reverse', crash: 'Impact' },
