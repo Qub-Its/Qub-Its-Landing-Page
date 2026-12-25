@@ -44,7 +44,7 @@ export async function createCockpit3d(canvas, getState, { debugFail = false, sma
     return { group, update: () => setPose(pose) };
   } });
   prop.group.rotation.order = 'YXZ'; view.outdoor.add(prop.group);
-  const shadow = buildShadow(THREE, OUTLINE_172, SUN), feel = createFeel({ engine: 0.0007, runway: 0.003 }); view.outdoor.add(shadow.mesh);
+  const shadow = buildShadow(THREE, OUTLINE_172, SUN, 1.4), feel = createFeel({ engine: 0.0007, runway: 0.003 }); view.outdoor.add(shadow.mesh);
   const field = new Group(), sock = buildWindsock({ ...THREE, CylinderGeometry, MeshStandardMaterial: Flat });
   sock.group.position.set(WINDSOCK.cross, 0, -WINDSOCK.along); field.rotation.y = -RUNWAY.hdg * RAD; field.add(sock.group); view.outdoor.add(field);
 
