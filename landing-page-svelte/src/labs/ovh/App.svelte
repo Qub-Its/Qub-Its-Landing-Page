@@ -1,6 +1,7 @@
 <script>
   // Study page of the 737 MAX overhead: explore it, follow a tour, answer questions or print it.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { mountPilot } from '../shared/pilot/chip.js';
   import { seo } from '../../seo.js';
   import { BY_ID, MODULES } from '../shared/overhead737/panel.js';
   import { TEXT } from '../shared/overhead737/content/ui.js';
@@ -24,7 +25,7 @@
   function setMode(/** @type {typeof MODES[number]} */ m) { if (mode === m) return; rest(); if (mode === 'learn') reset('takeoff'); mode = m; hidden = false; marks = []; pick = null; select(null); desk.changed = true; const q = new URLSearchParams(location.search); if (m === 'explore') q.delete('mode'); else q.set('mode', m); history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`); }
   $effect(() => { const m = mode; if (m !== 'explore' && !late[m]) LATE[m]().then((c) => { late = { ...late, [m]: c.default }; }).catch(() => { failed = true; }); });
   onMount(() => {
-    (lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')).then((m) => { parts = m.PARTS; }).catch(() => { failed = true; });
+    (lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')).then((m) => { parts = m.PARTS; return tick(); }).then(mountPilot).catch(() => { failed = true; });
     const stop = start((now) => panel?.tick(now)), off = () => rest(), hide = () => { if (document.hidden) rest(); };
     addEventListener('blur', off); document.addEventListener('visibilitychange', hide);
     if (new URLSearchParams(location.search).has('debug')) /** @type {any} */ (window).__ovh = { where: (/** @type {string} */ id, dy = 0) => panel?.where(id, dy), state: () => ({ ...shown.now, item: ui.item, caption: ui.caption }) };

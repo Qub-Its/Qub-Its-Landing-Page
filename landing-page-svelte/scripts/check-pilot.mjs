@@ -27,6 +27,7 @@ const full = () => new Memory({
   [key('ldg')]: all(ids('ldg', 'grade'), { grade: 'A', score: 95, sink: 120, n: 1 }), [key('ldgLessons')]: flags(ids('ldg', 'lesson')),
   [key('pfd')]: { done: flags(ids('pfd', 'task')) }, [key('pfdman')]: all(ids('pfd', 'grade'), 'A'), [key('g1000')]: flags(ids('g1000', 'task')),
   [key('tko')]: all(ids('tko', 'grade'), { grade: 'A', score: 95, n: 1 }), [key('tkoLessons')]: flags(ids('tko', 'lesson')), [key('sid')]: all(ids('tko', 'departure'), 'A'),
+  [key('ovh')]: { tours: flags(ids('ovh', 'lesson')), own: flags(ids('ovh', 'lesson')), best: all(ids('ovh', 'grade'), 10) },
   [key('e6b')]: { done: flags(ids('e6b', 'task')) }, [key('practice')]: { streak: 0, best: 12 },
 });
 
@@ -34,7 +35,7 @@ console.log('content');
 await check('the lists match the trainers (if not: node scripts/build-pilot-items.mjs)', () => { for (const [f, text] of Object.entries(FILES)) assert.ok(readFileSync(join(DIR, f), 'utf8') === text, `${f} is out of date`); });
 await check('every item once, with a name in both languages', () => { assert.equal(new Set(ALL.map((x) => x.key)).size, ALL.length); for (const x of ALL) for (const l of ['es', 'en']) assert.ok(NAMES[x.lab][x.kind][x.id]?.[l]?.trim(), `${x.key}.${l}`); return `${ALL.length} items`; });
 await check('the keys are the ones that the trainers use', () => {
-  const files = ['c172/content/lessons.js', 'c172/lib/maneuvers.js', 'mcdu/progress.js', 'ldg/lib/progress.js', 'pfd/content/exercises.js', 'pfd/lib/maneuvers.js', 'g1000/lib/course.js', 'tko/lib/progress.js', 'tko/lib/departure.svelte.js', 'e6b/content/exercises.js', 'e6b/components/Practice.svelte'];
+  const files = ['c172/content/lessons.js', 'c172/lib/maneuvers.js', 'mcdu/progress.js', 'ldg/lib/progress.js', 'pfd/content/exercises.js', 'pfd/lib/maneuvers.js', 'g1000/lib/course.js', 'tko/lib/progress.js', 'tko/lib/departure.svelte.js', 'e6b/content/exercises.js', 'e6b/components/Practice.svelte', 'ovh/lib/progress.js'];
   const text = files.map((f) => readFileSync(join(DIR, '../..', f), 'utf8')).join('\n'); for (const s of Object.values(SOURCES)) assert.ok(text.includes(`'${s.key}'`), s.key);
 });
 
@@ -58,6 +59,12 @@ await check('the progress that the MCDU trainer stores', async () => {
     save(a, 'fuel', 3, { aid: true }); save(a, 'fuel', 1, { aid: false }); assert.equal(a.fuel.aid, true, 'a new run that is behind hides the help'); save(a, 'fuel', 5, { aid: true, own: false }); assert.equal(at(), 0);
     save(a, 'fuel', 1, { aid: false }); assert.equal(at(), 0); save(a, 'fuel', 5, { own: true, aid: false }); assert.equal(at(), 40); save(a, 'fuel', 5, { solo: true, own: true }); assert.equal(at(), 60); save(a, 'flight-kmia', 4, { grade: 90 }); assert.equal(load()['flight-kmia'].grade, 90);
   } finally { delete globalThis.localStorage; }
+});
+await check('737 overhead: tours without help, best round of each part, and the first version', async () => {
+  const { loadProgress, saveRound, saveTour } = await import('../src/labs/ovh/lib/progress.js'), m = new Memory({ 'qubits.ovh.v1': { sound: false, tours: ['fuel'], best: 8 } }), at = () => { const b = measure(readProgress(m)); return [b['ovh.lesson.fuel'], b['ovh.lesson.air'], b['ovh.grade.all'], b['ovh.grade.fwd']]; };
+  let p = loadProgress(m); assert.deepEqual(at(), [30, undefined, 70, undefined]); assert.deepEqual(m.get('qubits.ovh.v1'), { sound: false });
+  p = saveTour(p, 'air', false, m); assert.equal(at()[1], undefined); assert.ok(loadProgress(m).tours.air); p = saveTour(p, 'air', true, m); assert.equal(at()[1], 30);
+  p = saveRound(p, 'fwd', 6, m); p = saveRound(p, 'fwd', 3, m); p = saveRound(p, 'all', 9, m); assert.deepEqual(at(), [30, 30, 100, 40]); assert.deepEqual(loadProgress(m), p); assert.deepEqual(loadProgress(undefined), { tours: {}, own: {}, best: {} });
 });
 await check('the trainers warn after they store', async () => {
   let n = 0; globalThis.document = { dispatchEvent: (e) => { if (e.type === PROGRESS_EVENT) n++; } };

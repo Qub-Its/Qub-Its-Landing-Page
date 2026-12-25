@@ -183,7 +183,7 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 `src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.
 - The score (`localStorage`, `qubits.pilot.v1`: best points per item, badges, stamps) is worked out from the progress that each trainer stores; `sources.js` holds those keys and their valid shapes, `points.js` the points and ranks, `badges.js` the badges, `store.js` `sync()`.
 - After adding a lesson, exercise, graded flight or airport: `node scripts/build-pilot-items.mjs` (writes `items.js` and `names.js`). A new function that stores progress must call `noteProgress()` from `note.js` once, never in the simulation loop. A new trainer: its key in `sources.js`, its cases in `points.js`, its list in the build script, its name in `logbook/i18n.js` and `mountPilot()` in its `main.js`.
-- Points are never taken away. What the instructor flies must not be stored as progress; the MCDU levels keep `own` and `aid` for that.
+- Points are never taken away. What the instructor flies must not be stored as progress; the MCDU levels keep `own` and `aid` for that. The tours of the overhead page do the same: `tours` is finished, `own` is finished without "Hazlo por mí" (key `qubits.ovh.progress.v1`, `ovh/lib/progress.js`; it takes over the progress kept earlier in `qubits.ovh.v1`).
 - Check: `node scripts/check-pilot.mjs`.
 
 ## Landing Simulator: touch controls and settings

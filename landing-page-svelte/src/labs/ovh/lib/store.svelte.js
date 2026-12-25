@@ -2,13 +2,16 @@
 import { BY_ID } from '../../shared/overhead737/panel.js';
 import { createDesk } from '../../shared/overhead737/desk.js';
 import { createPanelSound } from '../../shared/overhead737/sound.js';
+import { loadProgress } from './progress.js';
 import { gauges, lights, towards } from '../../shared/overhead737/systems.js';
 
 const KEY = 'qubits.ovh.v1';
-/** @returns {{ sound?: boolean, tours?: string[], best?: number }} */
+/** @returns {{ sound?: boolean }} */
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } }
-export function save(/** @type {object} */ part) { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...part })); } catch { /* private window: it is simply not kept */ } }
-export const stored = load();
+function save(/** @type {object} */ part) { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...part })); } catch { /* private window: it is simply not kept */ } }
+/** Tours and questions done; replaced with every change. */
+export const study = $state({ progress: loadProgress() });
+const stored = load();
 
 export const ui = $state({ item: /** @type {string|null} */ (null), at: /** @type {string|number} */ (''), open: false, lamp: /** @type {'off'|'dim'|'bright'} */ ('off'), shown: false, reading: true, sound: stored.sound !== false, caption: '' });
 /** What the drawing shows; replaced only when something changes. */

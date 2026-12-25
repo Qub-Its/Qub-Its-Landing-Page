@@ -24,9 +24,11 @@ One score, a pilot rank and badges shared by the seven trainers, kept in the vis
 | Short exercise or quiz (E6B, PFD, G1000, C172 level 0) | 10 |
 | Flying lesson (C172 levels 1 to 4, A320, 737) | 30 |
 | MCDU level | 40, +20 when solo |
+| Overhead page: tour without help | 30 |
+| Overhead page: best quiz round per part (all, forward, aft) | 9-10 right 100, 8 right 70, 6-7 right 40, 1-5 right 10 |
 | Graded flight or manoeuvre | A 100, B 70, C 40, D 10 |
 
-Maximum today: C172 1850, MCDU 1600, landing 1470, PFD 950, G1000 650, takeoff 740, E6B 360; total 7620.
+Maximum today: C172 1850, MCDU 1600, landing 1470, PFD 950, G1000 650, takeoff 740, 737 overhead 540, E6B 360; total 8160.
 Changed while building: the start screen offers three landing situations, not ten, so each one counts at each of the four
 runways (12 graded landings), and the three published departures count as graded flights. Airports also feed the passport. The four MCDU flights store 0 to 100: map to letters with the limits of `ldg/lib/scoring.js`.
 Runs flown by the instructor do not count, and an MCDU level solved with "Show me" or "Skip" gives nothing.
