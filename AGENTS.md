@@ -41,7 +41,7 @@ npx postcss HTML/css/*.css -o HTML/css/output.css  # or similar
 - **Svelte 5**: uses `mount()` API (not `new App()`), runes syntax likely in components
 - **Tailwind v4**: configured in `tailwind.config.js` with `darkMode: "class"`
 - **jsconfig.json**: `checkJs: true` — Svelte files are type-checked
-- Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) and `labs/c172-trainer/index.html` (C172 simulator) are separate entries in `vite.config.js`
+- Vite is multi-page: `index.html` (landing), `labs/mcdu-trainer/index.html` (MCDU trainer, vanilla JS in `src/labs/mcdu/`) and `labs/pfd-trainer/index.html` (PFD trainer) and `labs/e6b-trainer/index.html` (E6B trainer) and `labs/g1000-trainer/index.html` (G1000 course) and `labs/c172-trainer/index.html` (C172 simulator) and `labs/logbook/index.html` (pilot logbook) are separate entries in `vite.config.js`
 - No test framework, no ESLint/Prettier, no CI
 
 ## Contact Form
@@ -159,6 +159,14 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 - V speeds are derived, not book values. Lessons and grade only use the fictional runway. On the touch screen one button does what comes next (`lib/touch-action.js`) and the yoke also steers on the ground.
 - `localStorage`: `qubits.tko.settings.v1`, `.progress.v1`, `.lessons.v1`. Address options: `?scenario=`, `?lesson=`, `?view=`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`.
 - Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
+
+## Points, ranks and badges (all trainers)
+
+`src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.
+- The score (`localStorage`, `qubits.pilot.v1`: best points per item, badges, stamps) is worked out from the progress that each trainer stores; `sources.js` holds those keys and their valid shapes, `points.js` the points and ranks, `badges.js` the badges, `store.js` `sync()`.
+- After adding a lesson, exercise, graded flight or airport: `node scripts/build-pilot-items.mjs` (writes `items.js` and `names.js`). A new function that stores progress must call `noteProgress()` from `note.js` once, never in the simulation loop. A new trainer: its key in `sources.js`, its cases in `points.js`, its list in the build script, its name in `logbook/i18n.js` and `mountPilot()` in its `main.js`.
+- Points are never taken away. What the instructor flies must not be stored as progress; the MCDU levels keep `own` and `aid` for that.
+- Check: `node scripts/check-pilot.mjs`.
 
 ## Landing Simulator: touch controls and settings
 

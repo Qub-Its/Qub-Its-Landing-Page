@@ -49,6 +49,18 @@
       "destination": "/en/labs/g1000-trainer/index.html"
     },
     {
+      "source": "/labs/logbook",
+      "destination": "/labs/logbook/index.html"
+    },
+    {
+      "source": "/en/labs/logbook",
+      "destination": "/en/labs/logbook/index.html"
+    },
+    {
+      "source": "/en/labs/logbook/",
+      "destination": "/en/labs/logbook/index.html"
+    },
+    {
       "source": "/labs/landing-trainer",
       "destination": "/labs/landing-trainer/index.html"
     },

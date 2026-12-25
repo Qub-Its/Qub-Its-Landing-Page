@@ -39,6 +39,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/logbook",
+      "destination": "/labs/logbook/",
+      "permanent": true
+    },
+    {
       "source": "/labs/landing-trainer",
       "destination": "/labs/landing-trainer/",
       "permanent": true
@@ -71,6 +76,11 @@
     {
       "source": "/en/labs/g1000-trainer",
       "destination": "/en/labs/g1000-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/logbook",
+      "destination": "/en/labs/logbook/",
       "permanent": true
     },
     {

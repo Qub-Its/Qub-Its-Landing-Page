@@ -1,4 +1,5 @@
 // Lessons of the C172 simulator: tasks by level, checked live against the flight state. Pure JS.
+import { noteProgress } from '../../shared/pilot/note.js';
 import { V } from '../lib/aircraft.js';
 import { applyScenario, setCrosswind } from '../lib/scenarios.js';
 import { refresh, trimFor } from '../lib/sim.js';
@@ -296,7 +297,7 @@ export function loadProgress() {
   } catch { return {}; }
 }
 /** @param {Record<string, true>} done */
-export function saveProgress(done) { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* storage unavailable: it lasts for this visit */ } }
+export function saveProgress(done) { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch { /* storage unavailable: it lasts for this visit */ } noteProgress(); }
 
 /** @returns {LessonCtx} */
 export const newCtx = () => ({ lastPart: null, start: null, minAlt: Infinity, maxAlt: -Infinity, maxBank: 0, touched: false, warned: false, stalled: false, stallAlt: 0, liftoff: null, roll: null, at50: null, maxSlip: 0, maxCross: 0 });

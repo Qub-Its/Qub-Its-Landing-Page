@@ -115,6 +115,15 @@ write('en/labs/g1000-trainer/index.html', localizeHead(readSpanish('labs/g1000-t
   Object.assign(page, { name: 'G1000 Course', item: g1000.url });
 }));
 
+const logbook = seo.logbook.en;
+write('en/labs/logbook/index.html', localizeHead(readSpanish('labs/logbook/index.html', seo.logbook.es), logbook, (graph) => {
+  Object.assign(byType(graph, 'WebPage'), { '@id': `${logbook.url}#page`, name: 'Pilot logbook', url: logbook.url, description: logbook.description, inLanguage: 'en' });
+  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  labs.item = `${seo.home.en.url}#labs`;
+  Object.assign(page, { name: 'Pilot logbook', item: logbook.url });
+}));
+
 const ldg = seo.ldg.en;
 write('en/labs/landing-trainer/index.html', localizeHead(readSpanish('labs/landing-trainer/index.html', seo.ldg.es), ldg, (graph) => {
   const app = byType(graph, 'WebApplication');

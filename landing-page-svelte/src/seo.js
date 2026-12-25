@@ -103,6 +103,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  logbook: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/logbook/`,
+      title: 'Bitácora de piloto · Puntos y logros | Qub-its Labs',
+      description: 'Tus puntos, tu rango de piloto y tus logros en los simuladores de vuelo de Qub-its: Cessna 172, Airbus A320, Boeing 737 MAX, G1000 y E6B. Gratis y sin registro.',
+      ogDescription: 'Suma puntos, sube de rango y consigue logros en los simuladores de vuelo. Gratis y sin registro.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/logbook/`,
+      title: 'Pilot Logbook · Points and Badges | Qub-its Labs',
+      description: 'Your points, pilot rank and badges in the Qub-its flight simulators: Cessna 172, Airbus A320, Boeing 737 MAX, G1000 and E6B. Free, with no sign-up.',
+      ogDescription: 'Earn points, rise in rank and collect badges in the flight simulators. Free, with no sign-up.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
   c172: {
     es: {
       lang: 'es',

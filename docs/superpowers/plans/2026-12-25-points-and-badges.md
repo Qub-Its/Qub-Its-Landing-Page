@@ -1,7 +1,7 @@
 # Points and badges without sign-up
 
 Date: 2026-12-25
-Status: proposed, waiting for Edwin's approval. Nothing is built.
+Status: approved by Edwin on 2026-12-25 (all three stages) and built on branch `claude/project-thread-2v2r8b`. Not published.
 Plan given to Edwin (Spanish): https://claude.ai/artifact/MGbBdd1RY4Nd6rjD8jcvLv
 
 ## Goal
@@ -26,17 +26,17 @@ One score, a pilot rank and badges shared by the seven trainers, kept in the vis
 | MCDU level | 40, +20 when solo |
 | Graded flight or manoeuvre | A 100, B 70, C 40, D 10 |
 
-Maximum today: C172 1850, MCDU 1600, landing 1270, PFD 950, G1000 650, takeoff 440, E6B 360; total 7120.
-Landing results are stored per airport and situation: points take the best airport of each situation. Airports feed the
-passport badge, not the points. The four MCDU flights store 0 to 100: map to letters with the limits of `ldg/lib/scoring.js`.
-Runs flown by the instructor do not count; check for each trainer that "Show me" does not either.
+Maximum today: C172 1850, MCDU 1600, landing 1470, PFD 950, G1000 650, takeoff 740, E6B 360; total 7620.
+Changed while building: the start screen offers three landing situations, not ten, so each one counts at each of the four
+runways (12 graded landings), and the three published departures count as graded flights. Airports also feed the passport. The four MCDU flights store 0 to 100: map to letters with the limits of `ldg/lib/scoring.js`.
+Runs flown by the instructor do not count, and an MCDU level solved with "Show me" or "Skip" gives nothing.
 
 Ranks from 0, 500, 1500, 3000, 4500 and 6000 points.
 
 ## Structure
 
 - `src/labs/shared/pilot/`: `points.js` (pure: items, points, ranks, merge), `badges.js` (pure), `store.js`, `chip.js`
-  (header chip and notice, vanilla JS because the MCDU trainer is not Svelte), `i18n.js` (es/en).
+  (header chip and notice, vanilla JS because the MCDU trainer is not Svelte), `backup.js` (loaded only by the logbook).
 - One call after each existing save, one mount in each `main.js`. The notice waits until the flight or exercise ends.
 - Page `labs/logbook/` (new Vite entry, no three.js), with its `/en/` version, rewrites, redirects and sitemap entry.
 - The logbook must not import the lesson modules of every trainer: a small generated or checked list of item ids.

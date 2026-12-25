@@ -16,6 +16,7 @@ export default defineConfig({
         pfd: resolve(import.meta.dirname, 'labs/pfd-trainer/index.html'),
         e6b: resolve(import.meta.dirname, 'labs/e6b-trainer/index.html'),
         g1000: resolve(import.meta.dirname, 'labs/g1000-trainer/index.html'),
+        logbook: resolve(import.meta.dirname, 'labs/logbook/index.html'),
         ldg: resolve(import.meta.dirname, 'labs/landing-trainer/index.html'),
         c172: resolve(import.meta.dirname, 'labs/c172-trainer/index.html'),
         tko: resolve(import.meta.dirname, 'labs/takeoff-trainer/index.html'),

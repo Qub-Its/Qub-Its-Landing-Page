@@ -109,6 +109,24 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.qub-its.com/labs/logbook/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/logbook/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/logbook/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/logbook/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://www.qub-its.com/en/labs/logbook/</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/logbook/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/logbook/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.qub-its.com/labs/logbook/" />
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://www.qub-its.com/labs/landing-trainer/</loc>
     <xhtml:link rel="alternate" hreflang="es" href="https://www.qub-its.com/labs/landing-trainer/" />
     <xhtml:link rel="alternate" hreflang="en" href="https://www.qub-its.com/en/labs/landing-trainer/" />
