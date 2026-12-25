@@ -57,7 +57,7 @@ export function buildRoute(snap) {
     gap = false;
   }
   const elOf = (p) => (p && (p.kind === 'orig' || p.kind === 'dest') && Number.isFinite(airports[p.id]?.el) ? airports[p.id].el : 0);
-  const origEl = elOf(wpts[0]), destEl = elOf(wpts[wpts.length - 1]);
+  const origEl = Number.isFinite(snap?.startAlt) ? snap.startAlt : elOf(wpts[0]), destEl = elOf(wpts[wpts.length - 1]);
   const crzFt = Number.isFinite(snap?.crz) && snap.crz > 0 ? snap.crz * 100 : null;
   const proj = project(wpts);
   let cum = 0;
