@@ -14,8 +14,8 @@ export function mix(s, out) {
   return out;
 }
 
-/** @param {AudioContext} ctx */
-export function createAudio(ctx) {
+/** @param {AudioContext} ctx @param {{ clips?: Record<string, string> }} [o] clips: the callouts of another aircraft, address by path */
+export function createAudio(ctx, { clips: voices = clips } = {}) {
   const out = ctx.createGain(), limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -10; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.2;
   out.gain.value = 0; out.connect(limit).connect(ctx.destination);
@@ -47,7 +47,7 @@ export function createAudio(ctx) {
   // Callouts: decoded once; one at a time, and a late one is dropped instead of piling up.
   /** @type {Record<string, AudioBuffer>} */
   const voice = {};
-  const ready = Promise.all(Object.entries(clips).map(async ([path, url]) => {
+  const ready = Promise.all(Object.entries(voices).map(async ([path, url]) => {
     try { voice[/([^/]+)\.mp3$/.exec(path)?.[1] ?? path] = await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()); } catch { /* captions remain */ }
   }));
   const voiceGain = ctx.createGain(); voiceGain.gain.value = 1.15; voiceGain.connect(out);

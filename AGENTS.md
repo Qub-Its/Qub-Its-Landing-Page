@@ -116,9 +116,13 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 - `localStorage`: `qubits.c172.settings.v1`, `.progress.v1`, `.maneuvers.v1`, `.view3d`, `.panelCollapsed`. Debug: `?debug` (`window.__c172()`), `?debug3d` (`window.__c172_3d()`), `?debug3d=nowebgl`.
 - Checks (from `landing-page-svelte/`): `check-c172.mjs` (performance figures, handling), `check-c172-maneuvers.mjs` (the instructor passes every manoeuvre), `check-c172-content.mjs` (texts, lessons solved by their demo), `check-c172-3d.mjs` (scales, windshield, input, 3D model).
 
-## Takeoff Test (737 MAX)
+## Takeoff Simulator (737 MAX)
 
-`labs/takeoff-trainer/` (`src/labs/tko/`): takeoff roll and rotation test, `noindex`, not linked. Plan and status: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
-- Shared with the A320 landing simulator: flight model `src/labs/shared/flight/{jet,jet-systems}.js` (`createJet({ aircraft, runway, laws, outcomes })`), cockpit and outside view `src/labs/shared/three/{cockpit-view,outdoor,deck-shape}.js`. After changing them run `check-jet.mjs`, which compares ten A320 flights with a recording (`scripts/record-ldg-trace.mjs` redoes it, only for an intended A320 change).
-- For now it borrows the A320's cockpit, displays, view and sound settings, and styles.
-- V speeds are derived, not book values. `?lang=en`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`. Check: `node scripts/check-tko.mjs`.
+`labs/takeoff-trainer/` (`src/labs/tko/`): 737 MAX takeoff from the 3D cockpit, with eight lessons, grade and replay. Still `noindex`: to publish it for search engines, set `index, follow…` in its `index.html` and add its two entries to `public/sitemap.xml`. Plan and status: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md`.
+- Shared with the A320 landing simulator: flight model `src/labs/shared/flight/{jet,jet-systems}.js` (`createJet({ aircraft, runway, laws, outcomes })`), cockpit and outside view `src/labs/shared/three/{cockpit-view,outdoor,deck-shape}.js`, replay scene `src/labs/ldg/view3d/replay-scene.js` (its 4th parameter is the aircraft), cameras, sound engine, styles and the HUD. After changing the flight model run `check-jet.mjs`, which compares ten A320 flights with a recording (`scripts/record-ldg-trace.mjs` redoes it, only for an intended A320 change).
+- Stores: `lib/flight.svelte.js` (state, loop, events, recording), `lib/session.svelte.js` (what the visitor is doing), `lib/replay.svelte.js`, `lib/cockpit.svelte.js` (head, sound, captions). The moments of a run (80 kt, V1, lift-off, gear up…) come from `lib/events.js`; calls, grade, lessons and replay marks all use them.
+- 737 only: `lib/aircraft-737.js` (every number), `shared/three/deck-737.js` (cockpit), `view3d/displays.js`, `shared/three/aircraft-737.js` (outside), `audio/voice/` (synthetic voice). The tail of the model must touch the runway at the angle of the simulation: a check covers it.
+- V speeds are derived, not book values. Lessons and grade only use the fictional runway. On the touch screen one button does what comes next (`lib/touch-action.js`) and the yoke also steers on the ground.
+- `localStorage`: `qubits.tko.settings.v1`, `.progress.v1`, `.lessons.v1`. Address options: `?scenario=`, `?lesson=`, `?view=`, `?debug` (`window.__tko()`), `?autopilot=1&rate=8`, `?debug3d=nowebgl`.
+- Checks: `check-tko.mjs` (aircraft and handling), `check-tko-cockpit.mjs` (cockpit, displays, outside model), `check-tko-content.mjs` (lessons solved by their demonstration, grade, replay, texts).
+

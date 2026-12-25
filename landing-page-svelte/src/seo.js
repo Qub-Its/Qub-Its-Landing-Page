@@ -142,5 +142,25 @@ export const seo = {
       ogDescription: 'Land an A320 from the cockpit, with a gamepad or keyboard, and watch the replay with your score.',
       imageAlt: 'Qub-its logo'
     }
+  },
+  tko: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/takeoff-trainer/`,
+      title: 'Simulador de despegue 737 MAX | Qub-its Labs',
+      description: 'Simulador gratuito de despegue del Boeing 737 MAX en el navegador: rueda por la pista desde la cabina en 3D, rota a su velocidad, sube el tren y los flaps o aborta a tiempo, con lecciones, repetición desde fuera y calificación.',
+      ogDescription: 'Despega un 737 MAX desde la cabina en 3D, con teclado, mando o pantalla táctil, y mira la repetición con tu nota.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/takeoff-trainer/`,
+      title: '737 MAX Takeoff Simulator | Qub-its Labs',
+      description: 'Free Boeing 737 MAX takeoff simulator in the browser: roll down the runway from the 3D cockpit, rotate at the right speed, raise the gear and flaps or reject in time, with lessons, a replay from outside and a grade.',
+      ogDescription: 'Take off in a 737 MAX from the 3D cockpit, with keyboard, gamepad or touch, and watch the replay with your grade.',
+      imageAlt: 'Qub-its logo'
+    }
   }
 };

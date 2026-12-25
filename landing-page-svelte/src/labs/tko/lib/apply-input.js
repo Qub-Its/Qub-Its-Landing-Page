@@ -6,6 +6,9 @@ const TRIM_RATE = 5; // kt/s while a trim key is held
 /** A key has no half travel: held down on the runway it moves the yoke this far, which gives a normal rotation. */
 const KEY_YOKE = 0.6;
 
+/** Pedal given by the touch yoke at full travel. */
+const TOUCH_STEER = 0.5;
+
 /** What applyInput() remembers between frames. */
 export const createApplied = () => ({ brake: 0, axis: /** @type {number|null} */ (null) });
 
@@ -16,7 +19,8 @@ export const createApplied = () => ({ brake: 0, axis: /** @type {number|null} */
 export function applyInput(s, frame, a, dt) {
   const { axes, hold, level } = frame, k = frame.device === 'keyboard' ? KEY_YOKE : 1;
   setStick(s, axes.pitch * k, axes.roll * k);
-  setRudder(s, axes.yaw);
+  // The touch screen has no pedals: on the runway its yoke also steers.
+  setRudder(s, axes.yaw || (frame.device === 'pointer' && s.onGround ? axes.roll * TOUCH_STEER : 0));
   if (frame.throttleDelta !== 0) setLever(s, s.lever + frame.throttleDelta);
   // A lever with a position of its own acts once it is moved: where it was at the start says nothing.
   const at = level.throttleAxis;

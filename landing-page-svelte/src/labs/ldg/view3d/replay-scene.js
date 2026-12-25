@@ -7,8 +7,11 @@ import { buildSmoke } from '../../shared/three/fx.js';
 const RAD = Math.PI / 180;
 /** The model has its wheels 4.2 m below the centre of gravity and the simulation 2.59 m: the model is raised by the difference. */
 export const MODEL_RISE = 4.2 - 2.59;
-/** Flap angle by lever position 0…4, deg (illustrative, as in the PFD trainer's exterior view). */
-const FLAPS = [0, 8, 18, 24, 35];
+/** The aircraft of the replay. flaps: angle by lever position, deg (illustrative, as in the PFD trainer's exterior view); half: right half of its outline from above, [right, forward] in metres. */
+const A320 = {
+  build: buildA320, set: setControls, rise: MODEL_RISE, flaps: [0, 8, 18, 24, 35],
+  half: [[0, 18.5], [1.4, 17], [2, 14], [2, 2], [17.8, -6], [17.8, -7.6], [9, -6], [2, -5], [1.6, -12], [1.2, -14.5], [6, -17.6], [6, -18.7], [0.8, -17.6], [0, -18.8]],
+};
 
 /** One mesh per material for everything that does not move: the cabin windows alone are 86 meshes. @param {any} THREE @param {any} model */
 export function bakeStatic(THREE, model) {
@@ -45,16 +48,17 @@ function sinkColour(vs) {
 /**
  * @param {any} THREE needs what buildA320 and buildSmoke need, plus BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, HemisphereLight, MeshBasicMaterial and ShapeGeometry
  * @param {{ hdg: number }} runway @param {[number, number, number]} sun direction towards the sun
+ * @param {typeof A320} craft
  */
-export function createReplayScene(THREE, runway, sun) {
+export function createReplayScene(THREE, runway, sun, craft = A320) {
   const group = new THREE.Group(); group.visible = false; group.name = 'replay';
   group.add(new THREE.HemisphereLight(0xdfeeff, 0x6d7350, 1.7));
   const light = new THREE.DirectionalLight(0xfff3dd, 2.4); light.position.set(...sun); group.add(light, light.target); // the target too: the group moves with the camera
 
-  const body = new THREE.Group(), model = bakeStatic(THREE, buildA320(THREE)); body.rotation.order = 'YXZ'; model.position.y = MODEL_RISE; body.add(model); group.add(body);
+  const body = new THREE.Group(), model = bakeStatic(THREE, craft.build(THREE)); body.rotation.order = 'YXZ'; model.position.y = craft.rise; body.add(model); group.add(body);
 
   // Shadow: the outline seen from above, moved away from the sun by the height.
-  const half = [[0, 18.5], [1.4, 17], [2, 14], [2, 2], [17.8, -6], [17.8, -7.6], [9, -6], [2, -5], [1.6, -12], [1.2, -14.5], [6, -17.6], [6, -18.7], [0.8, -17.6], [0, -18.8]];
+  const { half, flaps: FLAPS } = craft;
   const outline = new THREE.Shape([...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector2(x, y)));
   const shadow = new THREE.Mesh(new THREE.ShapeGeometry(outline), new THREE.MeshBasicMaterial({ color: 0x05080a, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
   shadow.rotation.order = 'YXZ'; shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 1; group.add(shadow);
@@ -77,7 +81,7 @@ export function createReplayScene(THREE, runway, sun) {
   const flown = new THREE.Mesh(new THREE.BufferGeometry(), material(0.85)), ideal = new THREE.Mesh(new THREE.BufferGeometry(), material(0.5));
   for (const m of [flown, ideal]) { m.frustumCulled = false; m.renderOrder = 2; group.add(m); }
   let times = /** @type {number[]} */ ([]), contacts = /** @type {any[]} */ ([]);
-  const controls = { aileron: 0, elevator: 0, flaps: 0, gear: true, spoilers: 0, reverse: 0, rudder: 0, compression: { n: 0, l: 0, r: 0 } };
+  const controls = { aileron: 0, elevator: 0, flaps: 0, gear: true, extension: 1, spoilers: 0, reverse: 0, rudder: 0, compression: { n: 0, l: 0, r: 0 } };
 
   return {
     group,
@@ -93,10 +97,10 @@ export function createReplayScene(THREE, runway, sun) {
     /** @param {import('../lib/schema.js').LdgState} s @param {boolean} showPath */
     update(s, showPath) {
       body.position.set(s.x, s.h, -s.y); body.rotation.set(s.pitch * RAD, -s.hdg * RAD, -s.bank * RAD);
-      const c = controls, f = Math.min(3, Math.floor(s.flaps));
-      c.aileron = s.stick.roll; c.elevator = s.stick.pitch; c.flaps = FLAPS[f] + (FLAPS[f + 1] - FLAPS[f]) * (s.flaps - f); c.gear = s.gear > 0.5; c.spoilers = s.spoilers; c.reverse = s.rev; c.rudder = s.rudder;
+      const c = controls, f = Math.min(FLAPS.length - 2, Math.floor(s.flaps));
+      c.aileron = s.stick.roll; c.elevator = s.stick.pitch; c.flaps = FLAPS[f] + (FLAPS[f + 1] - FLAPS[f]) * (s.flaps - f); c.gear = s.gear > 0.5; c.extension = s.gear; c.spoilers = s.spoilers; c.reverse = s.rev; c.rudder = s.rudder;
       c.compression.n = s.legs.n.c; c.compression.l = s.legs.l.c; c.compression.r = s.legs.r.c;
-      setControls(model, c);
+      craft.set(model, c);
       const drop = Math.max(0, s.h - 2.3) / sun[1];
       shadow.position.set(s.x - sun[0] * drop, 0.03, -s.y - sun[2] * drop); shadow.rotation.y = -s.hdg * RAD; shadow.material.opacity = 0.45 * Math.max(0.25, 1 - s.h / 260);
       smoke.userData.update(contacts, s.t, s.windNow);
