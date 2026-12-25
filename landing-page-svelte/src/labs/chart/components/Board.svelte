@@ -36,12 +36,15 @@
   export function fly([e, n, dist, yaw = 0, pitch = 60]) {
     if (!w || !h) { waiting = () => fly([e, n, dist, yaw, pitch]); return; }
     // Flat, the side view covers a corner: the route or the aeroplane goes beside it.
-    const { leg, plane } = board.show; if (!solid && leg) { frame([...leg]); return; } if (!solid && plane) { frame([[plane[0] - 5500, plane[1] - 5500], [plane[0] + 5500, plane[1] + 5500]]); return; } go(limit({ e: e * 1000, n: n * 1000, dist: fit(dist * 1000), yaw, pitch })); }
+    const { leg, plane } = board.show; if (!solid && leg) { frame([...leg]); return; } if (!solid && plane) { frame([[plane[0] - 5500, plane[1] - 5500], [plane[0] + 5500, plane[1] + 5500]]); return; } 
+    // On a low board the names of the parallels need room under the note: farther away, and looking more to the north.
+    const low = !!board.show.grid && h < 300; go(limit({ e: e * 1000, n: (low ? Math.max(n, 12) : n) * 1000, dist: fit(dist * 1000) * (low ? 1.2 : 1), yaw, pitch }));
+  }
   export function find(/** @type {Metres} */ at, dist = 24000) { go(limit({ ...view, e: at[0], n: at[1], dist: Math.min(view.dist, fit(dist)) })); }
   /** Shows all these places from above, clear of the buttons. @param {Metres[]} points */
   export function frame(points) {
     if (!w || !h) { waiting = () => frame(points); return; }
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && (board.show.leg || board.show.plane), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 14 : 66, top = solid ? 62 : 34, low = bar ? 64 : 16;
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || board.show.plane), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 34 : 66, top = solid ? 62 : 34, low = bar ? 64 : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
@@ -93,6 +96,9 @@
   $effect(() => { model?.look(view); });
   $effect(() => { model?.set({ show: board.show, alt: board.alt, marks: board.marks, to: board.to }, board.low, calm); });
 
+  /** How to move, until the first touch. On a phone it gives way to the names of the lines. */
+  const hint = $derived(solid && status === 'ready' && !used && !(w <= 620 && board.show.grid));
+
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
   const heights = $derived.by(() => {
@@ -102,7 +108,7 @@
       const all = legOf(...leg, board.alt, mast ? withMast(terrain?.height ?? null, mast) : terrain?.height ?? null, 48);
       for (let i = 0; i < all.length; i++) { let j = i; while (j + 1 < all.length && all[j + 1].meets === all[i].meets) j++; const p = all[(i + j) >> 1], what = p.meets; if (what !== 'none') runs.push({ at: p.at, ft: board.alt, tone: 'bad', text: what === 'ground' ? (mast && Math.hypot(p.at[0] - mast.at[0], p.at[1] - mast.at[1]) < 926 ? t.close : t.hits) : `${t.enters} ${what}` }); i = j; }
     }
-    if (!solid) return w <= 620 || h <= 420 ? [] : [...runs, { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
+    if (!solid) return [...runs, { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
     const marks = Array.isArray(zones) ? [at, ...(leg ? [leg[1]] : [])].flatMap((p) => zonesOver(p).filter((z) => zones.includes(z.id)).map((z) => ({ at: p, ft: z.cls === 'D' ? z.top : z.floor, text: `${z.cls} ${z.cls === 'D' ? t.upTo : t.from} ${feet(z.cls === 'D' ? z.top : z.floor)[lang]}`, tone: z.cls }))) : [];
     return [...marks, ...runs, ...(mast ? [{ at: mast.at, ft: mast.ft ?? 0, text: `${t.mast} ${feet(mast.ft ?? 0)[lang]}`, tone: 'mast' }] : []), { at, ft: board.alt, text: feet(board.alt)[lang], tone: 'me' }];
   });
@@ -110,12 +116,16 @@
   const tags = $derived.by(() => {
     void beat; const m = metresPerPx(shown, h), spot = (/** @type {Metres} */ at, /** @type {number} */ ft = NaN) => (solid ? model?.where(at, Number.isNaN(ft) ? undefined : ft) ?? { x: 0, y: 0, seen: false } : { x: w / 2 + (at[0] - view.e) / m, y: h / 2 - (at[1] - view.n) / m, seen: true });
     // The name of a line goes on its first stretch that is clear of the edges, the notes and the buttons.
-    const bar = w <= 620 || h <= 420, clear = (/** @type {{ x: number, y: number, seen: boolean }} */ p) => p.seen && p.x > 42 && p.x < w - 46 && p.y > 14 && p.y < h - 14 && !(p.y < 48 && p.x < 240) && !(!used && w > 350 && p.y < 78 && p.x < (touch ? 335 : 510)) && !(p.y < 70 && p.x > w - 100) && !(bar ? p.y > h - 68 && p.x > w - 300 : p.x > w - 112 && p.y > h - 300);
-    const lines = !board.show.grid ? [] : GRID.flatMap((g) => { const at = g.line.map((p) => ({ p, ...spot(p) })).find(clear); return at ? [{ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }] : []; });
-    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || x.tone === 'mast'))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
+    const bar = w <= 620 || h <= 420, clear = (/** @type {{ x: number, y: number, seen: boolean }} */ p) => p.seen && p.x > 42 && p.x < w - 46 && p.y > 14 && p.y < h - 14 && !(p.y < 48 && p.x < 240) && !(hint && p.y < 78 && p.x < (touch ? 335 : 550)) && !(p.y < 70 && p.x > w - 100) && !(bar ? p.y > h - 68 && p.x > w - 300 : p.x > w - 112 && p.y > h - 300);
+    const dots = [...board.marks.map((k) => spot(k.at)), ...(board.show.rings ?? []).map((k) => spot(k))], put = /** @type {{ at: Metres, text: string, x: number, y: number, seen: boolean }[]} */ ([]);
+    const free = (/** @type {{ x: number, y: number }} */ p) => !dots.some((d) => Math.abs(d.x - p.x) < 52 && Math.abs(d.y - p.y) < 26) && !put.some((d) => Math.abs(d.x - p.x) < 84 && Math.abs(d.y - p.y) < 24);
+    if (board.show.grid) for (const g of GRID) { const at = g.line.map((p) => ({ p, ...spot(p) })).find((p) => clear(p) && free(p)); if (at) put.push({ at: at.p, text: g.text, x: at.x, y: at.y, seen: true }); }
+    const narrow = w <= 620, rest = words.filter((x) => !(narrow && board.show.leg && 'tone' in x && (x.tone === 'me' || (x.tone === 'mast' && heights.some((q) => q.tone === 'bad'))))).map((x) => ({ ...x, ...spot(x.at, 'ft' in x ? x.ft : undefined) })).filter((x) => x.seen).map((x) => ({ ...x, left: 'tone' in x && (((x.tone === 'me' || x.tone === 'mast') && x.x > 150) || (x.tone === 'bad' && x.x > w - 180)), off: board.show.leg && 'tone' in x && x.tone !== 'me' && x.tone !== 'mast' ? (x.tone === 'bad' ? 20 : -18) : 0 }));
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
-    return [...lines, ...rest];
+    // Nor do they go under the buttons at the bottom of a phone.
+    if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && x.x + 170 > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
+    return [...put, ...rest];
   });
 </script>
 
@@ -127,8 +137,8 @@
   {#if focused}<i class="cross" aria-hidden="true"></i>{/if}
   {#if solid && status === 'loading'}<p class="wait" role="status">{t.loading3d}</p>{/if}
 </div>
-{#if !solid}<Cut {t} {lang} {terrain} />{/if}
-<div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#if solid && status === 'ready' && !used}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
+{#if !solid && w > 620}<Cut {t} {lang} {terrain} />{/if}
+<div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#if hint}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
 {#if solid && status === 'ready'}<button type="button" class="north" onclick={() => go({ ...view, yaw: 0 }, 600)} aria-label={t.north} title={t.north}><svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true" style:transform="rotate({-view.yaw}deg)"><path d="M0-15L6 2H-6Z" fill="#ff6a5a" /><path d="M0 15L6 2H-6Z" fill="#dfe8ee" /></svg></button>{/if}
 <div class="tools" role="group" aria-label={t.tools}>
   <button type="button" onclick={() => onflat(!flat)} disabled={status === 'none'} aria-pressed={!flat && status !== 'none'}>3D</button>

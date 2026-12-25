@@ -8,14 +8,15 @@
   import { describe, feet } from '../lib/rounds.js';
   import { board, lay } from '../lib/store.svelte.js';
   import Altitude from './Altitude.svelte';
+  import Cut from './Cut.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
-  /** @type {{ t: any, lang: 'es'|'en', terrain: any, find: (at: Metres, dist?: number) => void }} */
-  let { t, lang, terrain, find } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', terrain: any, side: boolean, find: (at: Metres, dist?: number) => void }} */
+  let { t, lang, terrain, side, find } = $props();
   let at = $state.raw(/** @type {Metres|null} */ (null)), zones = $state(/** @type {''|'B'|'D'|'all'} */ ('')), slice = $state(false);
   const thing = $derived(at ? nearest(at, 1500) : null), over = $derived(at ? zonesOver(at) : []), low = $derived(at && terrain ? Math.round(terrain.height(...at) / FT / 50) * 50 : null), cls = $derived(at ? classAt(at, board.alt) : 'none');
   const under = $derived(low !== null && board.alt < low);
   const say = $derived(thing ? KINDS[lang][thing.kind]({ ...thing, feet: (/** @type {number} */ n) => feet(n)[lang], mef: printMef(thing.kind === 'mef' ? thing.ft ?? 0 : 0), shelf: thing.kind === 'shelf' ? printShelf(thing) : '' }) : null);
-  function put() { board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(at ? { plane: at } : {}) }; }
+  function put() { board.show = { ...(zones ? { zones } : {}), ...(slice ? { slice: true } : {}), ...(at ? { plane: at, holds: true } : {}) }; }
   function tapped(/** @type {Metres} */ p) { at = p; put(); board.marks = [{ at: p, good: null }]; }
   onMount(() => { lay(); board.alt = 3500; board.tap = tapped; return () => { board.tap = null; }; });
 </script>
@@ -27,6 +28,7 @@
   <p class="here" class:in={cls !== 'none' || under}>{t.atAlt(feet(board.alt)[lang])} <b>{under ? t.under : t.inClass[cls]}</b></p>
 {/if}
 <Altitude {t} {lang} />
+{#if side}<Cut {t} {lang} {terrain} inside />{/if}
 <div class="row" role="group" aria-label={t.airspace}>{#each /** @type {const} */ (['', 'B', 'D', 'all']) as z (z)}<button type="button" aria-pressed={zones === z} onclick={() => { zones = z; put(); }}>{t.zones[z || 'none']}</button>{/each}</div>
 <div class="row"><button type="button" aria-pressed={slice} onclick={() => { slice = !slice; put(); }}>{t.slice}</button></div>
 <p class="note">{t.goTo}</p>

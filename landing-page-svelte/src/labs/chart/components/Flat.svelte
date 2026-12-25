@@ -17,7 +17,7 @@
   const leg = $derived(show.leg ? legOf(...show.leg, alt, show.mast ? withMast(terrain?.height ?? null, show.mast) : terrain?.height ?? null, 48).map((p, i, all) => { const [a, b] = /** @type {any} */ (show.leg), n = all.length, q = (/** @type {number} */ k) => [a[0] + ((b[0] - a[0]) * k) / n, -(a[1] + ((b[1] - a[1]) * k) / n)]; return { a: q(i + 0.1), b: q(i + 0.9), ok: p.meets === 'none' }; }) : []);
   /** The lower the floor of a class B, the deeper its blue: as in the relief model. */
   const tint = (/** @type {typeof ZONES[number]} */ z) => { const k = Math.max(0, 1 - z.floor / 6800); return z.cls === 'D' ? undefined : `fill-opacity:${(0.1 + 0.36 * k).toFixed(2)}`; };
-  const plane = $derived(show.plane ?? show.leg?.[0]), holds = $derived(plane && !show.leg ? zoneAt(plane, alt)?.id : ''), heading = $derived(show.leg ? (Math.atan2(show.leg[1][0] - show.leg[0][0], show.leg[1][1] - show.leg[0][1]) * 180) / Math.PI : 36);
+  const plane = $derived(show.plane ?? show.leg?.[0]), holds = $derived(plane && show.holds ? zoneAt(plane, alt)?.id : ''), heading = $derived(show.leg ? (Math.atan2(show.leg[1][0] - show.leg[0][0], show.leg[1][1] - show.leg[0][1]) * 180) / Math.PI : 36);
 
   /** Ground above the altitude, in red. */
   const N = 256;
@@ -33,19 +33,20 @@
   <image href={WHOLE} x={WEST} y={-NORTH} width={EAST - WEST} height={NORTH - SOUTH} preserveAspectRatio="none" />
   {#each pieces as p (p.id)}<image href={p.url} x={p.west} y={-p.north} width={TILE_W + 8} height={TILE_H + 8} preserveAspectRatio="none" />{/each}
   {#if red}<image href={red} x={WEST} y={-NORTH} width={EAST - WEST} height={NORTH - SOUTH} preserveAspectRatio="none" />{/if}
-  {#each zones as z (z.id)}<path class={z.cls} class:holds={z.id === holds} style={tint(z)} d={path(z.line)} />{/each}
+  {#each zones as z (z.id)}<path class={z.cls} style={tint(z)} d={path(z.line)} />{/each}
+  {#if holds}{#each zones.filter((z) => z.id === holds) as z (z.id)}<path class="holds" d={path(z.line)} />{/each}{/if}
   {#each leg as p, i (i)}<path class="leg" class:bad={!p.ok} d="M{p.a.join(' ')}L{p.b.join(' ')}" />{/each}
   {#if to && show.from}<path class="ruler" d="M{show.from[0]} {-show.from[1]}L{to[0]} {-to[1]}" />{/if}
   {#each [...(show.rings ?? []), ...(show.from ? [show.from] : [])] as at (String(at))}<circle class="ring" cx={at[0]} cy={-at[1]} r={13 * m} />{/each}
   {#each marks as k (String(k.at))}<circle class="mark" class:good={k.good} class:bad={k.good === false} cx={k.at[0]} cy={-k.at[1]} r={12 * m} />{/each}
   {#if show.mast}<circle class="mast" cx={show.mast.at[0]} cy={-show.mast.at[1]} r={926} />{/if}
-  {#if plane}<path class="plane" transform="translate({plane[0]} {-plane[1]}) rotate({heading}) scale({1.5 * m})" d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" />{/if}
+  {#if plane}<path class="plane" transform="translate({plane[0]} {-plane[1]}) rotate({heading}) scale({(w <= 620 ? 1.1 : 1.5) * m})" d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" />{/if}
 </svg>
 
 <style>
   .flat { position: absolute; inset: 0; display: block; }
   path, circle { vector-effect: non-scaling-stroke; }
-  .holds { stroke: #ff9d1c !important; stroke-width: 5 !important; } .B { fill: #1057b5; stroke: #0c4f94; stroke-width: 2; } .D { fill: #12a5dc3d; stroke: #0b7fb0; stroke-width: 2; stroke-dasharray: 7 5; }
+  .holds { fill: none; stroke: #ff9d1c; stroke-width: 5; } .B { fill: #1057b5; stroke: #0c4f94; stroke-width: 2; } .D { fill: #12a5dc3d; stroke: #0b7fb0; stroke-width: 2; stroke-dasharray: 7 5; }
   .ring, .mark { fill: none; stroke: #e0218a; stroke-width: 4; } .mark { stroke: #fff; stroke-width: 5; } .mark.good { stroke: #14b866; } .mark.bad { stroke: #ff3d2e; }
   .mast { fill: #ff3d2e22; stroke: #a3160c; stroke-width: 2; stroke-dasharray: 4 4; }
   .ruler { stroke: #e0218a; stroke-width: 4; stroke-dasharray: 9 5; } .leg { stroke: #14b866; stroke-width: 6; } .leg.bad { stroke: #ff3d2e; stroke-width: 11; }

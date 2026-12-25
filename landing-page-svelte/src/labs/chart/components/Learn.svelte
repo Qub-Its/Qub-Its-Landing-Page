@@ -6,9 +6,10 @@
   import { saveLesson } from '../lib/progress.js';
   import { board, lay, study } from '../lib/store.svelte.js';
   import Altitude from './Altitude.svelte';
+  import Cut from './Cut.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
-  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void, flat: boolean, ask?: string|null }} */
-  let { t, lang, fly, find, frame, flat, ask = null } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void, flat: boolean, terrain: any, side: boolean, ask?: string|null }} */
+  let { t, lang, fly, find, frame, flat, terrain, side, ask = null } = $props();
   let lesson = $state.raw(/** @type {import('../content/lessons.js').Lesson|null} */ (null)), n = $state(0), passed = $state(false), over = $state(false), helped = $state(false), note = $state(''), wrong = $state.raw(/** @type {number[]} */ ([])), order = $state.raw(/** @type {number[]} */ ([]));
   let round = $state.raw(/** @type {import('../lib/rounds.js').Question[]|null} */ (null)), q = $state(0), right = $state(0), answer = $state.raw(/** @type {number|Metres|null} */ (null)), left = $state(0), ended = $state(/** @type {''|'pass'|'fail'|'time'} */ ('')), clock = 0;
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
@@ -75,12 +76,14 @@
     {@const x = round[q]}
     <p class="note game"><span>{t.question(q + 1, round.length)}</span><span>{t.rights(right)}</span>{#if rule?.seconds}<b class:late={left <= 20} role="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</b>{/if}</p>
     <p class="say" aria-live="polite">{x.ask[lang]}</p>
+    {#if side}<Cut {t} {lang} {terrain} inside />{/if}
     {#if x.options}<div class="options">{#each x.options as o, i (o.es)}<button type="button" class:good={answer !== null && i === x.right} class:bad={answer === i && i !== x.right} disabled={answer !== null} onclick={() => reply(i)}>{o[lang]}</button>{/each}</div>{/if}
     {#if answer !== null}<p class="why" class:no={!isRight(x, answer)} role="status"><b>{isRight(x, answer) ? t.right : t.wrong}</b> {x.why[lang]}</p><div class="row"><button type="button" class="main" onclick={onward}>{q + 1 < round.length ? t.nextQuestion : t.result}</button></div>{/if}
   {:else}
     <p class="say" aria-live="polite">{((flat && step.sayFlat) || step.say)[lang]}</p>
     {#if step.pick}<div class="options">{#each order as i (i)}<button type="button" class:good={passed && i === 0} class:bad={wrong.includes(i)} disabled={passed || wrong.includes(i)} onclick={() => choose(i)}>{step.pick[i][lang]}</button>{/each}</div>{/if}
     {#if step.alt}<Altitude {t} {lang} max={6000} />{/if}
+    {#if side}<Cut {t} {lang} {terrain} inside />{/if}
     {#if step.round}
       {#if ended}<p class="why" class:no={ended !== 'pass'} role="status"><b>{t.score(right, rule?.n ?? 0)}</b> {t.ended[ended]}</p>{/if}
       {#if ended !== 'pass'}<div class="row"><button type="button" class="main" onclick={play}>{ended ? t.retry : t.play}</button></div>{/if}

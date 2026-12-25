@@ -9,8 +9,8 @@ import { AIRPORT, PLACE } from './places.js';
 /** @typedef {import('../lib/geo.js').Metres} Metres */
 /** @typedef {{ es: string, en: string }} Text */
 /** zones: airspace to draw ('B', 'D', 'all' or ids); rings: places marked; grid: names of the parallels and meridians;
- *  mast: an obstacle drawn up to its tip, that a route must clear; from: the ruler starts here; plane: an aeroplane above a place; leg: a flight between two; slice: paint red what is above the altitude.
- * @typedef {{ zones?: 'B'|'D'|'all'|string[], rings?: Metres[], grid?: true, from?: Metres, plane?: Metres, leg?: [Metres, Metres], mast?: import('./places.js').Place, slice?: true }} Show */
+ *  mast: an obstacle drawn up to its tip, that a route must clear; holds: point out the airspace that holds the aeroplane; from: the ruler starts here; plane: an aeroplane above a place; leg: a flight between two; slice: paint red what is above the altitude.
+ * @typedef {{ zones?: 'B'|'D'|'all'|string[], rings?: Metres[], grid?: true, from?: Metres, plane?: Metres, leg?: [Metres, Metres], mast?: import('./places.js').Place, holds?: true, slice?: true }} Show */
 /** @typedef {{ say: Text, sayFlat?: Text, view: number[], show?: Show, flat?: true,  tap?: { near?: Metres, reach?: number, ok?: (at: Metres) => boolean, demo: Metres }, pick?: Text[], alt?: { from: number, ok: (ft: number) => boolean, demo: number }, fixed?: number, round?: import('../lib/rounds.js').Kind, hint?: Text, why?: Text }} Step */
 /** @typedef {{ id: string, name: Text, about: Text, steps: Step[] }} Lesson */
 
