@@ -137,6 +137,20 @@ FRONT EDGE  landing, turnoff, taxi lights | APU switch | ENGINE START, ignition 
 - **In flight:** the panel starts set for takeoff. The lights answer, but the switches **do not change how the aircraft flies** and do not count
   for the grade; the page says so in the panel. In lessons the view is for looking. The flight pauses while a card is open.
 
+### Sound
+Asked for by the owner on 2026-12-25 ("recuerda los sonidos"); this list is our reading of it. All synthesised here, no recordings.
+
+| Sound | When |
+|---|---|
+| Click of a switch, detent of a knob, guard opening and closing, push button | each move; a different one per kind of control |
+| Intermittent cabin altitude horn | demonstration in the card of ALT HORN CUTOUT, which silences it; no failures are simulated |
+| Overspeed clacker | while MACH AIRSPEED WARNING TEST is held |
+| Stick shaker | while STALL WARNING TEST is held |
+| Call chime | ATTEND |
+
+They follow the sound switch the simulator already has, and the study page has its own. In flight they mix under the callouts. Each warning also
+shows its name in text. The real tone of each warning is to be described from sources in Task 1; whatever stays unconfirmed is marked.
+
 ### Study page: `/labs/737-overhead/` and `/en/labs/737-overhead/`
 - The whole panel flat, with zoom; the same controls, moved in the same way, also with the keyboard. No 3D is loaded here.
 - Three modes: **Explore** (move and read), **Learn** (guided tour by system, then the flow to set the panel for takeoff from cold and dark) and
@@ -158,7 +172,6 @@ Own drawings and wording. Function labels printed on the real panel (FUEL, PACK,
 recognise. On the page and on every printed sheet: not for real training or operation, not affiliated with Boeing.
 
 ## Points for the owner
-- **SPEED TRIM FAIL.** On the MAX this light also covers MCAS. The takeoff plan he approved says MCAS is not mentioned. In a study guide,
-  leaving it out would make that light's text incomplete. Proposal: one neutral, factual sentence there, and nothing else. Without his yes to
-  this point, the text leaves it out.
+- **SPEED TRIM FAIL: decided by the owner on 2026-12-25 ("Menciónala").** On the MAX this light also covers MCAS: its card says so in one
+  neutral, factual sentence. This is the only exception to the takeoff plan's rule of not mentioning MCAS, which still is not simulated.
 - **Check by a pilot or instructor of the type** before the sheet is promoted as study material.

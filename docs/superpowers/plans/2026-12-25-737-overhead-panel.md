@@ -73,14 +73,15 @@ overhead for `src/labs/tko/`, an SVG panel for a new page and a print layout. St
 - [ ] `VIEWS.overhead`, upper look limit 35° → 80° in that view only, closer zoom; `deck-737.js` hides its decorative panel once the real one is loaded.
 - [ ] Taps: under 8 px and 350 ms = tap; otherwise look. Hold for sprung switches, released on `pointerup`, `pointercancel` and blur. Tests of the gesture logic as a pure function.
 - [ ] `OverheadBar.svelte`: name, position, "Explain", note that it does not change the flight. Keyboard: Tab through the controls of the module, arrows to move.
-- [ ] Texts of every item in `content/parts.js`; `check-overhead-content.mjs` demands both languages for each id and forbids unmarked doubtful items.
+- [ ] Sound (spec, "Sound"): `src/labs/shared/overhead737/sound.js`, `soundOf(item, from, to) → id|null` (pure, tested for every control) and synthesised voices; in the simulator they go through the existing audio context and sound switch. A held test stops its warning on release, on a lost release, on pause and on restart. Captions for the warnings.
+- [ ] Texts of every item in `content/parts.js`; `check-overhead-content.mjs` demands both languages for each id, forbids unmarked doubtful items, and allows MCAS only in SPEED TRIM FAIL.
 - [ ] Run the A320 and 737 checks unchanged, build, look in a browser at the three sizes, measure frame time and weight. Commit and push.
 - [ ] **Stop: pictures to the owner and wait for his go-ahead.**
 
 ## Task 4: Study page, Explore and Learn
 
 - [ ] Page, entry in `vite.config.js`, `seo.ovh`, `localize-heads.mjs`, sitemap; `noindex` until he asks to publish.
-- [ ] SVG panel from the same data, with zoom; controls are real buttons with names and states for screen readers. Bottom sheet for the card on phones.
+- [ ] SVG panel from the same data, with zoom; controls are real buttons with names and states for screen readers. Bottom sheet for the card on phones. Same sounds, with a switch; the audio context starts in the first gesture.
 - [ ] Tours by system and the cold-to-takeoff flow: each step has `check(state)` and a `demo`, replayed by the content check. Progress in `localStorage` `qubits.ovh.progress.v1`.
 
 ## Task 5: Quiz and print
