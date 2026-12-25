@@ -24,16 +24,16 @@ export const atmos = {
     const Y = (/** @type {number} */ ft) => atmos.y(ft, H), sky = g.createLinearGradient(0, 0, 0, H); for (const [p, c] of /** @type {[number, string][]} */ ([[0, '#04101f'], [0.2, '#0c2c50'], [0.42, '#1f5f97'], [0.72, '#62a3cf'], [0.93, '#cfe4ec']])) sky.addColorStop(p, c); g.fillStyle = sky; g.fillRect(0, 0, W, H); paintSun(g, W * 0.9, H * 0.07, W * 0.012);
     // The tropopause, where cooling stops and clouds spread out.
     const tp = Y(36089); g.save(); const band = g.createLinearGradient(0, tp - 26, 0, tp + 26); band.addColorStop(0, 'rgba(95,211,234,0)'); band.addColorStop(0.5, 'rgba(95,211,234,.26)'); band.addColorStop(1, 'rgba(95,211,234,0)'); g.fillStyle = band; g.fillRect(0, tp - 26, W, 52); g.strokeStyle = 'rgba(150,232,248,.8)'; g.setLineDash([7, 6]); g.beginPath(); g.moveTo(0, tp); g.lineTo(W, tp); g.stroke(); g.restore();
-    const cw = Math.min(W * 0.4, H * 0.62), cx = W * 0.72, drift = env.still ? 0 : Math.sin(t * 0.1) * 6; shaft(g, cx, Y(3500), Y(600), cw * 0.42, 0.55, 0.05); drawCloud(g, 'cb', cx, Y(3600), cw, { h: Y(3600) - tp + 4, dark: 0.12 });
+    const cw = Math.min(W * 0.4, H * 0.62), cx = W * 0.72, drift = env.still ? 0 : Math.sin(t * 0.1) * 6; shaft(g, cx, Y(3500), Y(600), cw * 0.42, 0.55, 0.05); drawCloud(g, 'cb', cx, Y(3600), cw, { h: (Y(3600) - tp) * 1.13, dark: 0.12 });
     for (const [x, ft, w, k, a] of /** @type {[number, number, number, string, number][]} */ ([[0.3, 27000, 0.34, 'ci', 0.9], [0.18, 14000, 0.26, 'ac', 0.85], [0.16, 4200, 0.12, 'cu', 1], [0.36, 4200, 0.09, 'cu', 1], [0.94, 4200, 0.1, 'cu', 1]])) drawCloud(g, /** @type {any} */ (k), W * x + drift * (ft / 9000), Y(ft), W * w, { alpha: a, seed: 1 + (Math.round(x * 100) % 3) });
-    const top = (/** @type {number} */ x) => Y(0) - 3 - H * 0.17 * Math.max(0, fbm(x * 0.009, 3, 6) - 0.34) * 1.7 * smooth(0, 0.14, x / W); ground(g, top, W, H, 1); trees(g, top, 0, W, 46, 4);
+    const top = (/** @type {number} */ x) => Y(0) - 3 - H * 0.17 * Math.max(0, fbm(x * 0.009, 3, 6) - 0.34) * 1.7 * smooth(0, 0.14, x / W) * smooth(0.05, 0.17, Math.abs(x / W - 0.46)); ground(g, top, W, H, 1); trees(g, top, 0, W, 46, 4);
     scale(g, [0, 10000, 20000, 30000, 40000, 50000], Y, env.lang);
     // Pressure as a column that empties with height.
     const px = W - 26; g.fillStyle = 'rgba(11,15,18,.5)'; g.beginPath(); g.roundRect(px - 4, Y(58000), 14, Y(0) - Y(58000), 7); g.fill(); for (let ft = 0; ft < 57000; ft += 500) { const p = isaPressure(ft) / 1013; g.fillStyle = `rgba(95,211,234,${p ** 1.6})`; g.fillRect(px - 2, Y(ft + 500), 10, Y(0) - Y(500) + 0.6); }
-    const y = Math.min(Y(s.alt), top(W * 0.46) - 13); g.strokeStyle = 'rgba(243,176,74,.75)'; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(58, y); g.lineTo(px - 6, y); g.stroke(); g.setLineDash([]); g.fillStyle = TONE.amber; g.beginPath(); g.moveTo(px - 5, y); g.lineTo(px - 13, y - 5); g.lineTo(px - 13, y + 5); g.fill();
-    plane(g, W * 0.46, y, clamp(W * 0.085, 44, 78), { t });
+    const y = Y(s.alt); g.strokeStyle = 'rgba(243,176,74,.75)'; g.lineWidth = 1.2; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(58, y); g.lineTo(px - 6, y); g.stroke(); g.setLineDash([]); g.fillStyle = TONE.amber; g.beginPath(); g.moveTo(px - 5, y); g.lineTo(px - 13, y - 5); g.lineTo(px - 13, y + 5); g.fill();
+    plane(g, W * 0.46, Math.min(y, Y(0) - 9), clamp(W * 0.085, 44, 78), { t });
   },
-  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const es = l === 'es', p = isaPressure(s.alt), y = atmos.y(s.alt, H) / H, T = s.alt > 36089 ? -56.5 : isaTemp(s.alt), below = y < 0.16; return [{ x: 0.46, y: clamp(y + (below ? 0.09 : -0.085), 0.05, 0.86), tone: 'amber', text: `${nf(T, l)} °C · ${nf(p, l)} hPa (${nf((p / 1013.25) * 100, l)} %)` }, { x: 0.3, y: atmos.y(36089, H) / H - 0.035, tone: 'cyan', text: es ? 'Tropopausa: el aire deja de enfriarse' : 'Tropopause: the air stops cooling' }]; },
+  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const es = l === 'es', slim = W < 700, p = isaPressure(s.alt), y = atmos.y(s.alt, H) / H, T = s.alt > 36089 ? -56.5 : isaTemp(s.alt), below = y < 0.16; return [{ x: 0.46, y: y + (below ? 1 : -1) * Math.max(0.085, 42 / H), tone: 'amber', text: `${nf(T, l)} °C · ${nf(p, l)} hPa (${nf((p / 1013.25) * 100, l)} %)` }, { x: slim ? 1 - 44 / W : 0.26, ...(slim ? { side: 'right' } : {}), y: atmos.y(36089, H) / H - Math.max(0.035, 16 / H), tone: 'cyan', text: (es ? 'Tropopausa' : 'Tropopause') + (slim ? '' : es ? ': el aire deja de enfriarse' : ': the air stops cooling') }]; },
 };
 
 const PTOP = 15000;
@@ -47,10 +47,10 @@ export const parcel = {
   y: (/** @type {number} */ ft, /** @type {number} */ H) => H * (0.88 - 0.84 * (ft / PTOP)),
   /** @param {G} g @param {number} W @param {number} H @param {any} s @param {number} t @param {Env} env */
   draw(g, W, H, s, t, env) {
-    const td = Math.min(s.td, s.t), c = cloudOf(s.t, td, s.rate), Y = (/** @type {number} */ ft) => parcel.y(ft, H), graph = s.graph !== false, gw = graph ? Math.min(W * 0.36, 230) : 0, w = W - gw, x = w * 0.52, hum = humidity(s.t, td) / 100;
+    const td = Math.min(s.td, s.t), c = cloudOf(s.t, td, s.rate), Y = (/** @type {number} */ ft) => parcel.y(ft, H), graph = s.graph !== false, gw = graph ? Math.min(W * 0.36, 230) : 0, w = W - gw, x = w * (w < 260 ? 0.36 : 0.52), hum = humidity(s.t, td) / 100;
     paintSky(g, W, H, skyColours(11, c.kind === 'st' ? 0.6 : 0.05)); paintSun(g, w * 0.14, H * 0.1, W * 0.011, 0, c.kind === 'st' ? 0.4 : 1);
     { const q = g.createLinearGradient(0, Y(c.base), 0, Y(0)); q.addColorStop(0, 'rgba(230,240,244,0)'); q.addColorStop(1, `rgba(226,236,238,${0.55 * smooth(0.45, 0.95, hum)})`); g.fillStyle = q; g.fillRect(0, Y(c.base), W, Y(0) - Y(c.base)); }
-    const top = hills(H, 0.05, 2), life = env.still ? 0.9 : (t % 11) / 11, max = c.kind === 'none' ? Math.min(9000, PTOP) : c.kind === 'tcu' ? c.top : c.top, reach = s.rate < 1.8 ? Math.min(c.base + 500, 3200 * s.rate) : max;
+    const top = hills(H, 0.05, 2), life = env.still ? 0.9 : (t % 11) / 11, max = c.kind === 'none' ? Math.min(9000, PTOP) : c.kind === 'tcu' ? c.top : c.top, sinks = s.rate < 1.8 || (c.kind === 'none' && s.rate < 3), /* cooler than the air around it, it soon stops */ reach = !sinks ? max : c.kind === 'none' ? clamp(1200 / Math.max(0.1, 3 - s.rate), 900, 9000) : Math.min(c.base + 500, 3200 * s.rate);
     ground(g, top, W, H, 1, [112, 128, 74]); trees(g, top, w * 0.62, w, 14, 9); trees(g, top, 0, w * 0.3, 10, 9, 1, 4);
     // Warm patch of ground.
     { const q = g.createRadialGradient(x, top(x) + 6, 0, x, top(x) + 6, w * 0.2); q.addColorStop(0, 'rgba(255,196,96,.6)'); q.addColorStop(1, 'rgba(255,196,96,0)'); g.save(); g.scale(1, 1); g.fillStyle = q; g.beginPath(); g.ellipse(x, top(x) + 6, w * 0.2, 9, 0, 0, 7); g.fill(); g.restore(); }
@@ -61,8 +61,8 @@ export const parcel = {
     if (c.kind === 'st') { for (let i = 0; i < 4; i++) drawCloud(g, 'st', w * (0.02 + 0.33 * i), Y(c.base), w * 0.5, { h: Y(c.base) - Y(c.top) + 26, dark: 0.1, seed: 1 + (i % 3), flip: i % 2 > 0 }); }
     else if (c.kind !== 'none') { const grow = env.still ? 1 : 0.9 + 0.1 * Math.sin(t * 0.5), high = (Y(c.base) - Y(c.top)) * grow, cw = Math.min(w * 0.62, high / ratio(c.kind)); drawCloud(g, c.kind, x, Y(c.base) + 2, Math.max(cw, w * 0.26), { h: high, dark: c.kind === 'tcu' ? 0.18 : 0.02 }); }
     // The bubble: it swells as it rises.
-    const h = reach * (s.rate < 1.8 && !env.still ? Math.sin(life * Math.PI) * 0.8 : life ** 0.9), r = (15 + 13 * (h / PTOP)) * clamp(W / 600, 0.75, 1.25), by = Math.min(Y(h), top(x) - r), wet = h >= c.base, T = parcelTemp(s.t, td, h), a = smooth(0, 0.05, life) * (1 - smooth(0.93, 1, env.still ? 0 : life));
-    g.save(); g.globalAlpha = a; const q = g.createRadialGradient(x - r * 0.35, by - r * 0.4, r * 0.1, x, by, r); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.35, wet ? 'rgba(214,236,248,.72)' : 'rgba(255,220,150,.62)'); q.addColorStop(1, wet ? 'rgba(130,196,232,.72)' : 'rgba(246,168,70,.72)'); g.fillStyle = q; g.beginPath(); g.arc(x, by, r, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#10202a'; g.font = `700 ${Math.round(r * 0.74)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${Math.round(T)}°`, x, by + 0.5); g.restore();
+    const h = reach * (sinks && !env.still ? Math.sin(life * Math.PI) * 0.8 : life ** 0.9), r = Math.max(15, (15 + 13 * (h / PTOP)) * clamp(W / 600, 0.75, 1.25)), by = Math.min(Y(h), top(x) - r), wet = h >= c.base, T = parcelTemp(s.t, td, h), a = smooth(0, 0.05, life) * (1 - smooth(0.93, 1, env.still ? 0 : life));
+    g.save(); g.globalAlpha = a; const q = g.createRadialGradient(x - r * 0.35, by - r * 0.4, r * 0.1, x, by, r); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.35, wet ? 'rgba(214,236,248,.72)' : 'rgba(255,220,150,.62)'); q.addColorStop(1, wet ? 'rgba(130,196,232,.72)' : 'rgba(246,168,70,.72)'); g.fillStyle = q; g.beginPath(); g.arc(x, by, r, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#10202a'; g.font = `700 ${Math.round(Math.max(12, r * 0.74))}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${Math.round(T)}°`, x, by + 0.5); g.restore();
     scale(g, [0, 5000, 10000], Y, env.lang);
     if (!graph) return;
     // Temperature against height.
@@ -87,10 +87,10 @@ export const KINDS = /** @type {{ id: string, x: number, ft: number, w: number, 
   { id: 'Cs', x: 0.2, ft: 25500, w: 0.36, k: 'st', h: 0.05, name: L('Cirrostratos', 'Cirrostratus'), say: L('velo que deja ver el sol', 'a veil that lets the sun through') },
   { id: 'Ac', x: 0.2, ft: 16500, w: 0.3, k: 'ac', name: L('Altocúmulos', 'Altocumulus'), say: L('bancos en copos a media altura', 'patches of tufts at mid height') },
   { id: 'As', x: 0.5, ft: 14500, w: 0.32, k: 'st', h: 0.07, dark: 0.18, name: L('Altostratos', 'Altostratus'), say: L('capa gris; el sol, borroso', 'grey sheet; the sun looks blurred') },
-  { id: 'Ns', x: 0.55, ft: 5200, w: 0.3, k: 'st', h: 0.13, dark: 0.55, name: L('Nimbostratos', 'Nimbostratus'), say: L('capa oscura de lluvia continua', 'dark sheet with steady rain') },
-  { id: 'Sc', x: 0.29, ft: 6500, w: 0.24, k: 'sc', dark: 0.05, name: L('Estratocúmulos', 'Stratocumulus'), say: L('rollos bajos, turbulencia ligera', 'low rolls, light turbulence') },
+  { id: 'Ns', x: 0.58, ft: 5200, w: 0.27, k: 'st', h: 0.13, dark: 0.55, name: L('Nimbostratos', 'Nimbostratus'), say: L('capa oscura de lluvia continua', 'dark sheet with steady rain') },
+  { id: 'Sc', x: 0.27, ft: 6500, w: 0.24, k: 'sc', dark: 0.05, name: L('Estratocúmulos', 'Stratocumulus'), say: L('rollos bajos, turbulencia ligera', 'low rolls, light turbulence') },
   { id: 'St', x: 0.09, ft: 1400, w: 0.24, k: 'st', h: 0.055, dark: 0.12, name: L('Estratos', 'Stratus'), say: L('capa muy baja, llovizna', 'very low sheet, drizzle') },
-  { id: 'Cu', x: 0.31, ft: 3000, w: 0.12, k: 'cu', name: L('Cúmulos', 'Cumulus'), say: L('aire que sube; saltos debajo', 'rising air; bumps below') },
+  { id: 'Cu', x: 0.4, ft: 3000, w: 0.12, k: 'cu', name: L('Cúmulos', 'Cumulus'), say: L('aire que sube; saltos debajo', 'rising air; bumps below') },
   { id: 'Cb', x: 0.85, ft: 3000, w: 0.3, k: 'cb', dark: 0.2, name: L('Cumulonimbos', 'Cumulonimbus'), say: L('tormenta: se rodea de lejos', 'storm: stay well away') },
 ]);
 export const gallery = {
@@ -108,7 +108,9 @@ export const gallery = {
       g.restore();
     }
     ground(g, top, W, H); trees(g, top, 0, W, 40, 6);
+    // The three floors: low, middle and high clouds.
+    scale(g, [6500, 20000], Y, env.lang); { const es = env.lang === 'es'; g.save(); g.font = `600 12px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.shadowColor = '#06202f'; g.shadowBlur = 4; for (const [ft, dy, a] of /** @type {[number, number, string][]} */ ([[20000, -20, es ? 'Altas' : 'High'], [20000, 20, es ? 'Medias' : 'Middle'], [6500, 20, es ? 'Bajas' : 'Low']])) g.fillText(a, 9, Y(ft) + dy); g.restore(); }
     const hit = KINDS.find((k) => k.id === s.kind); if (hit) { const y = Y(hit.ft), w = W * hit.w * 0.5, h = hit.id === 'Cb' ? y - Y(38500) : hit.h ? H * hit.h : W * hit.w * ratio(/** @type {any} */ (hit.k)); g.strokeStyle = TONE.amber; g.lineWidth = 2; g.beginPath(); g.roundRect(clamp(W * hit.x - w - 5, 2, W), y - h - 6, Math.min(w * 2 + 10, W - 4 - clamp(W * hit.x - w - 5, 2, W)), h + 13, 10); g.stroke(); }
   },
-  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const k = KINDS.find((x) => x.id === s.kind), small = W < 520; return [...KINDS.filter((x) => x.id !== s.kind).map((x) => ({ x: x.x, y: Math.min(0.9, gallery.y(x.ft, H) / H + 0.012), tone: 'dim', text: small ? x.id : x.name[/** @type {'es'} */ (l)], pick: { kind: x.id } })), ...(k ? [{ x: 0.5, y: 0.955, tone: 'amber', text: `${k.name[/** @type {'es'} */ (l)]}: ${k.say[/** @type {'es'} */ (l)]}` }] : [])]; },
+  labels(/** @type {any} */ s, /** @type {string} */ l, /** @type {number} */ W, /** @type {number} */ H) { const k = KINDS.find((x) => x.id === s.kind), small = W < 520; return [...KINDS.filter((x) => x.id !== s.kind).map((x) => ({ x: x.x, y: Math.min(0.9, gallery.y(x.ft, H) / H + 17 / H), tone: 'dim', text: small ? x.id : x.name[/** @type {'es'} */ (l)], pick: { kind: x.id } })), ...(k ? [{ x: 0.5, y: 0.955, tone: 'amber', text: `${k.name[/** @type {'es'} */ (l)]}: ${k.say[/** @type {'es'} */ (l)]}` }] : [])]; },
 };

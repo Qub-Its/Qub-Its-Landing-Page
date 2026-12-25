@@ -25,6 +25,7 @@ const FOOT = { cu: 0.84, tcu: 0.95, cb: 0.95 };
 function balls(kind, w, h, r) {
   const { top, seeds, r: [small, big], at } = HEAPS[kind], foot = FOOT[kind] * h, k = r() * 6, unit = Math.min(w, h * 1.3);
   /** @type {number[][]} */ const out = [];
+  if (kind === 'cu') for (let i = 0; i < 15; i++) { const u = i / 14 - 0.5; out.push([(0.5 + u * 0.72) * w, foot - 2, 6, unit * 0.105 * (1 - Math.abs(u) * 0.5)]); } // a flat base
   for (let i = 0; i < seeds; i++) {
     const v = (i / (seeds - 1)) ** 0.9, [c, half] = at(v, k), q = (small + (big - small) * (1 - v * 0.55) * (0.6 + 0.4 * r())) * unit, side = (r() * 2 - 1);
     out.push([(c + side * Math.max(0, half - (q / w) * 0.75)) * w, foot - q * 0.35 - v * Math.max(0, top * h - q * 1.2), (1 - side * side) * q * 0.7, q]);

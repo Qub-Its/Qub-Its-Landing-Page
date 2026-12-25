@@ -65,7 +65,7 @@ function draw(g, W, H, state, t, env) {
     // Overhead, a covered sky is only cloud.
     if (full && cl.amount !== 'VV') things.push({ z: near, paint: () => { const y = Y(h, near * 1.1); if (y < 2) return; const tone = [mix(176, 82, dark), mix(188, 94, dark), mix(202, 108, dark)].map((v) => v * (0.2 + 0.8 * day) + bright * 60), s3 = g.createLinearGradient(0, 0, 0, y); s3.addColorStop(0, rgb(tone, cl.amount === 'BKN' ? 0.55 : 0.96)); s3.addColorStop(0.7, rgb(tone, cl.amount === 'BKN' ? 0.3 : 0.7)); s3.addColorStop(1, rgb(tone, 0)); g.fillStyle = s3; g.fillRect(0, 0, W, y); for (let i = 0; i < 5; i++) drawCloud(g, 'st', W * (0.05 + 0.24 * i), y * 0.5, W * 0.6, { seed: 1 + (i % 3), dark, alpha: 0.4, h: y * 0.7, flip: i % 2 > 0 }); } });
   });
-  if (ts) things.push({ z: 5200, paint: () => { const T = Math.max(0.35, clear(2600)), x = W * 0.27, w = f * 0.6, base = hor - H * 0.2; drawCloud(g, 'cb', x, base, w, { dark: 0.8, alpha: T, h: w * 0.92 }); shaft(g, x + w * 0.03, base - 3, hor + 1, w * 0.4, 0.75 * T, 0.12, '62,74,90'); if (bright) { g.save(); g.globalCompositeOperation = 'lighter'; const q = g.createRadialGradient(x, base - w * 0.2, 0, x, base - w * 0.2, w * 0.5); q.addColorStop(0, `rgba(170,190,255,${0.5 * bright})`); q.addColorStop(1, 'rgba(170,190,255,0)'); g.fillStyle = q; g.fillRect(x - w, base - w, w * 2, w * 2); g.restore(); bolt(g, x + w * 0.05, base - 4, hor, bright, Math.floor(t / 7)); } } });
+  if (ts) things.push({ z: 5200, paint: () => { const T = Math.max(0.35, clear(2600)), x = W * 0.27, w = f * 0.6, base = hor - H * 0.2; drawCloud(g, 'st', x, base + H * 0.02, w * 0.9, { dark: 1, alpha: 0.8 * T, h: H * 0.13 }); shaft(g, x + w * 0.03, base - 3, hor + 1, w * 0.4, 0.75 * T, 0.12, '62,74,90'); if (bright) { g.save(); g.globalCompositeOperation = 'lighter'; const q = g.createRadialGradient(x, base - w * 0.2, 0, x, base - w * 0.2, w * 0.5); q.addColorStop(0, `rgba(170,190,255,${0.5 * bright})`); q.addColorStop(1, 'rgba(170,190,255,0)'); g.fillStyle = q; g.fillRect(x - w, base - w, w * 2, w * 2); g.restore(); bolt(g, x + w * 0.05, base - 4, hor, bright, Math.floor(t / 7)); } } });
   things.sort((a, b) => b.z - a.z).forEach((x) => x.paint());
 
   land(); runway(); lamps();
@@ -102,7 +102,7 @@ function draw(g, W, H, state, t, env) {
   function lamps() {
     const on = Math.max(1 - day, smooth(6000, 1200, V), ts ? 0.7 : 0, heavy * 0.6); if (on < 0.05) return; g.save(); g.globalCompositeOperation = 'lighter';
     for (let z = 2880; z >= 330; z -= 60) for (const x of [-26, 26]) { const T = Math.min(1, Math.exp((-1.5 * z) / V)) * on; if (T < 0.03) continue; const a = X(x, z), b = Y(1, z), q = clamp((f * 1.4) / z, 1, 4.5), s7 = g.createRadialGradient(a, b, 0, a, b, q * 4); s7.addColorStop(0, `rgba(255,244,214,${T})`); s7.addColorStop(0.25, `rgba(255,232,180,${0.55 * T})`); s7.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = s7; g.fillRect(a - q * 4, b - q * 4, q * 8, q * 8); }
-    for (let i = 0; i < 4; i++) { const a = X(-48 - i * 5, 560), b = Y(1, 560), red = i < 2, s8 = g.createRadialGradient(a, b, 0, a, b, 9); s8.addColorStop(0, red ? `rgba(255,120,90,${on})` : `rgba(255,255,245,${on})`); s8.addColorStop(1, 'rgba(255,120,90,0)'); g.fillStyle = s8; g.fillRect(a - 9, b - 9, 18, 18); }
+    for (let i = 0; i < 4; i++) { const gap = Math.max(8, (f * 6) / 560), a = X(-44, 560) - i * gap, b = Y(1, 560), red = i < 2, s8 = g.createRadialGradient(a, b, 0, a, b, gap * 0.48); const c8 = red ? '255,64,44' : '255,255,245'; s8.addColorStop(0, `rgba(${c8},${on})`); s8.addColorStop(0.5, `rgba(${c8},${on})`); s8.addColorStop(1, `rgba(${c8},0)`); g.fillStyle = s8; g.fillRect(a - gap, b - gap, gap * 2, gap * 2); }
     g.restore();
   }
   /** The windsock is drawn larger than it is, so that it can be read on a phone. */
@@ -118,14 +118,15 @@ function draw(g, W, H, state, t, env) {
   }
   /** Arrows laid on the ground: from where the wind comes, and longer the harder it blows. */
   function arrows() {
-    if (!c.wind || !c.wind.kt) return; const dir = ((c.wind.dir ?? 70) + 180 - (s.runway ?? 70)) * (Math.PI / 180), ux = Math.sin(dir), uz = Math.cos(dir), len = 34 + c.wind.kt * 2.4; g.save(); g.fillStyle = 'rgba(243,176,74,.92)'; g.strokeStyle = 'rgba(32,19,0,.55)'; g.lineWidth = 1;
-    for (const [x0, z0] of [[-70, 520], [-84, 760], [78, 560], [0, 640]]) { const slide = env.still ? 0 : ((t * (12 + c.wind.kt)) % 90) - 45, fade = env.still ? 1 : Math.min(1, 2.2 - Math.abs(slide) / 22), at = (/** @type {number} */ along, /** @type {number} */ across) => { const x = x0 + ux * (along + slide) + uz * across, z = z0 + uz * (along + slide) * 2.2 - ux * across * 2.2; return [X(x, z), Y(1.5, z)]; }; g.globalAlpha = clamp(fade); g.beginPath(); [[-len / 2, -3], [len / 2 - 16, -3], [len / 2 - 16, -9], [len / 2, 0], [len / 2 - 16, 9], [len / 2 - 16, 3], [-len / 2, 3]].forEach(([p, q], i) => { const [a, b] = at(p, q); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.stroke(); }
+    if (!c.wind || !c.wind.kt) return; const dir = ((c.wind.dir ?? 70) + 180 - (s.runway ?? 70)) * (Math.PI / 180), ux = Math.sin(dir), uz = Math.cos(dir), len = 56 + c.wind.kt * 2.2; g.save(); g.fillStyle = 'rgba(243,176,74,.92)'; g.strokeStyle = 'rgba(32,19,0,.55)'; g.lineWidth = 1;
+    for (const [x0, z0] of [[-78, 500], [84, 620]]) { const slide = env.still ? 0 : ((t * (12 + c.wind.kt)) % 90) - 45, fade = env.still ? 1 : Math.min(1, 2.2 - Math.abs(slide) / 22), at = (/** @type {number} */ along, /** @type {number} */ across) => { const x = x0 + ux * (along + slide) + uz * across, z = z0 + (uz * along - ux * across) * 3.8 + uz * slide * 2; return [X(x, z), Y(1.5, z)]; }; g.globalAlpha = clamp(fade); g.beginPath(); [[-len / 2, -7], [len / 2 - 26, -7], [len / 2 - 26, -19], [len / 2, 0], [len / 2 - 26, 19], [len / 2 - 26, 7], [-len / 2, 7]].forEach(([p, q], i) => { const [a, b] = at(p, q); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.stroke(); }
     g.restore();
   }
   /** Lines on the ground at known distances; the ones with no room for their number are left out. */
   function posts() {
     g.save(); g.font = `600 ${W < 520 ? 12 : 13}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle'; const x = W * 0.045, used = /** @type {number[]} */ ([]);
-    for (const km of [1, 10, 2, 5]) {
+    // First the one nearest to what the report says.
+    for (const km of [1, 2, 5, 10].sort((a, b) => Math.abs(Math.log((a * 1000) / V)) - Math.abs(Math.log((b * 1000) / V)))) {
       const z = km * 1000, y = Y(0, z), yy = km === 1 ? y + 10 : km === 10 ? y - 10 : y; if (used.some((u) => Math.abs(u - yy) < 20)) continue; used.push(yy); const seen = z <= V, w = g.measureText(`${km} km`).width + 12;
       g.strokeStyle = seen ? 'rgba(88,221,141,.95)' : 'rgba(255,125,110,.8)'; g.setLineDash(seen ? [] : [4, 5]); g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, y); g.lineTo(W * 0.4, y); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(11,15,18,.86)'; g.beginPath(); g.roundRect(x, yy - 9, w, 18, 5); g.fill(); g.fillStyle = seen ? TONE.green : TONE.red; g.fillText(`${km} km`, x + 6, yy + 0.5);
     }
