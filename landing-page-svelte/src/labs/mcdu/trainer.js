@@ -362,7 +362,7 @@ function applyLanguage(){
   document.querySelectorAll('[data-i18n-html]').forEach(el=>{ el.innerHTML=STATIC_EN[el.dataset.i18nHtml]; });
   document.querySelectorAll('[data-i18n-attr]').forEach(el=>{ const [attr,key]=el.dataset.i18nAttr.split(':'); el.setAttribute(attr,STATIC_EN[key]); });
   lang.href='/labs/mcdu-trainer/'; lang.lang='es'; lang.textContent='ES'; lang.setAttribute('aria-label','Cambiar a español');
-  back.href='/en/#labs';
+  back.href='/en/labs/';
   document.getElementById('ldgLink').href='/en/labs/landing-trainer/';
 }
 
