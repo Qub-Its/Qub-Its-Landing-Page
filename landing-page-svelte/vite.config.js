@@ -22,6 +22,7 @@ export default defineConfig({
         c172: resolve(import.meta.dirname, 'labs/c172-trainer/index.html'),
         tko: resolve(import.meta.dirname, 'labs/takeoff-trainer/index.html'),
         ovh: resolve(import.meta.dirname, 'labs/737-overhead/index.html'),
+        ovh320: resolve(import.meta.dirname, 'labs/a320-overhead/index.html'),
       },
     },
   },

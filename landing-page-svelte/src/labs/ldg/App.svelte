@@ -5,7 +5,7 @@
   import { createInput } from '../shared/input/input.js';
   import { detectLang, UI } from './i18n.js';
   import { control, cost, debugState, displayed as s, flight, frameSample, inputFrame, onFrame, onTick, recorder, setInput, setRate, start, stop } from './lib/flight.svelte.js';
-  import { activeAirport, carryOn, chooseAirport, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
+  import { activeAirport, carryOn, chooseAirport, chooseLesson, chooseScenario, closeReplay, dismissRotate, finish, followLesson, forcePilot, fly, lookUp, openReplay, pause, restart, resume, session, showLessons, toBriefing, togglePause, wantsLessons } from './lib/session.svelte.js';
   import { isFullscreen, onVisible } from './lib/immersive.js';
   import { eyePose, REPLAY_CAMERAS } from './lib/camera.js';
   import { createCockpit } from './lib/cockpit.svelte.js';
@@ -51,11 +51,26 @@
   const perf = createPerf();
   const cockpit = createCockpit({ view: params.get('view'), captions: t.captions, lang });
   const opts = { horizonLock: false }, eye = { pos: [0, 0, 0], yaw: 0, pitch: 0, roll: 0 };
-  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, state: s, pose: cockpit.pose };
+  const shot = { mode: /** @type {'cockpit'} */ ('cockpit'), eye, fov: 60, head: /** @type {number[]|undefined} */ (undefined), state: s, pose: cockpit.pose };
   let pixelRatio = 1, frames = 0, lastT = 0, aspect = 1;
 
   // The result and the replay are loaded once the cockpit is ready, so they do not delay the first flight.
   let late = $state.raw(/** @type {{ Debrief: any, ReplayBar: any }|null} */ (null));
+  // The overhead panel comes with its own 3D model the first time that it is opened.
+  let overhead = $state.raw(/** @type {{ kit: import('../shared/overhead/kit.js').Kit, panel: Awaited<ReturnType<typeof import('./lib/overhead.js').createPanel>>, Bar: any, parts: Record<string, [string, string]> }|null} */ (null)), overheadFailed = $state(false), covered = { left: 0, bottom: 0 }, panelRun = -1, asked = false;
+  const up = $derived(session.overhead && mode === 'flying');
+  function loadOverhead() {
+    if (overhead || asked || !view) return;
+    asked = true; overheadFailed = false; const mine = view;
+    Promise.all([import('./lib/overhead.js'), import('../shared/overhead/OverheadBar.svelte'), lang === 'en' ? import('../shared/overhead320/content/en.js') : import('../shared/overhead320/content/es.js')])
+      .then(async ([m, bar, { PARTS }]) => { const panel = await m.createPanel({ view: mine, bus: cockpit.bus, caption: cockpit.caption, sounds: m.KIT.TEXT[lang].sounds, coarse }); if (view !== mine) return; panelRun = control.runs; overhead = { kit: m.KIT, panel, Bar: bar.default, parts: PARTS }; sizeOverhead(); })
+      .catch(() => { asked = false; overheadFailed = true; });
+  }
+  $effect(() => { if (up && status === 'ready') untrack(loadOverhead); });
+  // Any pause, and leaving the view, lets go of what is being pressed.
+  $effect(() => { if (!up) overhead?.panel.rest(); });
+  function sizeOverhead() { if (stage) overhead?.panel.resize(stage.clientWidth, stage.clientHeight, covered.left, covered.bottom); }
+  function onOverheadSize(/** @type {number} */ w, /** @type {number} */ h) { covered = portrait ? { left: 0, bottom: h } : { left: w + 24, bottom: 0 }; sizeOverhead(); }
   const loadLate = () => Promise.all([import('./components/Debrief.svelte'), import('./components/ReplayBar.svelte')]).then(([a, b]) => { late = { Debrief: a.default, ReplayBar: b.default }; }).catch(() => { lateFailed = true; });
   let lateFailed = $state(false); // the connection failed: the flight goes on, only the result needs a reload
   const values = $state({ height: 0, vs: 0, ias: 0, pitch: 0, bank: 0, stickPitch: 0, stickRoll: 0, lever: 0, rudder: 0, auto: false, reverse: false });
@@ -64,6 +79,7 @@
 
   /** One frame of the replay. */
   function playback() {
+    shot.head = undefined;
     const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000); before = now;
     if (filmed !== control.runs) { filmed = control.runs; view?.loadReplay(film.open(recorder, { wind: { ...flight.wind }, outcome: flight.outcome })); }
     const f = inputFrame(), r = film.advance(dt, help ? 0 : f?.axes.replayScrub ?? 0), moving = film.replay.playing;
@@ -87,10 +103,10 @@
     }
   }
   // Dragging turns the head in the cockpit, and goes around the aircraft in the replay.
-  const hand = (/** @type {'down'|'move'|'up'} */ what) => (/** @type {any} */ e) => (session.mode === 'replay' && film.replay.camera !== 'cockpit' ? film.pointer : cockpit.pointer)[what](e);
+  const hand = (/** @type {'down'|'move'|'up'} */ what) => (/** @type {any} */ e) => (session.mode === 'replay' && film.replay.camera !== 'cockpit' ? film.pointer : up && overhead ? overhead.panel.pointer : cockpit.pointer)[what](e);
 
   // The page scrolls and moves the focus with the arrows and the space bar, except while flying.
-  $effect(() => { input.exclusive = !help && (mode === 'flying' || mode === 'replay'); });
+  $effect(() => { input.exclusive = !help && ((mode === 'flying' && !session.overhead) || mode === 'replay'); });
   // A flight started with a key or a controller; a click wakes the sound in its own handler (see onclick below).
   $effect(() => { if (mode === 'flying') untrack(cockpit.wakeSound); });
   $effect(() => { void control.runs; untrack(() => cockpit.begin(flight.lever)); });
@@ -99,7 +115,7 @@
     if (!stage) return;
     const w = stage.clientWidth, h = stage.clientHeight;
     pixelRatio = Math.min(devicePixelRatio || 1, PIXELS[quality]) * (quality === 'auto' ? sharpness.scale : 1); aspect = w / h; portrait = h > w;
-    view?.resize(w, h, pixelRatio);
+    view?.resize(w, h, pixelRatio); sizeOverhead();
   }
 
   $effect(() => { void quality; untrack(() => { sharpness = createQuality(); resize(); }); });
@@ -139,7 +155,7 @@
     if (session.mode === 'replay') { filmCommand(f.pressed); return; }
     for (const id of f.pressed) {
       if (id === 'pause') { if (f.padLost) pause(true); else if (f.device === 'gamepad' && (session.mode === 'briefing' || session.mode === 'debrief' || session.mode === 'lessonEnd')) carryOn(); else togglePause(); return; }
-      if (id === 'viewCycle') cockpit.nextView();
+      if (id === 'viewCycle') { if (session.overhead) lookUp(false); else cockpit.nextView(); }
       if (id === 'mute') cockpit.toggleSound();
       if (id === 'reset') { restart(); return; }
       if (id === 'replayToggle' && session.mode !== 'flying') { if (session.mode === 'paused') togglePause(); else if (session.mode === 'debrief') openReplay(); else carryOn(); return; }
@@ -148,19 +164,24 @@
 
   function onframe() {
     command();
-    // The store pauses by itself when the page is hidden.
-    if (session.mode === 'flying' && flight.paused) pause();
+    // The store pauses by itself when the page is hidden. With the overhead open the flight already waits.
+    if (session.mode === 'flying' && flight.paused && !session.overhead) pause();
     if (session.mode === 'replay') { playback(); perf.add(cost.frame, performance.now() - cost.start, cost.sim); overlay(); return; }
     if (view && placed !== activeAirport()) view.place(placed = activeAirport());
     before = performance.now();
-    shot.fov = cockpit.update(s, session.mode === 'flying', aspect, true); opts.horizonLock = prefs.horizonLock;
+    shot.fov = cockpit.update(s, session.mode === 'flying', aspect, !session.overhead);
+    const p = overhead?.panel, lifted = p?.update(s, up, cockpit.look, shot.fov);
+    // A new run finds the panel set for flight again.
+    if (p && panelRun !== control.runs) { panelRun = control.runs; p.reset(); }
+    shot.head = lifted?.head; if (lifted) shot.fov = lifted.fov;
+    opts.horizonLock = prefs.horizonLock;
     if (view) {
       const sample = frameSample();
-      eyePose(/** @type {any} */ (sample), cockpit.look, opts, eye);
+      eyePose(/** @type {any} */ (sample), lifted?.look ?? cockpit.look, opts, eye);
       view.render(/** @type {any} */ (sample), shot);
     }
     if (session.mode === 'flying') {
-      if (quality === 'auto' && sharpness.update(cost.frame)) resize();
+      if (quality === 'auto' && !up && sharpness.update(cost.frame)) resize();
       if (flight.t < lastT) perf.reset();
       lastT = flight.t;
       perf.add(cost.frame, performance.now() - cost.start, cost.sim);
@@ -180,25 +201,26 @@
     toBriefing();
     import('./view3d/world3d.js')
       .then((m) => m.createWorldView(/** @type {HTMLCanvasElement} */ (canvas), { runway: RUNWAY, airport: (placed = activeAirport()), debugFail: params.get('debug3d') === 'nowebgl' }))
-      .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); return loadLate(); })
+      .then((v) => { if (gone) { v.dispose(); return; } view = v; status = 'ready'; resize(); if (autopilot) fly(); else if (params.get('view') === 'overhead') lookUp(true); return loadLate(); })
       .catch((e) => { status = e?.message === 'webgl-unavailable' ? 'nowebgl' : 'error'; });
     const off = onFrame(onframe), offTick = onTick(cockpit.feed), ro = new ResizeObserver(resize);
     if (stage) ro.observe(stage);
     const lost = () => { pause(); view = null; status = 'error'; };
     canvas?.addEventListener('webglcontextlost', lost);
     const offPads = input.onchange(() => { const pads = input.devices(), own = (/** @type {string} */ id) => { const b = input.bindings.devices[id]; return !!b && [...Object.values(b.axes), ...Object.values(b.buttons)].some(Boolean); }; control.pad = pads.find((d) => d.kind === 'standard' || own(d.id))?.id ?? null; control.otherPad = !control.pad && pads.length > 0; control.custom = !!control.pad && own(control.pad); });
+    const onHide = () => { if (document.hidden && session.overhead) pause(); }; // the frames stop, so the store cannot say it
     const onFull = () => { if (!isFullscreen()) pause(); };
-    document.addEventListener('fullscreenchange', onFull); document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('fullscreenchange', onFull); document.addEventListener('visibilitychange', onVisible); document.addEventListener('visibilitychange', onHide);
     start();
     if (feedbackKey) tick().then(() => import('../shared/feedback/feedback-panel.js')).then((m) => m.mountFeedback({ key: feedbackKey })).catch(() => {});
     if (debug) /** @type {any} */ (window).__ldg = Object.assign(() => ({
       mode: untrack(() => session.mode), scenario: untrack(() => session.scenario), airport: untrack(() => activeAirport().id), lesson: untrack(() => session.lesson), lessonEnd: $state.snapshot(session.lessonEnd), coach: $state.snapshot(session.coach)?.cue?.say.es ?? null, state: debugState(), perf: { ...perf.read(), ...view?.info(), pixelRatio },
       input: { device: control.device, pad: control.pad, devices: input.devices().map((d) => ({ id: d.id, kind: d.kind })) }, attempts: $state.snapshot(session.attempts), result: $state.snapshot(session.result),
-      replay: { ...$state.snapshot(film.replay), frames: recorder.n, events: recorder.events.map(({ t, id }) => ({ t, id })) }, cockpit: cockpit.debug(),
-    }), { audio: cockpit.audio });
+      replay: { ...$state.snapshot(film.replay), frames: recorder.n, events: recorder.events.map(({ t, id }) => ({ t, id })) }, cockpit: cockpit.debug(), overhead: overhead?.panel.debug() ?? null,
+    }), { audio: cockpit.audio, panel: () => overhead?.panel });
     return () => {
       gone = true; off(); offTick(); offPads(); cockpit.dispose(); ro.disconnect(); canvas?.removeEventListener('webglcontextlost', lost);
-      document.removeEventListener('fullscreenchange', onFull); document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('fullscreenchange', onFull); document.removeEventListener('visibilitychange', onVisible); document.removeEventListener('visibilitychange', onHide);
       stop(); setInput(null); input.destroy(); view?.dispose(); view = null;
     };
   });
@@ -210,7 +232,7 @@
 <svelte:window onkeydown={onhelpkey} onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
 <main class="stage" bind:this={stage} data-mode={mode} data-touch={touch || undefined} data-status={status}>
-  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
+  <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (up) overhead?.panel.pointer.wheel(e); else if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
 
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
   <header class="top" hidden={mode === 'flying' || mode === 'replay'}>
@@ -222,7 +244,9 @@
     {#if feedbackKey}<button type="button" id="feedbackBtn" hidden>{t.feedback}</button>{/if}
   </header>
 
-  {#if status === 'ready' && mode === 'flying'}
+  {#if status === 'ready' && up}
+    {#if overhead}<overhead.Bar kit={overhead.kit} panel={overhead.panel} parts={overhead.parts} {cockpit} ui={t} {lang} onhelp={openHelp} onclose={() => lookUp(false)} onsize={onOverheadSize} />{:else}<section class="card" role="status"><p>{overheadFailed ? t.overhead.failed : t.overhead.loading}</p>{#if overheadFailed}<button type="button" class="go" onclick={loadOverhead}>{t.reload}</button><div class="actions"><button type="button" onclick={() => lookUp(false)}>{t.overhead.back}</button></div>{/if}</section>{/if}
+  {:else if status === 'ready' && mode === 'flying'}
     <section class="readout" aria-label={t.readout.label}>
       <div><span>{t.readout.ias}</span><b>{int(s.ias)}</b><i>kt</i></div>
       <div class="ra"><span>{t.readout.ra}</span><b>{int(s.radioAlt)}</b><i>ft</i></div>
@@ -230,7 +254,7 @@
       <div class="thrust"><span>{t.readout.thrust}</span><b>{flight.athr.on ? 'AUTO' : flight.lever < 0.05 ? t.readout.idle : int(flight.lever * 100)}</b><i>{flight.athr.on || flight.lever < 0.05 ? '' : '%'}</i></div>
     </section>
     <Coach {t} {lang} coarse={touch} />
-    <CockpitHud {cockpit} {t} onhelp={openHelp} />
+    <CockpitHud {cockpit} {t} onhelp={openHelp} extra={{ label: t.overhead.view, open: () => lookUp(true) }} />
   {/if}
 
   {#if status !== 'ready'}
@@ -242,7 +266,7 @@
   {:else if mode === 'replay'}
     {#if late}<late.ReplayBar {lang} {values} help={t.help.open} onhelp={openHelp} />{/if}
   {:else if mode === 'flying'}
-    {#if touch}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
+    {#if touch && !session.overhead}<TouchControls {t} state={input.pointerState} onpause={() => pause()} />{/if}
   {:else}
     <section class="card" class:wide={mode === 'debrief' || (mode === 'briefing' && session.lesson !== null)}>
       {#if mode === 'briefing'}<Briefing {t} {lang} coarse={touch} onhelp={openHelp} onguide={openGuide} />{:else if mode === 'paused'}<PauseMenu {t} {lang} {cockpit} onhelp={openHelp} onguide={openGuide} onsettings={openSettings} />{:else if mode === 'lessonEnd'}<LessonEnd {t} {lang} />{:else if late}<late.Debrief {lang} wind={{ ...flight.wind }} />{:else if lateFailed}<h1>{t.failed}</h1><button type="button" class="go" onclick={() => location.reload()}>{t.reload}</button>{:else}<p>{t.loading}</p>{/if}

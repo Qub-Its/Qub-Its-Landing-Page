@@ -1,11 +1,10 @@
 <script>
   // Card beside the overhead panel: what the chosen item is, its positions and its guard. Every control can be worked from here with the keyboard.
-  import { MODULES } from '../../shared/overhead737/panel.js';
-  import ItemCard from '../../shared/overhead737/ItemCard.svelte';
-  import { TEXT } from '../../shared/overhead737/content/ui.js';
-  /** @type {{ panel: Awaited<ReturnType<typeof import('../lib/overhead.svelte.js').createPanel>>, parts: Record<string, [string, string]>, cockpit: ReturnType<typeof import('../lib/cockpit.svelte.js').createCockpit>, ui: any, lang: 'es'|'en', onhelp: () => void, onclose: () => void, onsize: (width: number, height: number) => void }} */
-  let { panel, parts, cockpit, ui: words, lang, onhelp, onclose, onsize } = $props();
-  const t = $derived(TEXT[lang]), ui = $derived(panel.ui), item = $derived(ui.item ? panel.items[ui.item] : null), part = $derived(item ? parts[item.text] : null), place = $derived(item ? MODULES.find((m) => m.id === item.module) : null);
+  import ItemCard from './ItemCard.svelte';
+  /** @type {{ kit: import('./kit.js').Kit, panel: Awaited<ReturnType<typeof import('./cockpit.svelte.js').createCockpitPanel>>, parts: Record<string, [string, string]>, cockpit: { ui: any, toggleSound: () => void }, ui: any, lang: 'es'|'en', onhelp: () => void, onclose: () => void, onsize: (width: number, height: number) => void }} */
+  let { kit, panel, parts, cockpit, ui: words, lang, onhelp, onclose, onsize } = $props();
+  // svelte-ignore state_referenced_locally
+  const { MODULES } = kit.P, t = $derived(kit.TEXT[lang]), ui = $derived(panel.ui), item = $derived(ui.item ? panel.items[ui.item] : null), part = $derived(item ? parts[item.text] : null), place = $derived(item ? MODULES.find((m) => m.id === item.module) : null);
   const label = $derived(item ? item.label.replace('\n', ' ') : '');
   let width = $state(0), height = $state(0);
   $effect(() => { onsize(width, height); });
@@ -14,16 +13,16 @@
 <section class="overhead" aria-label={t.title} bind:offsetWidth={width} bind:offsetHeight={height}>
   <div class="head">
     <button type="button" aria-label={t.prev} onclick={() => panel.step(-1)}>‹</button>
-    <p aria-live="polite">{#if item}<small>{place?.title} · {t.kinds[item.kind]}</small><b>{label || part?.[0]}</b>{:else}<b>{t.title}</b>{/if}</p>
+    <p aria-live="polite">{#if item}<small>{place?.title} · {t.kinds[item.called ?? item.kind]}</small><b>{label || part?.[0]}</b>{:else}<b>{t.title}</b>{/if}</p>
     <button type="button" aria-label={t.next} onclick={() => panel.step(1)}>›</button>
   </div>
   <div class="body">
     {#if item && part}
-      <ItemCard {item} {parts} pick={(id) => panel.select(id, true)} bind:ui={panel.ui} {lang} set={panel.set} turn={panel.turn} cover={panel.cover} show={panel.show} />
+      <ItemCard {kit} {item} {parts} pick={(id) => panel.select(id, true)} bind:ui={panel.ui} {lang} set={panel.set} turn={panel.turn} cover={panel.cover} show={panel.show} />
     {:else}
       <p>{t.none}</p><p class="note">{t.how}</p><p class="note">{t.frozen}</p><p class="note">{t.study}</p>
     {/if}
-    <div class="row extras"><button type="button" onclick={panel.reset}>{t.takeoff}</button><button type="button" onclick={cockpit.toggleSound}>{!cockpit.ui.sound ? words.soundOff : cockpit.ui.blocked ? words.soundWake : words.soundOn}</button><button type="button" aria-label={words.help.open} onclick={onhelp}>?</button></div>
+    <div class="row extras"><button type="button" onclick={() => panel.reset()}>{t.takeoff}</button><button type="button" onclick={cockpit.toggleSound}>{!cockpit.ui.sound ? words.soundOff : cockpit.ui.blocked ? words.soundWake : words.soundOn}</button><button type="button" aria-label={words.help.open} onclick={onhelp}>?</button></div>
     <p><a href={t.pageHref} target="_blank">{t.page}</a></p>
   </div>
   <div class="foot"><button type="button" class="main" onclick={onclose}>{t.back}</button><button type="button" onclick={() => { panel.select(null); panel.whole(); }}>{t.whole}</button></div>

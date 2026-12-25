@@ -50,7 +50,7 @@ export async function createWorldView(canvas, o) {
     ...view,
     /** The world from the seat. @type {typeof view.render} */
     render(s, shot) { const a = /** @type {any} */ (s); shadow.set(a.x, a.y, a.radioAlt * 0.3048, a.hdg, a.bank); view.render(s, shot); },
-    /** Puts the overhead panel in the cockpit. @param {typeof import('../../shared/three/overhead-737.js').buildOverhead737} build @param {boolean} small */
+    /** Puts the overhead panel in the cockpit. @param {(THREE: any, o: any) => ReturnType<typeof import('../../shared/three/overhead.js').buildOverhead>} build @param {boolean} small */
     addOverhead(build, small) { const part = view.addInside((sheet) => build(THREE, { sheet, small })); hidePlain(); return part; },
     /** Changes what surrounds the runway. @param {import('../../shared/world/airports.js').Airport} next */
     place(next) { view.outdoor.place(next.runway, runwayLayout(next.runway), next); },

@@ -1,16 +1,15 @@
 <script>
   // Ten questions with the labels of the panel hidden.
-  import { BY_ID, MODULES } from '../../shared/overhead737/panel.js';
-  import { isRight, makeRound, ROUND } from '../lib/quiz.js';
-  import { saveRound } from '../lib/progress.js';
-  import { study } from '../lib/store.svelte.js';
-  /** @type {{ t: any, parts: Record<string, [string, string]>, find: (id: string, always?: boolean) => void, whole: () => void, live: boolean, marks: { id: string, good: boolean }[], pick: ((id: string) => void)|null }} live, marks, pick: what the panel has to show */
-  let { t, parts, find, whole, live = $bindable(), marks = $bindable(), pick = $bindable() } = $props();
+  import { createQuiz, ROUND } from '../lib/quiz.js';
+  /** @type {{ store: import('../lib/store.svelte.js').Store, skip: string[], t: any, parts: Record<string, [string, string]>, find: (id: string, always?: boolean) => void, whole: () => void, live: boolean, marks: { id: string, good: boolean }[], pick: ((id: string) => void)|null }} live, marks, pick: what the panel has to show */
+  let { store, skip, t, parts, find, whole, live = $bindable(), marks = $bindable(), pick = $bindable() } = $props();
+  // svelte-ignore state_referenced_locally
+  const { keep, study, kit } = store, { BY_ID, MODULES } = kit.P, { isRight, makeRound } = createQuiz(kit.P, skip);
   let scope = $state(/** @type {'all'|'fwd'|'aft'} */ ('all')), round = $state.raw(/** @type {import('../lib/quiz.js').Question[]} */ ([])), n = $state(0), answer = $state(/** @type {string|null} */ (null)), right = $state(0), missed = $state(/** @type {string[]} */ ([]));
   const best = $derived(study.progress.best[scope] ?? 0);
   const q = $derived(round[n]), good = $derived(!!q && answer !== null && isRight(q, answer)), place = $derived(q ? MODULES.find((m) => m.id === BY_ID[q.id].module)?.title : '');
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
-  function ask(/** @type {number} */ to) { n = to; answer = null; marks = []; pick = null; const x = round[to]; if (!x) { live = false; study.progress = saveRound($state.snapshot(study.progress), scope, right); return; } live = true; if (x.type === 'what') { marks = [{ id: x.id, good: true }]; find(x.id, true); } else { pick = reply; whole(); } title?.focus({ preventScroll: true }); }
+  function ask(/** @type {number} */ to) { n = to; answer = null; marks = []; pick = null; const x = round[to]; if (!x) { live = false; study.progress = keep.saveRound($state.snapshot(study.progress), scope, right); return; } live = true; if (x.type === 'what') { marks = [{ id: x.id, good: true }]; find(x.id, true); } else { pick = reply; whole(); } title?.focus({ preventScroll: true }); }
   function begin() { round = makeRound(Math.floor(Math.random() * 2 ** 31), { plate: scope, names: parts }); right = 0; missed = []; ask(0); }
   function reply(/** @type {string} */ a) {
     if (!q || answer !== null) return; answer = a; pick = null; const ok = isRight(q, a); if (ok) right++; else missed = [...missed, q.text];

@@ -67,13 +67,13 @@
   // The result and the replay are loaded once the cockpit is ready, so they do not delay the first flight.
   let late = $state.raw(/** @type {{ Debrief: any, ReplayBar: any, DepartureDebrief: any }|null} */ (null));
   // The overhead panel comes with its own 3D model the first time that it is opened.
-  let overhead = $state.raw(/** @type {{ panel: Awaited<ReturnType<typeof import('./lib/overhead.svelte.js').createPanel>>, Bar: any, parts: Record<string, [string, string]> }|null} */ (null)), overheadFailed = $state(false), covered = { left: 0, bottom: 0 }, panelRun = -1, asked = false;
+  let overhead = $state.raw(/** @type {{ kit: import('../shared/overhead/kit.js').Kit, panel: Awaited<ReturnType<typeof import('./lib/overhead.js').createPanel>>, Bar: any, parts: Record<string, [string, string]> }|null} */ (null)), overheadFailed = $state(false), covered = { left: 0, bottom: 0 }, panelRun = -1, asked = false;
   const up = $derived(session.overhead && mode === 'flying');
   function loadOverhead() {
     if (overhead || asked || !view) return;
     asked = true; overheadFailed = false; const mine = view;
-    Promise.all([import('./lib/overhead.svelte.js'), import('./components/OverheadBar.svelte'), import('../shared/overhead737/content/ui.js'), lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')])
-      .then(async ([m, bar, { TEXT }, { PARTS }]) => { const panel = await m.createPanel({ view: mine, bus: cockpit.bus, caption: cockpit.caption, sounds: TEXT[lang].sounds, coarse }); if (view !== mine) return; panelRun = control.runs; overhead = { panel, Bar: bar.default, parts: PARTS }; sizeOverhead(); })
+    Promise.all([import('./lib/overhead.js'), import('../shared/overhead/OverheadBar.svelte'), lang === 'en' ? import('../shared/overhead737/content/en.js') : import('../shared/overhead737/content/es.js')])
+      .then(async ([m, bar, { PARTS }]) => { const panel = await m.createPanel({ view: mine, bus: cockpit.bus, caption: cockpit.caption, sounds: m.KIT.TEXT[lang].sounds, coarse }); if (view !== mine) return; panelRun = control.runs; overhead = { kit: m.KIT, panel, Bar: bar.default, parts: PARTS }; sizeOverhead(); })
       .catch(() => { asked = false; overheadFailed = true; });
   }
   $effect(() => { if (up && status === 'ready') untrack(loadOverhead); });
@@ -240,7 +240,7 @@
   </header>
 
   {#if status === 'ready' && up}
-    {#if overhead}<overhead.Bar panel={overhead.panel} parts={overhead.parts} {cockpit} ui={t} {lang} onhelp={openHelp} onclose={() => lookUp(false)} onsize={onOverheadSize} />{:else}<section class="card" role="status"><p>{overheadFailed ? t.overhead.failed : t.overhead.loading}</p>{#if overheadFailed}<button type="button" class="go" onclick={loadOverhead}>{t.reload}</button><div class="actions"><button type="button" onclick={() => lookUp(false)}>{t.overhead.back}</button></div>{/if}</section>{/if}
+    {#if overhead}<overhead.Bar kit={overhead.kit} panel={overhead.panel} parts={overhead.parts} {cockpit} ui={t} {lang} onhelp={openHelp} onclose={() => lookUp(false)} onsize={onOverheadSize} />{:else}<section class="card" role="status"><p>{overheadFailed ? t.overhead.failed : t.overhead.loading}</p>{#if overheadFailed}<button type="button" class="go" onclick={loadOverhead}>{t.reload}</button><div class="actions"><button type="button" onclick={() => lookUp(false)}>{t.overhead.back}</button></div>{/if}</section>{/if}
   {:else if status === 'ready' && mode === 'flying'}
     <section class="readout" aria-label={t.readout.label}>
       <div><span>{t.readout.ias}</span><b>{int(shown.ias)}</b><i>kt</i></div>

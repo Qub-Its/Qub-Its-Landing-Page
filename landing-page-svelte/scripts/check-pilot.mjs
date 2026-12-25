@@ -28,6 +28,7 @@ const full = () => new Memory({
   [key('pfd')]: { done: flags(ids('pfd', 'task')) }, [key('pfdman')]: all(ids('pfd', 'grade'), 'A'), [key('g1000')]: flags(ids('g1000', 'task')),
   [key('tko')]: all(ids('tko', 'grade'), { grade: 'A', score: 95, n: 1 }), [key('tkoLessons')]: flags(ids('tko', 'lesson')), [key('sid')]: all(ids('tko', 'departure'), 'A'),
   [key('ovh')]: { tours: flags(ids('ovh', 'lesson')), own: flags(ids('ovh', 'lesson')), best: all(ids('ovh', 'grade'), 10) },
+  [key('ovh320')]: { tours: flags(ids('ovh320', 'lesson')), own: flags(ids('ovh320', 'lesson')), best: all(ids('ovh320', 'grade'), 10) },
   [key('e6b')]: { done: flags(ids('e6b', 'task')) }, [key('practice')]: { streak: 0, best: 12 },
 });
 
@@ -61,10 +62,11 @@ await check('the progress that the MCDU trainer stores', async () => {
   } finally { delete globalThis.localStorage; }
 });
 await check('737 overhead: tours without help, best round of each part, and the first version', async () => {
-  const { loadProgress, saveRound, saveTour } = await import('../src/labs/ovh/lib/progress.js'), m = new Memory({ 'qubits.ovh.v1': { sound: false, tours: ['fuel'], best: 8 } }), at = () => { const b = measure(readProgress(m)); return [b['ovh.lesson.fuel'], b['ovh.lesson.air'], b['ovh.grade.all'], b['ovh.grade.fwd']]; };
+  const { createProgress, KEYS } = await import('../src/labs/ovh/lib/progress.js'), { loadProgress, saveRound, saveTour } = createProgress(KEYS.ovh, 'qubits.ovh.v1'), m = new Memory({ 'qubits.ovh.v1': { sound: false, tours: ['fuel'], best: 8 } }), at = () => { const b = measure(readProgress(m)); return [b['ovh.lesson.fuel'], b['ovh.lesson.air'], b['ovh.grade.all'], b['ovh.grade.fwd']]; };
   let p = loadProgress(m); assert.deepEqual(at(), [30, undefined, 70, undefined]); assert.deepEqual(m.get('qubits.ovh.v1'), { sound: false });
   p = saveTour(p, 'air', false, m); assert.equal(at()[1], undefined); assert.ok(loadProgress(m).tours.air); p = saveTour(p, 'air', true, m); assert.equal(at()[1], 30);
   p = saveRound(p, 'fwd', 6, m); p = saveRound(p, 'fwd', 3, m); p = saveRound(p, 'all', 9, m); assert.deepEqual(at(), [30, 30, 100, 40]); assert.deepEqual(loadProgress(m), p); assert.deepEqual(loadProgress(undefined), { tours: {}, own: {}, best: {} });
+  const a320 = createProgress(KEYS.ovh320, 'qubits.ovh320.v1'); a320.saveTour(a320.loadProgress(m), 'fuel', true, m); assert.equal(measure(readProgress(m))['ovh320.lesson.fuel'], 30); assert.equal(at()[0], 30); assert.deepEqual(loadProgress(m), p, 'the two aircraft are apart');
 });
 await check('the trainers warn after they store', async () => {
   let n = 0; globalThis.document = { dispatchEvent: (e) => { if (e.type === PROGRESS_EVENT) n++; } };

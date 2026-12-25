@@ -73,6 +73,10 @@
       "destination": "/labs/737-overhead/index.html"
     },
     {
+      "source": "/labs/a320-overhead",
+      "destination": "/labs/a320-overhead/index.html"
+    },
+    {
       "source": "/en/labs/landing-trainer",
       "destination": "/en/labs/landing-trainer/index.html"
     },
@@ -85,6 +89,10 @@
       "destination": "/en/labs/737-overhead/index.html"
     },
     {
+      "source": "/en/labs/a320-overhead",
+      "destination": "/en/labs/a320-overhead/index.html"
+    },
+    {
       "source": "/en/labs/landing-trainer/",
       "destination": "/en/labs/landing-trainer/index.html"
     },
@@ -95,6 +103,10 @@
     {
       "source": "/en/labs/737-overhead/",
       "destination": "/en/labs/737-overhead/index.html"
+    },
+    {
+      "source": "/en/labs/a320-overhead/",
+      "destination": "/en/labs/a320-overhead/index.html"
     },
     {
       "source": "/labs/c172-trainer",

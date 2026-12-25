@@ -1,15 +1,18 @@
 // Checks the study page of the 737 overhead without a browser: tours, questions and printed sheets.
 import assert from 'node:assert/strict';
 import { BY_ID, ITEMS } from '../src/labs/shared/overhead737/panel.js';
-import { createDesk } from '../src/labs/shared/overhead737/desk.js';
+import { createDesk } from '../src/labs/shared/overhead737/kit.js';
 import { guard, lights } from '../src/labs/shared/overhead737/systems.js';
-import { stepDone, TOURS } from '../src/labs/ovh/content/tours.js';
-import { isRight, makeRound, ROUND } from '../src/labs/ovh/lib/quiz.js';
-import { makeSheets, NUMBERS } from '../src/labs/ovh/lib/print.js';
+import { TOURS } from '../src/labs/ovh/content/tours-737.js';
+import { stepDone } from '../src/labs/ovh/lib/tours.js';
+import { AIRCRAFT } from '../src/labs/ovh/aircraft/737.js';
+import { createQuiz, ROUND } from '../src/labs/ovh/lib/quiz.js';
+import { createPrint } from '../src/labs/ovh/lib/print.js';
 import { UI } from '../src/labs/ovh/i18n.js';
 import { PARTS as ES } from '../src/labs/shared/overhead737/content/es.js';
 import { PARTS as EN } from '../src/labs/shared/overhead737/content/en.js';
 
+const { isRight, makeRound } = createQuiz(AIRCRAFT.kit.P, AIRCRAFT.skip), { makeSheets, NUMBERS } = createPrint(AIRCRAFT.kit);
 let passed = 0, failed = 0;
 const test = (name, fn) => { try { fn(); passed++; console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n     ${e.message}`); } };
 

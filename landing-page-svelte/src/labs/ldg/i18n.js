@@ -13,7 +13,7 @@ export const UI = {
   es: {
     title: 'Simulador de aterrizaje A320', back: '← Labs', backHref: '/labs/', nav: 'Más laboratorios', pfdHref: '/labs/pfd-trainer/', mcduHref: '/labs/mcdu-trainer/',
     langLabel: 'Switch to English', langText: 'EN', langHref: '/en/labs/landing-trainer/', feedback: 'Feedback',
-    viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido', radio: 'Radio de la torre (ATC)', radioLabel: 'Radio:',
+    viewLabel: 'Vista', views: { cabin: 'Cabina', runway: 'Pista', controls: 'Controles' }, overhead: { view: 'Superior', open: 'Estudiar el panel superior', loading: 'Cargando el panel…', failed: 'No se ha podido cargar el panel superior.', back: 'Volver a la cabina' }, sound: 'Sonido', soundOn: 'Sonido: sí', soundOff: 'Sonido: no', soundWake: 'Activar sonido', radio: 'Radio de la torre (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Toma', spoilers: 'Aerofrenos de tierra desplegados', reverse: 'Reversa', crash: 'Impacto' },
     view: 'Vista desde la cabina', loading: 'Cargando la cabina…', reload: 'Recargar', failed: 'No se ha podido cargar el resultado',
     noWebgl: 'No se puede mostrar la vista 3D', noWebglText: 'Este navegador no tiene WebGL disponible. Activa la aceleración por hardware o prueba con otro navegador.',
@@ -57,7 +57,7 @@ export const UI = {
   en: {
     title: 'A320 Landing Simulator', back: '← Labs', backHref: '/en/labs/', nav: 'More labs', pfdHref: '/en/labs/pfd-trainer/', mcduHref: '/en/labs/mcdu-trainer/',
     langLabel: 'Cambiar a español', langText: 'ES', langHref: '/labs/landing-trainer/', feedback: 'Feedback',
-    viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound', radio: 'Tower radio (ATC)', radioLabel: 'Radio:',
+    viewLabel: 'View', views: { cabin: 'Cockpit', runway: 'Runway', controls: 'Controls' }, overhead: { view: 'Overhead', open: 'Study the overhead panel', loading: 'Loading the panel…', failed: 'The overhead panel could not be loaded.', back: 'Back to the cockpit' }, sound: 'Sound', soundOn: 'Sound: on', soundOff: 'Sound: off', soundWake: 'Turn on sound', radio: 'Tower radio (ATC)', radioLabel: 'Radio:',
     captions: { retard: 'RETARD', touchdown: 'Touchdown', spoilers: 'Ground spoilers out', reverse: 'Reverse', crash: 'Impact' },
     view: 'View from the cockpit', loading: 'Loading the cockpit…', reload: 'Reload', failed: 'The result could not be loaded',
     noWebgl: 'The 3D view cannot be shown', noWebglText: 'WebGL is not available in this browser. Turn on hardware acceleration or try another browser.',

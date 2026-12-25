@@ -1,0 +1,93 @@
+// Guided tours of the A320's overhead (pure data).
+import { step, t } from '../lib/tours.js';
+
+const BOTH = { engines: [true, true] };
+/** @type {import('../lib/tours.js').Tour[]} */
+export const TOURS = [
+  { id: 'colours', name: t('Panel a oscuras', 'The dark panel'), about: t('Qué te dice cada color antes de leer el nombre.', 'What each colour tells you before you read the name.'), from: 'flight', steps: [
+    step('busTie', t('Con todo normal, el panel está apagado. Es la idea del A320: si no hay ninguna luz, no hay nada que atender.', 'With everything normal, the panel is dark. That is the idea of the A320: if there is no light, nothing needs you.')),
+    step('bleed1', t('Blanco: el botón no está en su posición normal. Pulsa ENG 1 BLEED y aparece OFF.', 'White: the button is not in its normal position. Press ENG 1 BLEED and OFF appears.'), [['bleed1', 'OFF']], { lit: ['bleed1Off'] }),
+    step('engIce1', t('Azul: algo que solo se usa a veces está funcionando. Enciende el antihielo del motor 1. FAULT parpadea un momento mientras la válvula se mueve.', 'Blue: something used only at times is working. Turn on the anti-ice of engine 1. FAULT shows for a moment while the valve moves.'), [['engIce1', 'ON']], { lit: ['engIce1Blue'], out: ['engIce1Fault'] }),
+    step('gen1', t('Ámbar: atención. Imagina que se para el motor 1: su generador deja de dar corriente y se enciende FAULT.', 'Amber: attention. Imagine that engine 1 stops: its generator gives no power and FAULT comes on.'), undefined, { ctx: { engines: [false, true] }, lit: ['gen1Fault'] }),
+    step('test1', t('Rojo: actúa ya. Mantén pulsado TEST del motor 1 para ver la luz FIRE y oír su aviso.', 'Red: act now. Hold the TEST of engine 1 to see the FIRE light and hear its warning.'), [['test1', 'in']], { ctx: BOTH }),
+    step('bleed1', t('Deja los dos botones como estaban. El panel vuelve a quedar a oscuras.', 'Put both buttons back. The panel goes dark again.'), [['bleed1', 'ON'], ['engIce1', 'OFF']], { out: ['bleed1Off', 'engIce1Blue', 'engIce1Fault'] }),
+  ] },
+  { id: 'electrical', name: t('Electricidad', 'Electrical'), about: t('De las baterías a los generadores de los motores.', 'From the batteries to the engine generators.'), from: 'cold', steps: [
+    step('bat1', t('El avión está apagado. Conecta las dos baterías: su voltaje se ve al lado.', 'The aircraft is off. Connect both batteries: their voltage shows next to them.'), [['bat1', 'AUTO'], ['bat2', 'AUTO']], { out: ['bat1Off', 'bat2Off'] }),
+    step('extPwr', t('AVAIL en verde: hay corriente de tierra enchufada y es buena. Pulsa EXT PWR para usarla.', 'AVAIL in green: ground power is plugged in and good. Press EXT PWR to use it.'), [['extPwr', 'ON']], { lit: ['extPwrBlue'], out: ['extPwrAvail', 'acEssFault'] }),
+    step('apuMaster', t('Arranca el APU: primero MASTER SW y después START. Aquí tarda unos segundos; en el avión, cerca de un minuto.', 'Start the APU: first MASTER SW, then START. Here it takes a few seconds; in the aircraft, about a minute.'), [['apuMaster', 'ON'], ['apuStart', 'in']], { lit: ['apuStartAvail'] }),
+    step('extPwr', t('Con el APU en AVAIL, desconecta la corriente de tierra. El APU alimenta los dos lados sin que toques nada más.', 'With the APU at AVAIL, disconnect the ground power. The APU feeds both sides and you touch nothing else.'), [['extPwr', 'OFF']], { out: ['extPwrBlue', 'acEssFault'] }),
+    step('gen1', t('Se ponen en marcha los motores. Cada generador entra solo y FAULT se apaga: por eso GEN 1 y GEN 2 van siempre pulsados.', 'The engines are started. Each generator comes in by itself and FAULT goes out: that is why GEN 1 and GEN 2 always stay pressed in.'), undefined, { ctx: BOTH, out: ['gen1Fault', 'gen2Fault'] }),
+    step('apuMaster', t('Ya no hace falta el APU. Apágalo.', 'The APU is no longer needed. Turn it off.'), [['apuMaster', 'OFF']], { out: ['apuMasterBlue', 'apuStartAvail'] }),
+    step('busTie', t('BUS TIE en AUTO deja que un lado alimente al otro si falta un generador. Se queda siempre así.', 'BUS TIE in AUTO lets one side feed the other if a generator is lost. It always stays like this.')),
+  ] },
+  { id: 'emergency', name: t('Sin generadores en vuelo', 'No generators in flight'), about: t('La turbina de emergencia y cómo recuperar la corriente.', 'The emergency turbine, and how to get the power back.'), from: 'flight', steps: [
+    step('gen1', t('En vuelo se paran los dos motores. Sin generadores se encienden varios FAULT a la vez.', 'In flight both engines stop. Without generators several FAULT lights come on at once.'), undefined, { ctx: { onGround: false, gear: 0, engines: [false, false] }, lit: ['gen1Fault', 'gen2Fault'] }),
+    step('emerFault', t('La turbina RAT sale sola al aire y mueve un generador de emergencia. Mientras conecta, este FAULT está en rojo; después se apaga.', 'The RAT turbine drops into the airstream by itself and drives an emergency generator. While it connects this FAULT is red; then it goes out.'), undefined, { out: ['emerFault', 'acEssFault'] }),
+    step('manOn', t('Si no saliera sola, se saca con MAN ON, bajo su tapa roja. Ábrela y púlsalo.', 'If it did not come out by itself, MAN ON does it, under its red guard. Open it and press.'), [['manOn', 'in']]),
+    step('apuMaster', t('Arranca el APU: es otro generador. Con él vuelven las bombas de combustible y la corriente normal.', 'Start the APU: it is one more generator. With it the fuel pumps and the normal power come back.'), [['apuMaster', 'ON'], ['apuStart', 'in']], { lit: ['apuStartAvail'], out: ['tkL1Fault'] }),
+  ] },
+  { id: 'fuel', name: t('Combustible', 'Fuel'), about: t('Seis bombas y una válvula que une los dos lados.', 'Six pumps and a valve that joins both sides.'), from: 'flight', steps: [
+    step('tkL1', t('Cada ala tiene dos bombas y el depósito central, otras dos. Todas van pulsadas. Apaga las dos de la izquierda.', 'Each wing has two pumps and the centre tank has two more. All stay pressed in. Turn off both on the left.'), [['tkL1', 'OFF'], ['tkL2', 'OFF']], { lit: ['tkL1Off', 'tkL2Off'] }),
+    step('xfeed', t('Pulsa X FEED: ON dice lo que has pedido y OPEN, en verde, que la válvula ya está abierta. Las bombas de la derecha dan a los dos motores.', 'Press X FEED: ON says what you asked for and OPEN, in green, that the valve is now open. The right pumps feed both engines.'), [['xfeed', 'ON']], { lit: ['xfeedOn', 'xfeedOpen'] }),
+    step('xfeed', t('Enciende las bombas y cierra la válvula.', 'Turn the pumps on and close the valve.'), [['tkL1', 'ON'], ['tkL2', 'ON'], ['xfeed', 'OFF']], { out: ['tkL1Off', 'tkL2Off', 'xfeedOn', 'xfeedOpen'] }),
+    step('modeSel', t('En AUTO las bombas centrales arrancan y paran solas. En MAN lo decides tú.', 'In AUTO the centre pumps start and stop by themselves. In MAN you decide.'), [['modeSel', 'MAN']], { lit: ['modeSelMan'] }),
+    step('modeSel', t('Devuélvelo a AUTO.', 'Return it to AUTO.'), [['modeSel', 'AUTO']], { out: ['modeSelMan'] }),
+  ] },
+  { id: 'hydraulics', name: t('Hidráulica y mandos', 'Hydraulics and controls'), about: t('Tres sistemas con nombre de color y siete ordenadores.', 'Three systems named after colours, and seven computers.'), from: 'flight', steps: [
+    step('pumpG', t('El verde lo mueve el motor 1; el amarillo, el motor 2; el azul, una bomba eléctrica. Apaga la bomba del motor 1.', 'Green is driven by engine 1, yellow by engine 2 and blue by an electric pump. Turn off the engine 1 pump.'), [['pumpG', 'OFF']], { lit: ['pumpGOff'] }),
+    step('ptu', t('PTU en AUTO: el amarillo empuja al verde a través de un motor y una bomba, sin mezclar el líquido. Por eso suena como un perro ladrando.', 'PTU in AUTO: yellow pushes green through a motor and a pump, without mixing the fluid. That is the sound like a barking dog.')),
+    step('pumpG', t('Devuelve la bomba a ON.', 'Return the pump to ON.'), [['pumpG', 'ON']], { out: ['pumpGOff'] }),
+    step('elac1', t('Los mandos son eléctricos: ELAC mueve alerones y profundidad, SEC los frenos aerodinámicos y FAC el timón. Apaga ELAC 1: el otro toma su trabajo.', 'The controls are electric: ELAC moves the ailerons and elevators, SEC the spoilers and FAC the rudder. Turn off ELAC 1: the other one takes over.'), [['elac1', 'OFF']], { lit: ['elac1Off'] }),
+    step('elac1', t('Enciéndelo otra vez. Apagar y encender es la forma de reiniciar uno de estos ordenadores, si el procedimiento lo pide.', 'Turn it on again. Off and on is how one of these computers is reset, if the procedure asks for it.'), [['elac1', 'ON']], { out: ['elac1Off'] }),
+  ] },
+  { id: 'fire', name: t('Fuego en un motor', 'Engine fire'), about: t('Los botones rojos y sus dos extintores.', 'The red buttons and their two bottles.'), from: 'flight', steps: [
+    step('test1', t('Antes del primer vuelo se prueba. Mantén TEST: deben encenderse FIRE, SQUIB y DISCH, y sonar el aviso.', 'It is tested before the first flight. Hold TEST: FIRE, SQUIB and DISCH should come on, and the warning should sound.'), [['test1', 'in']]),
+    step('fire1', t('En un fuego real, con el motor ya cortado, se abre la tapa y se pulsa. El botón salta, aísla el motor y prepara los extintores: SQUIB se enciende.', 'In a real fire, with the engine already shut down, you open the guard and press. The button pops out, isolates the engine and arms the bottles: SQUIB comes on.'), [['fire1', 'OUT']], { lit: ['agent11Squib', 'agent12Squib'] }),
+    step('agent11', t('Descarga el primer extintor. DISCH dice que se ha vaciado.', 'Discharge the first bottle. DISCH says that it is empty.'), [['agent11', 'in']], { lit: ['agent11Disch'] }),
+    step('agent12', t('Si pasados 30 segundos sigue el fuego, se usa el segundo. No hay más.', 'If the fire is still there after 30 seconds, the second one is used. There are no more.'), [['agent12', 'in']], { lit: ['agent12Disch'] }),
+    step('gen1', t('Mira lo que ha cambiado: el generador 1 ya no da corriente. El motor quedó aislado de todo.', 'See what has changed: generator 1 gives no power. The engine is isolated from everything.'), undefined, { lit: ['gen1Fault'] }),
+  ] },
+  { id: 'air', name: t('Aire y presurización', 'Air and pressurisation'), about: t('De dónde sale el aire de la cabina.', 'Where the cabin air comes from.'), from: 'flight', steps: [
+    step('bleed1', t('Cada motor da aire caliente a su lado. Apaga ENG 1 BLEED: el lado izquierdo se queda sin aire.', 'Each engine gives hot air to its side. Turn off ENG 1 BLEED: the left side has no air.'), [['bleed1', 'OFF']], { lit: ['bleed1Off'] }),
+    step('xbleed', t('Pon X BLEED en OPEN. El motor 2 alimenta ahora los dos lados.', 'Set X BLEED to OPEN. Engine 2 now feeds both sides.'), [['xbleed', 'OPEN']]),
+    step('bleed1', t('Vuelve a lo normal: ENG 1 BLEED en ON y X BLEED en AUTO.', 'Back to normal: ENG 1 BLEED to ON and X BLEED to AUTO.'), [['bleed1', 'ON'], ['xbleed', 'AUTO']], { out: ['bleed1Off'] }),
+    step('pack1', t('Los PACK enfrían ese aire y llenan la cabina. Apaga uno: con el otro basta un rato.', 'The PACKs cool that air and fill the cabin. Turn one off: the other is enough for a while.'), [['pack1', 'OFF']], { lit: ['pack1Off'] }),
+    step('pack1', t('Enciéndelo.', 'Turn it on.'), [['pack1', 'ON']], { out: ['pack1Off'] }),
+    step('ldgElev', t('LDG ELEV en AUTO toma la altitud del aeropuerto del plan de vuelo. La presurización trabaja sola.', 'LDG ELEV in AUTO takes the airport elevation from the flight plan. The pressurisation works by itself.')),
+    step('ditching', t('DITCHING cierra todas las válvulas por debajo de la línea de flotación. Lleva tapa para no tocarlo sin querer.', 'DITCHING closes every valve below the waterline. It has a guard so that nobody presses it by mistake.')),
+  ] },
+  { id: 'ice', name: t('Hielo y ventanas', 'Ice and windows'), about: t('Lo que mantiene calientes motores, alas y ventanas.', 'What keeps engines, wings and windows warm.'), from: 'flight', steps: [
+    step('engIce1', t('Enciende el antihielo de los dos motores. FAULT aparece mientras cada válvula se mueve.', 'Turn on the anti-ice of both engines. FAULT appears while each valve moves.'), [['engIce1', 'ON'], ['engIce2', 'ON']], { lit: ['engIce1Blue', 'engIce2Blue'], out: ['engIce1Fault', 'engIce2Fault'] }),
+    step('wingIce', t('Enciende el del ala. Usa aire de los motores, así que en tierra solo se prueba unos segundos.', 'Turn on the wing one. It uses engine air, so on the ground it is only tested for a few seconds.'), [['wingIce', 'ON']], { lit: ['wingIceBlue'], out: ['wingIceFault'] }),
+    step('probe', t('Ventanas y sondas se calientan solas al arrancar los motores. Con ON se adelanta.', 'Windows and probes heat by themselves when the engines start. ON does it earlier.'), [['probe', 'ON']], { lit: ['probeBlue'] }),
+    step('wingIce', t('Déjalo todo como estaba.', 'Put everything back.'), [['engIce1', 'OFF'], ['engIce2', 'OFF'], ['wingIce', 'OFF'], ['probe', 'AUTO']], { out: ['engIce1Blue', 'engIce2Blue', 'wingIceBlue', 'probeBlue'] }),
+  ] },
+  { id: 'inertial', name: t('Unidades inerciales', 'Inertial units'), about: t('De dónde salen la actitud, el rumbo y la posición.', 'Where attitude, heading and position come from.'), from: 'beforeStart', steps: [
+    step('irs1', t('Apaga las tres unidades para empezar de cero.', 'Turn the three units off to start from zero.'), [['irs1', 'OFF'], ['irs3', 'OFF'], ['irs2', 'OFF']]),
+    step('irs1', t('Ponlas en NAV. ON BAT se enciende un momento: prueban la batería. Mientras se alinean, el avión no se puede mover.', 'Set them to NAV. ON BAT comes on for a moment: they test the battery. While they align, the aircraft must not move.'), [['irs1', 'NAV'], ['irs3', 'NAV'], ['irs2', 'NAV']], { out: ['onBat'] }),
+    step('adirsSys', t('Con SYS en 1 y DATA en STS la pantalla dice cómo va la unidad 1.', 'With SYS at 1 and DATA at STS the display says how unit 1 is doing.'), [['adirsSys', '1'], ['adirsData', 'STS']]),
+    step('adr1', t('Cada unidad tiene dos partes. ADR da velocidad y altitud; IR, actitud y posición. Se apagan por separado: apaga ADR 1.', 'Each unit has two parts. ADR gives speed and altitude; IR gives attitude and position. They turn off separately: turn off ADR 1.'), [['adr1', 'OFF']], { lit: ['adr1Off'] }),
+    step('adr1', t('Enciéndela y deja SYS en OFF.', 'Turn it on and leave SYS at OFF.'), [['adr1', 'ON'], ['adirsSys', 'OFF']], { out: ['adr1Off'] }),
+  ] },
+  { id: 'flow', name: t('De apagado a listo para despegar', 'From cold to ready for takeoff'), about: t('La secuencia completa, resumida. En un vuelo real manda la lista de tu compañía.', 'The whole sequence, in short. On a real flight your airline’s checklist rules.'), from: 'cold', steps: [
+    step('bat1', t('Las dos baterías.', 'Both batteries.'), [['bat1', 'AUTO'], ['bat2', 'AUTO']], { out: ['bat1Off', 'bat2Off'] }),
+    step('extPwr', t('Corriente de tierra.', 'Ground power.'), [['extPwr', 'ON']], { lit: ['extPwrBlue'] }),
+    step('testApu', t('Prueba del aviso de fuego del APU, antes de arrancarlo.', 'Fire warning test of the APU, before starting it.'), [['testApu', 'in']]),
+    step('apuMaster', t('Arranca el APU.', 'Start the APU.'), [['apuMaster', 'ON'], ['apuStart', 'in']], { lit: ['apuStartAvail'] }),
+    step('extPwr', t('El APU ya da corriente: suelta la de tierra.', 'The APU gives power now: release the ground one.'), [['extPwr', 'OFF']], { out: ['extPwrBlue'] }),
+    step('irs1', t('Las tres unidades inerciales a NAV. El avión no se debe mover.', 'The three inertial units to NAV. The aircraft must not move.'), [['irs1', 'NAV'], ['irs3', 'NAV'], ['irs2', 'NAV']], { out: ['onBat'] }),
+    step('crewOxy', t('Oxígeno de la tripulación.', 'Crew oxygen.'), [['crewOxy', 'ON']], { out: ['crewOxyOff'] }),
+    step('test1', t('Prueba del aviso de fuego de los dos motores.', 'Fire warning test of both engines.'), [['test1', 'in'], ['test2', 'in']]),
+    step('nav', t('Luces: NAV & LOGO en 1 y STROBE en AUTO, que solo destella en el aire.', 'Lights: NAV & LOGO to 1 and STROBE to AUTO, which only flashes in the air.'), [['nav', '1'], ['strobe', 'AUTO']]),
+    step('belts', t('Letreros de cabina y luces de emergencia preparadas.', 'Cabin signs, and the emergency lights armed.'), [['belts', 'ON'], ['smoke', 'AUTO'], ['emerExit', 'ARM']], { out: ['emerOff'] }),
+    step('tkL1', t('Las seis bombas de combustible.', 'The six fuel pumps.'), [['tkL1', 'ON'], ['tkL2', 'ON'], ['tkC1', 'ON'], ['tkC2', 'ON'], ['tkR1', 'ON'], ['tkR2', 'ON']], { out: ['tkL1Off', 'tkL2Off', 'tkC1Off', 'tkC2Off', 'tkR1Off', 'tkR2Off'] }),
+    step('apuBleed', t('Aire del APU, que hará girar los motores.', 'Air from the APU, which will turn the engines.'), [['apuBleed', 'ON']], { lit: ['apuBleedBlue'] }),
+    step('beacon', t('BEACON: avisa a todos de que vas a arrancar.', 'BEACON: it tells everyone that you are about to start.'), [['beacon', 'ON']]),
+    step('gen1', t('Los motores se arrancan en el pedestal, primero el 2. Aquí ya giran: los FAULT de los generadores se apagan solos.', 'The engines are started on the pedestal, number 2 first. Here they are running now: the generator FAULT lights go out by themselves.'), undefined, { ctx: { ...BOTH, groundPower: false }, out: ['gen1Fault', 'gen2Fault'] }),
+    step('apuBleed', t('Cierra el aire del APU y apágalo.', 'Close the APU air and turn it off.'), [['apuBleed', 'OFF'], ['apuMaster', 'OFF']], { out: ['apuBleedBlue', 'apuMasterBlue', 'apuStartAvail'] }),
+    step('nose', t('Para rodar: NOSE en TAXI y RWY TURN OFF.', 'To taxi: NOSE to TAXI and RWY TURN OFF on.'), [['nose', 'TAXI'], ['rwyTurn', 'ON']]),
+    step('strobe', t('Al entrar en pista: STROBE en ON, las dos LAND y NOSE en T.O.', 'Entering the runway: STROBE to ON, both LAND and NOSE to T.O.'), [['strobe', 'ON'], ['landL', 'ON'], ['landR', 'ON'], ['nose', 'T.O.']]),
+    step('busTie', t('Repasa el panel: está a oscuras. Listo para despegar.', 'Look over the panel: it is dark. Ready for takeoff.')),
+  ] },
+];
