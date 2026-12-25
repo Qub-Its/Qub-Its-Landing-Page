@@ -1,6 +1,6 @@
 // Displays of the 737 drawn with canvas 2D: flight and navigation, engines and flaps, and the windows of the mode panel with
 // the gear lights. They become textures of the 3D panel (world3d.js). Original drawing in the style of the type. No three.js here.
-import { FLAPS, V, VFE } from '../lib/aircraft-737.js';
+import { FLAPS, FLAPS_TAKEOFF, V, VFE } from '../lib/aircraft-737.js';
 import { ACCEL_FT, director, FLAP_KT, pitchLimit } from '../lib/director.js';
 
 const RAD = Math.PI / 180, FONT = "'B612 Mono', ui-monospace, Menlo, Consolas, monospace";
@@ -187,4 +187,16 @@ export function drawModePanel(g, s, runway, nav = /** @type {Nav|null} */ (null)
   const down = s.gear > 0.99, up = s.gear < 0.01, wrong = !down && !up;
   for (const [name, x, y] of /** @type {[string, number, number][]} */ ([['NOSE', 96, 80], ['LEFT', 50, 111], ['RIGHT', 142, 111]])) { g.fillStyle = down ? '#0d7a35' : wrong ? '#a81d12' : '#15191c'; g.fillRect(x - 38, y - 13, 76, 26); text(g, name, x, y + 1, 18, up ? '#50585e' : C.white, 'center', 700); }
   const armed = s.autobrake === 'RTO'; g.fillStyle = '#15191c'; g.fillRect(200, 68, 190, 56); text(g, 'RTO', 250, 97, 28, armed ? C.green : '#50585e', 'center', 700); text(g, s.autobrakeOn ? 'ON' : armed ? 'ARM' : 'OFF', 340, 97, 24, s.autobrakeOn ? C.amber : armed ? C.green : '#50585e', 'center', 700);
+}
+
+/** Sheet that is painted once: the takeoff page of the computers, and the strip of the standby compass (450°, its middle is south). */
+export const STILL_W = 512, STILL_H = 256, CDU_CROP = [0, 0, 300 / STILL_W, 212 / STILL_H];
+export const COMPASS_STRIP = { u: 0.5, v: 236 / STILL_H, perDeg: 1.1 / STILL_W, band: 29 / STILL_H };
+export function drawStill(/** @type {CanvasRenderingContext2D} */ g) {
+  blank(g, STILL_W, STILL_H); text(g, 'TAKEOFF REF', 138, 18, 21, C.white, 'center'); text(g, '1/2', 294, 18, 16, C.white, 'right');
+  [['FLAPS', `${FLAPS[FLAPS_TAKEOFF]}°`, 'V1', `${V.v1}KT`], ['THRUST', 'TO', 'VR', `${V.vr}KT`], ['RUNWAY', 'DRY', 'V2', `${V.v2}KT`]].forEach(([a, b, c, d], i) => {
+    const y = 46 + i * 45; text(g, a, 8, y, 14, C.cyan); text(g, b, 8, y + 20, 21, C.green); text(g, c, 292, y, 14, C.cyan, 'right'); text(g, d, 292, y + 20, 21, C.green, 'right');
+  });
+  line(g, [8, 180, 292, 180], C.white, 1); text(g, '<INDEX', 8, 198, 19); text(g, 'POS INIT>', 292, 198, 19, C.white, 'right');
+  for (let d = -45; d <= 405; d += 5) { const x = STILL_W / 2 - (d - 180) * 1.1; line(g, [x, 249, x, d % 10 ? 245 : 242], C.white, d % 10 ? 0.8 : 1.2); if (d % 30 === 0) { const n = (d + 360) % 360; text(g, ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' })[n] ?? String(n / 10), x, 232, 15, C.white, 'center', 700); } }
 }

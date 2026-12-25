@@ -13,7 +13,7 @@ export const VIEWS = /** @type {const} */ ({
 });
 export const VIEW_IDS = /** @type {(keyof typeof VIEWS)[]} */ (Object.keys(VIEWS));
 /** Limits of the free look, deg, for the total head angles. */
-export const LOOK_LIMITS = { yaw: [-100, 100], pitch: [-50, 35] };
+export const LOOK_LIMITS = { yaw: [-118, 118], pitch: [-50, 35] };
 /** Vertical field of view, deg, that always keeps the six dials in the width of the picture. */
 export function fovFor(/** @type {number} */ aspect, /** @type {number} */ fov) {
   return Math.min(95, Math.max(fov, (2 * Math.atan(Math.tan((23 * Math.PI) / 180) / Math.max(0.1, aspect)) * 180) / Math.PI));
@@ -22,7 +22,7 @@ export function fovFor(/** @type {number} */ aspect, /** @type {number} */ fov) 
 export const createDeckPose = () => ({
   asi: 0, altHundreds: 0, altThousands: 0, altTenThousands: 0, vsi: 270, tach: -120, // needles, deg clockwise from 12 o'clock
   horizonPitch: 0, horizonBank: 0, card: 0, bug: 0, turn: 0, ball: 0,
-  yokePitch: 0, yokeRoll: 0, throttle: 0, flapLever: 0, flapNeedle: 0, trim: 0, rudder: 0, rpm: 600,
+  yokePitch: 0, yokeRoll: 0, throttle: 0, flapLever: 0, flapNeedle: 0, trim: 0, rudder: 0, rpm: 600, oil: 110,
 });
 /** @typedef {ReturnType<typeof createDeckPose>} DeckPose */
 
@@ -35,6 +35,8 @@ export function deckPose(s, out) {
   out.turn = clamp((s.turnRate * 20) / 3, -42, 42); out.ball = clamp(s.slip, -1, 1);
   out.yokePitch = s.yoke.pitch; out.yokeRoll = s.yoke.roll; out.throttle = s.throttle; out.flapLever = s.flapSel; out.flapNeedle = s.flaps; out.trim = s.trim;
   out.rudder = s.rudder; out.rpm = s.rpm;
+  // Oil pressure for show: about 30 psi at idle and 75 from 1,500 rpm, on a scale of 115 psi.
+  out.oil = 150 - (clamp(s.rpm / 20, 0, 30 + clamp((s.rpm - 600) / 20, 0, 45)) / 115) * 120;
   return out;
 }
 

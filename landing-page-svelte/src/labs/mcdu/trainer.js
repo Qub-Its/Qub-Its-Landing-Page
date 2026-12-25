@@ -119,7 +119,7 @@ async function startLevel(i,{solo=false,at=0}={}){
   stopDemo(); const L=LEVELS[i]; if(L.graded&&!L.tasks) try{ await loadLevel(L); }catch{ toast(UI.loadError,true); return; }
   const d=solo&&L.vary?L.vary(rng(Date.now()%2147483647)):L.data||{};
   reset({explain:S.explain,brt:S.brt}); L.setup(d);
-  run={i,at:-1,d,solo,errors:0,helped:false,hints:0,results:[]}; nextTask(); run.snap=snapshot(); viewing=i; hintOpen=whyOpen=false; lastHelpPage=null;
+  run={i,at:-1,d,solo,errors:0,helped:at>0&&!!best[L.id]?.aid,hints:0,results:[]}; nextTask(); run.snap=snapshot(); viewing=i; hintOpen=whyOpen=false; lastHelpPage=null;
   while(run.at<at) solveNow();
   after(); renderLevels(); toast(`${UI.lvl(i+1)}: ${tx(L.name)}`,true);
   if(window.matchMedia('(max-width: 980px)').matches){ closePanel(); document.getElementById('taskbar').scrollIntoView({block:'start'}); }
@@ -137,7 +137,7 @@ function checkTasks(){
 }
 function advanced(){
   const L=lv(), n=L.tasks.length, end=run.at===n; run.snap=snapshot(); hintOpen=whyOpen=false;
-  if(!L.graded) store.save(best,L.id,run.at,end&&run.solo&&!run.errors); else if(end) store.save(best,L.id,n,false,grade(run).score);
+  if(!L.graded) store.save(best,L.id,run.at,{solo:end&&run.solo&&!run.errors,own:end&&!run.helped,aid:run.helped}); else if(end) store.save(best,L.id,n,{grade:grade(run).score});
   toast(end?UI.lvlDone(run.i+1):UI.taskDone); renderLevels();
   document.dispatchEvent(new CustomEvent('mcdu:task-complete'));
 }

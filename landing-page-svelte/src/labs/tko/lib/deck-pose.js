@@ -19,3 +19,15 @@ export function deckPose(s, out) {
   out.trim = s.trim / 8;
   return out;
 }
+
+/** A hand takes time: how fast the levers that jump from one position to another are moved, per second. */
+const HAND = /** @type {const} */ ({ flaps: 7, gear: 2.4, thrust: 3.5, reverse: 5, speedbrake: 4 });
+/**
+ * Moves the levers shown towards where they should be. The first time, straight there.
+ * @param {ReturnType<typeof createDeckPose> & { gear: any }} shown @param {ReturnType<typeof createDeckPose>} to @param {number} dt s, 0 = nothing moves by itself
+ */
+export function handle(shown, to, dt) {
+  const at = { ...shown }; Object.assign(shown, to);
+  for (const k of /** @type {(keyof typeof HAND)[]} */ (Object.keys(HAND))) { const end = Number(to[k]), from = Number(at[k]), step = HAND[k] * dt; /** @type {any} */ (shown)[k] = Math.abs(end - from) <= step ? end : from + Math.sign(end - from) * step; }
+  return shown;
+}

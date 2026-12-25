@@ -1,4 +1,5 @@
 // Best result and attempts of each situation and the lessons done, kept in the browser (pure: the storage is a parameter).
+import { noteProgress } from '../../shared/pilot/note.js';
 const KEY = 'qubits.tko.progress.v1', LESSONS_KEY = 'qubits.tko.lessons.v1', GRADES = ['A', 'B', 'C', 'D'];
 /** @typedef {{ grade: string, score: number, n: number }} Best */
 const local = () => { try { return globalThis.localStorage; } catch { return undefined; } };
@@ -7,7 +8,7 @@ const count = (/** @type {any} */ v) => Number.isFinite(v) && v >= 0;
 function read(key, ok, storage) {
   try { const o = JSON.parse(storage?.getItem(key) ?? 'null'); return Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id, v]) => ok(id, v))); } catch { return {}; }
 }
-function write(key, o, storage) { try { storage?.setItem(key, JSON.stringify(o)); } catch { /* storage unavailable: it lasts for this visit */ } return o; }
+function write(key, o, storage) { try { storage?.setItem(key, JSON.stringify(o)); } catch { /* storage unavailable: it lasts for this visit */ } noteProgress(); return o; }
 
 /** @param {(id: string) => boolean} known @returns {Record<string, Best>} */
 export const loadProgress = (known, storage = local()) => read(KEY, (id, b) => known(id) && b && GRADES.includes(b.grade) && count(b.score) && count(b.n), storage);

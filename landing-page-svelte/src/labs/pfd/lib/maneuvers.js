@@ -7,6 +7,7 @@
 // instrument scan to teach (`scan`, PFD part ids: the attitude is the hub, the others are the spokes).
 // c = { t: seconds in the phase, T: seconds in the manoeuvre, start: state at the beginning, turned: degrees of
 // heading change so far (signed, + = right) }.
+import { noteProgress } from '../../shared/pilot/note.js';
 import { applyScenario } from './scenarios.js';
 import { refresh, applyStick, applyLever, phys } from './sim.js';
 import { mem } from './autoflight.js';
@@ -426,5 +427,6 @@ export function saveBest(best, id, grade, storage = globalThis.localStorage) {
   const next = { ...best };
   if (!next[id] || GRADES.indexOf(grade) < GRADES.indexOf(next[id])) next[id] = grade;
   try { storage?.setItem(KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  noteProgress();
   return next;
 }

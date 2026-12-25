@@ -1,4 +1,5 @@
 // Course progress and position in localStorage: done step ids (tasks + quizzes) and the last lesson/step.
+import { noteProgress } from '../../shared/pilot/note.js';
 import { LESSONS, progressIds } from '../content/lessons.js';
 
 const PROGRESS_KEY = 'qubits.g1000.progress.v1';
@@ -12,6 +13,7 @@ export function loadProgress() {
 }
 export function saveProgress(done) {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(done)); } catch { /* storage unavailable: progress lives for this load */ }
+  noteProgress();
 }
 
 /** @returns {{lesson: number, step: number}} */

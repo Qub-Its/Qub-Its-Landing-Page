@@ -22,6 +22,7 @@
  * @property {number} [hold]
  */
 
+import { noteProgress } from '../../shared/pilot/note.js';
 export const LEVELS = [
   { id: 0, name: { es: 'Leer', en: 'Read' },
     intro: { es: 'Aprende a leer el PFD sin tocar nada: cifras, colores y modos del FMA. Algunas preguntas se responden en el panel y otras tocando una parte del PFD con Modo explicar.',
@@ -190,6 +191,7 @@ export function saveProgress(done) {
   } catch {
     /* private mode / blocked storage: progress just lives in memory */
   }
+  noteProgress();
 }
 
 // ---------- Runner: evaluates the active exercise on each simulation tick ----------

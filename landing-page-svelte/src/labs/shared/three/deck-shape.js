@@ -10,7 +10,7 @@ export const COL = { panel: lin(0x66757f), trim: lin(0x4d5a63), shield: lin(0x34
 
 /** Flat-shaded triangle collector. */
 export function buildDeckShape() {
-  const pos = [], col = [];
+  const pos = [], col = [], nor = [];
   let m = null;
   const put = (p) => (m ? m(p) : p);
   const light = (n, y, c) => {
@@ -19,12 +19,13 @@ export function buildDeckShape() {
     const k = (0.38 + 0.9 * key + 0.5 * back) * Math.min(1.05, Math.max(0.42, 1.12 + 0.75 * y));
     return [c[0] * k, c[1] * k, c[2] * k * 1.03];
   };
-  const face = (pts, c, shades = null) => {
+  /** normals: one for each point, for a curved skin; they are not turned by within(). */
+  const face = (/** @type {number[][]} */ pts, /** @type {number[]} */ c, /** @type {number[]|null} */ shades = null, /** @type {number[][]|null} */ normals = null) => {
     const P = pts.map(put), [a, b, d] = P;
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
-    const N = n.map((x) => x / l), C = P.map((p, i) => light(N, p[1], c).map((x) => x * (shades ? shades[i] : 1)));
-    for (let i = 1; i + 1 < P.length; i++) for (const k of [0, i, i + 1]) { pos.push(...P[k]); col.push(...C[k]); }
+    const N = n.map((x) => x / l), C = P.map((p, i) => light(normals?.[i] ?? N, p[1], c).map((x) => x * (shades ? shades[i] : 1)));
+    for (let i = 1; i + 1 < P.length; i++) for (const k of [0, i, i + 1]) { pos.push(...P[k]); col.push(...C[k]); nor.push(...(normals?.[k] ?? N)); }
   };
   const api = {
     face,
@@ -43,7 +44,7 @@ export function buildDeckShape() {
       for (let k = 0; k + 1 < profile.length; k++) for (let i = 0; i < n; i++) face([p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)], c);
       const last = profile.length - 1; if (profile[last][0] > 0) face(Array.from({ length: n }, (_, i) => p(i, last)), c);
     },
-    pos, col,
+    pos, col, nor,
   };
   return api;
 }
@@ -101,16 +102,36 @@ export function bezel(s, { x, y, z, w, h, tilt = 0 }) {
   });
 }
 
+/**
+ * Window of a magnetic compass: a rectangle over a long strip of headings whose middle is south. The card is read from
+ * behind, so the headings grow to the left. All about the strip is in shares of its sheet, from the top left.
+ * @param {any} THREE @param {any} material @param {{ x: number, y: number, z: number, w: number, h: number, tilt?: number }} at window, m
+ * @param {{ u: number, v: number, perDeg: number, band: number }} strip centre, width of a degree and height; the window keeps the proportions of `w` and `h` @param {number} span deg that show
+ */
+export function compassWindow(THREE, material, { x, y, z, w, h, tilt = 0 }, { u, v, perDeg, band }, span) {
+  const Q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]], uv = new Float32Array(12), geo = new THREE.BufferGeometry(), map = tilt ? lean(tilt, [x, y, z]) : (/** @type {number[]} */ p) => p;
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Q.flatMap(([i, j]) => map([x + (i * w) / 2, y + (j * h) / 2, z]))), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const mesh = new THREE.Mesh(geo, material); mesh.name = 'compassCard'; mesh.frustumCulled = false; let shown = NaN;
+  return {
+    mesh,
+    turn(/** @type {number} */ hdg) {
+      const d = ((hdg % 360) + 360) % 360; if (Math.abs(d - shown) < 0.02) return; shown = d;
+      Q.forEach(([i, j], k) => { uv[k * 2] = u - (d - 180) * perDeg + (i * span * perDeg) / 2; uv[k * 2 + 1] = 1 - v + (j * band) / 2; }); geo.attributes.uv.needsUpdate = true;
+    },
+  };
+}
+
 /** Texture sheet of the engraved text, px. */
 const SHEET = 512;
 
-/** The meshes of one deck, all added to `group`. @param {any} THREE @param {any} group */
-export function deckKit(THREE, group) {
-  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+/** The meshes of one deck, all added to `group`. @param {any} THREE @param {any} group @param {(material: any) => any} [finish] changes the material of the painted parts, which then get normals (see sunlit() in gloss.js) @param {(material: any) => any} [glass] the same for the displays (glazed()) */
+export function deckKit(THREE, group, finish, glass) {
+  const paint = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); finish?.(paint);
   /** @param {ReturnType<typeof buildDeckShape>} s @param {string} name */
   const mesh = (s, name) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(s.col), 3));
+    if (finish) geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(s.nor), 3));
     const o = new THREE.Mesh(geo, paint); o.name = name; o.frustumCulled = false; group.add(o);
     return o;
   };
@@ -131,7 +152,7 @@ export function deckKit(THREE, group) {
   };
   /** Call it once, after every picture(). @param {Record<string, any>} textures */
   function showPictures(textures) {
-    for (const [id, q] of Object.entries(quads)) if (textures[id]) flat(q, new THREE.MeshBasicMaterial({ map: textures[id] }), `screen-${id}`);
+    for (const [id, q] of Object.entries(quads)) if (textures[id]) { const m = new THREE.MeshBasicMaterial({ map: textures[id] }); glass?.(m); flat(q, m, `screen-${id}`); }
   }
   /**
    * Engraved text: one sheet, one mesh. Each text: [string, x, y, z, height in metres, surface: 'v' facing the pilot, 'h' lying on top, colour].

@@ -15,6 +15,8 @@ const stored = loadSettings(), SLOW = 0.75;
 const known = (/** @type {string} */ id) => SCENARIO_LIST.some((s) => s.id === id);
 /** @typedef {import('../content/lessons.js').L10n} L10n */
 export const session = $state({
+  /** The visitor is looking at the overhead panel: the flight waits. */
+  overhead: false,
   mode: /** @type {'briefing'|'flying'|'paused'|'debrief'|'replay'|'lessonEnd'} */ ('briefing'),
   scenario: 'calm', fullscreen: stored.fullscreen !== false, rudderAid: stored.rudderAid !== false, portraitOk: stored.portraitOk === true, padLost: false,
   /** Grade of the latest run. */
@@ -54,11 +56,12 @@ export function setSlowTime(/** @type {boolean} */ on) { session.slow = on; save
 export function dismissRotate() { session.portraitOk = true; saveSettings({ portraitOk: true }); }
 
 function enter() {
-  session.mode = 'flying'; session.padLost = false; go(true); setAwake(true);
+  session.mode = 'flying'; session.padLost = false; go(!session.overhead); setAwake(true);
   if (session.fullscreen && !control.pilot) enterFullscreen();
   /** @type {HTMLElement|null} */ (document.activeElement)?.blur();
 }
-function begin(/** @type {boolean} */ pilot) {
+function begin(/** @type {boolean} */ pilot, overhead = false) {
+  session.overhead = overhead;
   const lesson = lessonById(session.lesson), dep = lesson ? undefined : departure.chosen();
   session.demo = pilot || forced; setPilot(session.demo, dep ? departure.pilot : lesson?.pilot, lesson ?? undefined); session.result = null; session.lessonEnd = null;
   load();
@@ -71,6 +74,8 @@ function begin(/** @type {boolean} */ pilot) {
 /** Starts the chosen situation or lesson from the beginning. */
 export function fly() { begin(false); }
 export const restart = fly;
+/** Opens the overhead panel, or goes back to the flight. From the start screen, a flight begins and waits. @param {boolean} on */
+export function lookUp(on) { if (session.mode === 'briefing' && on) begin(false, true); else if (session.mode === 'flying' && session.overhead !== on) { session.overhead = on; go(!on); } }
 /** The reference pilot flies it. */
 export function demo() { begin(true); }
 /** The reference pilot flies every run (?autopilot=1). */
@@ -80,7 +85,7 @@ export function pause(padLost = false) { if (session.mode === 'flying') { sessio
 export function resume() { if (session.mode === 'paused') enter(); }
 /** The pause key. Leaving full screen with Escape also pauses, and the same key press must not resume. */
 export function togglePause() { if (session.mode === 'flying') pause(); else if (session.mode === 'paused' && performance.now() - pausedAt > 400) resume(); }
-export function toBriefing() { session.mode = 'briefing'; go(false); setAwake(false); leaveFullscreen(); load(); }
+export function toBriefing() { session.mode = 'briefing'; session.overhead = false; go(false); setAwake(false); leaveFullscreen(); load(); }
 
 onTick((s, dt) => { departure.tick(s, dt); if (follow && session.mode === 'flying') { follow.tick(s, dt); if (follow.ctx.warnAt !== null && !warned) { warned = true; mark('warning'); } } });
 /** Once per frame while flying: shows what the instructor says, and ends the run when it is over. */

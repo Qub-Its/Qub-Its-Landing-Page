@@ -39,6 +39,11 @@
       "permanent": true
     },
     {
+      "source": "/labs/logbook",
+      "destination": "/labs/logbook/",
+      "permanent": true
+    },
+    {
       "source": "/labs/landing-trainer",
       "destination": "/labs/landing-trainer/",
       "permanent": true
@@ -46,6 +51,11 @@
     {
       "source": "/labs/takeoff-trainer",
       "destination": "/labs/takeoff-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/labs/737-overhead",
+      "destination": "/labs/737-overhead/",
       "permanent": true
     },
     {
@@ -74,6 +84,11 @@
       "permanent": true
     },
     {
+      "source": "/en/labs/logbook",
+      "destination": "/en/labs/logbook/",
+      "permanent": true
+    },
+    {
       "source": "/en/labs/landing-trainer",
       "destination": "/en/labs/landing-trainer/",
       "permanent": true
@@ -81,6 +96,11 @@
     {
       "source": "/en/labs/takeoff-trainer",
       "destination": "/en/labs/takeoff-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/737-overhead",
+      "destination": "/en/labs/737-overhead/",
       "permanent": true
     },
     {
