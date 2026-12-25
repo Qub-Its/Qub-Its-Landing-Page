@@ -14,7 +14,8 @@ function check(name, fn) {
   catch (e) { failed++; console.log(`  FAIL ${name}\n       ${e.stack.split('\n').slice(0, 4).join('\n       ')}`); }
 }
 /** Draws the current page and returns its 14 lines; every page must fit and never throw. */
-function screen() { m.blank(); m.P[m.S.page].render(); return m.SC.map((r) => r.map((c) => c.c).join('')); }
+function screen() { m.draw(); return m.SC.map((r) => r.map((c) => c.c).join('')); }
+const ok = (T, d) => m.onActive(() => T.ok(d));
 const start = (setup) => { m.reset(); setup && setup(); };
 const run = (demo) => play(demo, screen);
 
@@ -84,19 +85,62 @@ check('in flight: position, time and fuel count from the aircraft', () => {
   run('INIT RIGHT'); assert.equal(m.S.page, 'INITA'); run('PERF'); assert.equal(m.S.page, 'PERF_CRZ');
 });
 
+const cruise = (extra) => start(() => { m.setFromTo('MROC', 'KMIA', db.CO.MROCKMIA1.w); m.S.init.crz = 330; m.S.init.altn = 'KFLL'; m.S.fuel.zfw = 61; m.S.fuel.block = 9; m.setAir({ after: 'TALUK', frac: 0.3, utc: 900, fob: 7, ...extra }); });
+const ids = () => m.S.fpln.map((x) => (x.t === 'hold' ? 'HOLD' : x.id || '-')).join(' ');
+const msg = () => m.S.msg?.t;
+check('hold: computed, edited, reverted, and removed with its fix', () => {
+  cruise(); run('@L:URSUS L3'); assert.equal(m.S.page, 'HOLD'); run('R6'); let h = m.S.fpln[4];
+  assert.equal(ids(), 'TALUK BOLOS GUSKE URSUS HOLD PIKIS KMIA'); assert.deepEqual([h.turn, h.min, h.comp], ['R', 1.5, true]);
+  run("@L:URSUS L3 '400 L1"); assert.equal(msg(), 'ENTRY OUT OF RANGE'); run("@clear 'X L2"); assert.equal(msg(), 'FORMAT ERROR');
+  run("@clear 'L L2 '/12 L3 R6"); h = m.S.fpln[4]; assert.deepEqual([h.turn, h.nm, h.comp], ['L', 12, false]);
+  run('@L:URSUS L3 R2 R6'); assert.equal(m.S.fpln[4].comp, true); assert.equal(m.S.fpln.length, 7);
+  run('FPLN CLR @L:URSUS'); assert.equal(ids(), 'TALUK BOLOS GUSKE PIKIS KMIA');
+});
+check('wind: headwind costs time and fuel, tailwind saves it, trip wind only without winds by phase', () => {
+  const f = () => m.fuelCalc(); cruise(); const calm = f();
+  m.S.wind.crz = [{ dir: 13, spd: 80, alt: 33000 }]; const head = f(); m.S.wind.crz[0].dir = 193; const tail = f();
+  assert.ok(head.efobDest < calm.efobDest && calm.efobDest < tail.efobDest); assert.ok(head.tripMin > calm.tripMin + 10);
+  m.S.wind.trip = -80; assert.equal(f().trip, tail.trip); m.S.wind.crz = []; assert.ok(f().trip > calm.trip);
+  start(); run("INIT 'MROC/KMIA R1 RIGHT 'HD025 R5"); assert.equal(m.S.wind.trip, -25); run("'25 R5"); assert.equal(msg(), 'FORMAT ERROR');
+});
+check('step climb: order, maximum level, saving, and deleted with its waypoint', () => {
+  cruise(); run("@R:GUSKE R5 'FL390/URSUS L1"); assert.equal(msg(), 'STEP ABOVE MAX FL'); run("@clear 'FL310/URSUS L1"); assert.equal(msg(), 'NOT ALLOWED');
+  run("@clear 'FL350/URSUS L1"); assert.equal(m.S.steps.length, 1); const p = m.predict(m.S.fpln); assert.deepEqual([p[3].alt, p[4].alt], [33000, 35000]);
+  run('DIR @pick:PIKIS R6'); assert.equal(msg(), 'STEP DELETED'); assert.equal(m.S.steps.length, 0);
+});
+check('direct: abeam points, radials and no intercept', () => {
+  cruise(); run('DIR @pick:URSUS R3 R6'); assert.equal(ids(), 'T-P ABBOLOS ABGUSKE URSUS PIKIS KMIA');
+  cruise({ hdg: 40 }); run("DIR @pick:URSUS '180 R4 R6"); assert.equal(ids(), 'T-P INTCPT URSUS PIKIS KMIA'); assert.ok(Math.abs(m.S.fpln[1].lon - m.S.fpln[2].lon) < 0.01);
+  cruise({ hdg: 40 }); run("DIR @pick:URSUS '360 R4 R6"); assert.equal(msg(), 'NO NAV INTERCEPT'); assert.equal(m.S.fpln[0].id, 'TALUK');
+  cruise(); run("@L:TALUK '10R L2 R6"); assert.equal(m.S.fpln[0].ofst.n, 10); run('DIR @pick:URSUS R6'); assert.equal(msg(), 'DELETING OFFSET'); assert.equal(m.S.fpln[0].ofst, undefined);
+});
+check('secondary: edits do not touch the active plan, activation and swap', () => {
+  start(() => { m.setFromTo('MROC', 'KMIA', db.CO.MROCKMIA1.w); m.applySid('07', 'ESPO1A'); m.applyArr('ILS08R'); m.S.perf.v1 = 140; });
+  run('SECFPLN L1 R1 @L:MROC L1 L1 @pick:25 @pick:ESPO1B R6 @clear'); assert.equal(m.S.page, 'SECFPLN'); assert.equal(m.S.dep.rwy, '25');
+  assert.equal(m.onActive(() => m.S.dep.rwy + m.S.perf.v1), '07140'); assert.equal(m.S.dep.rwy, '25');
+  run('FPLN'); assert.equal(m.S.dep.rwy, '07'); assert.equal(m.S.sec.dep.rwy, '25');
+  run('SECFPLN R1 CLR @L:BOLOS'); run('SECFPLN L2'); assert.equal(m.S.dep.rwy, '25'); assert.equal(m.S.sec.dep.rwy, '07'); assert.equal(msg(), 'CHECK TAKEOFF DATA'); assert.ok(!ids().includes('BOLOS'));
+  cruise(); run('SECFPLN L1'); m.setAir({ after: 'URSUS', utc: 960, fob: 5 }); run('SECFPLN L4'); assert.equal(m.S.fpln[0].id, 'URSUS');
+});
+check('approach phase asks twice; the go-around strings another approach', () => {
+  cruise(); m.applyArr('ILS08R', null, 'HOMES'); m.S.air.phase = 'DES'; run('PERF L6'); assert.equal(m.S.air.phase, 'DES'); run('FPLN PERF L6 L6'); assert.equal(m.S.air.phase, 'APPR'); assert.equal(m.S.page, 'PERF_APPR');
+  m.goAround({ alt: 3000, utc: 1000, fob: 3 }); assert.equal(ids(), 'KMIA ATLAN HOMES EVERG KMIA'); assert.ok(m.predict(m.S.fpln).every((x) => !x || x.alt <= 3000)); run('PERF'); assert.equal(m.S.page, 'PERF_GA');
+});
+
 // --- exercises ---
 const langs = ['es', 'en'];
 function solve(L, d) {
   m.reset(); L.setup(d);
   L.tasks.forEach((T, i) => {
+    if (T.pre) m.onActive(() => T.pre(d)); // the aircraft moves on
     screen(); const at = `${L.id} task ${i + 1}`;
     // The first task of a level must not be solved before touching anything.
-    if (i === 0) assert.ok(!T.ok(d), `${at}: already solved at the start`);
+    if (i === 0) assert.ok(!ok(T, d), `${at}: already solved at the start`);
     const snap = m.snapshot();
-    if (T.ok(d)) return; // a previous demonstration already covered it
-    run(fill(T.demo, d)); assert.ok(T.ok(d), `${at}: the demonstration does not solve it (page ${m.S.page}, message ${m.S.msg?.t})`);
+    if (ok(T, d)) return; // a previous demonstration already covered it
+    run(fill(T.demo, d)); assert.ok(ok(T, d), `${at}: the demonstration does not solve it (page ${m.S.page}, message ${m.S.msg?.t})`);
     assert.ok(!m.S.msg || m.S.msg.c === 'a', `${at}: ends with the message ${m.S.msg?.t}`);
-    const after = JSON.stringify(m.S); m.restore(snap); assert.ok(!T.ok(d), `${at}: solved after going back`);
+    const after = JSON.stringify(m.S); m.restore(snap); assert.ok(!ok(T, d), `${at}: solved after going back`);
     run(fill(T.demo, d)); assert.equal(JSON.stringify(m.S), after, `${at}: not repeatable`);
   });
 }

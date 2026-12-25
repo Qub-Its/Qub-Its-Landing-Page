@@ -89,7 +89,11 @@ export const STATIC_EN={
           <li><code>NOT ALLOWED</code><span>That action is not possible in that field.</span></li>
           <li><code>NOT AVAILABLE</code><span>Function not simulated in this trainer.</span></li>
           <li><code>AWY/WPT MISMATCH</code><span>The airway does not pass through that waypoint.</span></li>
-          <li><code>CHECK TAKEOFF DATA</code><span>The runway changed: review the takeoff data.</span></li>
+          <li><code>CHECK TAKEOFF DATA</code><span>The runway or the plan changed: review the takeoff data.</span></li>
+          <li><code>NO NAV INTERCEPT</code><span>On your present heading you do not cross that radial. Check whether you typed the course instead of the radial.</span></li>
+          <li><code>STEP ABOVE MAX FL</code><span>The aircraft is too heavy for that level.</span></li>
+          <li><code>STEP DELETED</code><span>A level change was deleted because its waypoint is no longer in the plan.</span></li>
+          <li><code>DELETING OFFSET</code><span>The direct cancelled the offset.</span></li>
           <li><code>ENTER DEST DATA</code><span>Destination QNH, temperature and wind are missing.</span></li>
           <li><code>V1/VR/V2 DISAGREE</code><span>The speeds do not satisfy V1 ≤ VR ≤ V2.</span></li>
         </ul>`,
@@ -101,7 +105,7 @@ export const STATIC_EN={
 };
 
 const PHASE_EN=ph=>({d:`${ph} phase: ECON speed mode (based on the cost index) and speed managed by the FMGC.`,
- L1:'ACT MODE: active speed mode (ECON).',L2:'CI: cost index entered on INIT A.',L3:'MANAGED: managed speed/Mach.',L4:'SELECTED: preselected speed (not simulated).',L6:'<PREV PHASE: previous phase.',R6:'NEXT PHASE>: next phase.'});
+ L1:'ACT MODE: active speed mode (ECON).',L2:'CI: cost index entered on INIT A.',L3:'MANAGED: managed speed/Mach.',L4:'SELECTED: preselected speed (not simulated).',L6:'<PREV PHASE: previous phase. In the phase being flown it is ←ACTIVATE APPR PHASE, and asks for a second press to confirm.',R6:'NEXT PHASE>: next phase.'});
 export const HELP_EN={
  MENU:{d:'MCDU main menu. Choose which aircraft system this display controls. The FMGC (Flight Management & Guidance Computer) is the one used to plan the flight.',
   L1:'<FMGC: enters the flight management computer (opens A/C STATUS).',L2:'<ATSU: datalink communications (not simulated).',L3:'<AIDS: aircraft data monitoring (not simulated).',L4:'<CFDS: maintenance system (not simulated).'},
@@ -116,7 +120,7 @@ export const HELP_EN={
   L1:'CO RTE: company route. E.g. MROCKMIA1 loads origin, destination and every waypoint.',R1:'FROM/TO: origin/destination as ICAO codes. E.g. MROC/KMIA. Creates a plan with a discontinuity between them.',
   L2:'ALTN: alternate airport. E.g. KFLL.',R2:'INIT REQUEST: requests initialization data over datalink (not simulated).',
   L3:'FLT NBR: flight number, up to 8 characters. E.g. CRA450.',R3:'IRS INIT>: page to align the inertial units.',
-  L4:'LAT: origin latitude; the reference used to align the IRS.',R4:'LONG: origin longitude.',
+  L4:'LAT: origin latitude; the reference used to align the IRS.',R4:'LONG: origin longitude.',R5:'WIND>: forecast winds by phase and level.',
   L5:'COST INDEX: 0–999. Low = saves fuel; high = flies faster.',
   L6:'CRZ FL/TEMP: cruise level and temperature. E.g. 350 or FL350/-54. Without a temperature, ISA is used.',R6:'TROPO: tropopause altitude in feet (36090 by default).'},
  IRSINIT:{d:'Alignment of the three inertial units (IRS) with the origin airport reference position. Requires FROM/TO on INIT A.',
@@ -125,21 +129,21 @@ export const HELP_EN={
   L1:'TAXI: taxi fuel in tonnes (0.2 by default).',R1:'ZFW/ZFWCG: zero fuel weight (t) and its center of gravity (%MAC). E.g. 61.2/27.5.',
   L2:'TRIP/TIME: computed trip fuel and time.',R2:'BLOCK: total fuel on board before taxi (t). E.g. 9.5.',
   L3:'RTE RSV/%: route reserve. Change the percentage by typing /5.0.',L4:'ALTN/TIME: fuel and time to the alternate.',R4:'TOW/LW: estimated takeoff and landing weights.',
-  L5:'FINAL/TIME: final reserve (30 min).',R5:'TRIP WIND: average wind component (not editable here).',L6:'EXTRA/TIME: fuel left over after all reserves.',R6:'MIN DEST FOB: minimum fuel on arrival (alternate + final).'},
+  L5:'FINAL/TIME: final reserve (30 min).',R5:'TRIP WIND: average wind component for the whole trip. HD or - is a headwind, TL or + a tailwind. E.g. HD025. It is no longer used once winds are entered on the WIND page.',L6:'EXTRA/TIME: fuel left over after all reserves.',R6:'MIN DEST FOB: minimum fuel on arrival (alternate + final).'},
  FPLN:{d:'Active flight plan: waypoint, estimated UTC time and speed/altitude. ↑ shows waypoints further ahead and ↓ goes back. Yellow lines are a temporary plan (TMPY), confirmed with INSERT*.',
   L1:'Empty left LSK: opens the lateral revision (LAT REV) for the waypoint. With an identifier: inserts it at that position. With CLR: deletes the waypoint or discontinuity.',
   L2:'Same as L1, for the second visible line.',L3:'Same as L1, for the third visible line.',L4:'Same as L1, for the fourth visible line.',L5:'Same as L1, for the fifth visible line.',
   R1:'Empty right LSK: opens the vertical revision (VERT REV). With data: 250/ = speed, /FL240 or /5000 = altitude, 250/FL100 = both, /+FL240 = at FL240 or above. CLR removes them.',R2:'Speed/altitude constraint for the second line.',R3:'Constraint for the third line.',R4:'Constraint for the fourth line.',R5:'Constraint for the fifth line.',
   L6:'Destination line (time, total distance, estimated fuel). Opens the destination LAT REV. With TMPY: ←ERASE discards the changes.',R6:'With TMPY: INSERT* activates the temporary plan.'},
  LATREV:{d:'Lateral revision of a waypoint: departures, arrivals, inserting the next waypoint or changing the destination. Opened with the left LSK on the F-PLN.',
-  L1:'<DEPARTURE (at the origin) or <ARRIVAL (at the destination): runways, SIDs and approaches.',L3:'<HOLD: holding pattern (not simulated).',
+  L1:'<DEPARTURE (at the origin) or <ARRIVAL (at the destination): runways, SIDs and approaches.',L2:'OFFSET: route parallel to the right or left, 1 to 50 miles. E.g. 10R. CLR removes it. Only at the FROM waypoint.',L3:'<HOLD: holding pattern at this waypoint.',L4:'<ENABLE ALTN: from this waypoint, go to the alternate airport. Creates a TMPY plan.',
   R2:'NEXT WPT: inserts a waypoint right after this one. Creates a TMPY plan.',R3:'NEW DEST: changes the destination from this waypoint on. Creates a TMPY plan.',R5:'AIRWAYS>: loads a stretch of route by airways from this waypoint.',L6:'<RETURN: back to the F-PLN.'},
  DEP:{d:'Departures from the origin airport. Pick the runway first, then the SID (standard instrument departure). The selection stays yellow until you press INSERT*.',
   L1:'Shows the selected runway / SID. Press it to go back to the runway list.',L2:'Selects the item on this line (runway or SID).',L3:'Selects the item on this line.',L4:'Selects the item on this line.',L5:'Selects the item on this line.',
   L6:'←ERASE discards the selection; <RETURN goes back to the F-PLN.',R6:'INSERT*: inserts the runway and SID into the active plan.'},
  VERTREV:{d:'Vertical revision of a waypoint: the speed limit of the phase and the speed and altitude constraints. Opened with the right LSK on the F-PLN, with an empty scratchpad. The asterisk is magenta if the constraint will be met and amber if not.',
   L2:'CLB or DES SPD LIM: speed limit below an altitude. E.g. 280/10000. CLR removes it.',L3:'SPD CSTR: maximum speed at this waypoint. E.g. 250. CLR clears it.',
-  R3:'ALT CSTR: altitude at this waypoint. FL240 = at that level, +FL240 = at or above, -FL240 = at or below. CLR clears it.',L6:'<RETURN: back to the F-PLN.'},
+  R3:'ALT CSTR: altitude at this waypoint. FL240 = at that level, +FL240 = at or above, -FL240 = at or below. CLR clears it.',L5:'<WIND: forecast winds by phase and level.',R5:'STEP ALTS>: programmed cruise level changes.',L6:'<RETURN: back to the F-PLN.'},
  AIRWAYS:{d:'Loads a stretch of route by airways from the revised waypoint. Each line has the airway on the left and the point where you leave it on the right. If you type the next airway without an exit point, the crossing of the two is used.',
   L1:'VIA: airway identifier. E.g. UR640.',R1:'TO: point where you leave the airway. E.g. GUSKE.',L2:'Second airway. It must pass through the point where you leave the previous one.',R2:'Point where you leave the second airway.',
   L3:'Third airway.',R3:'Exit point of the third.',L4:'Fourth airway.',R4:'Exit point of the fourth.',L5:'Fifth airway.',R5:'Exit point of the fifth.',
@@ -147,8 +151,10 @@ export const HELP_EN={
  ARR:{d:'Arrival at the destination, in three steps: approach, STAR (arrival) and VIA (the link between them). If it is an ILS, its frequency and course are tuned automatically on RAD NAV (small text = automatic).',
   L1:'Selected approach, via and STAR. Press it to go back to the approach list.',L2:'Selects the item on this line.',L3:'Selects the item on this line.',L4:'Selects the item on this line.',L5:'Selects the item on this line.',
   L6:'←ERASE discards the selection; <RETURN goes back to the F-PLN.',R6:'INSERT*: activates the arrival in the plan. You can insert the approach alone.'},
- DIRTO:{d:'Direct to a waypoint: removes the intermediate waypoints and creates a turn point (T-P) at the current position. Useful when ATC clears you direct.',
+ DIRTO:{d:'Direct to a waypoint: removes the intermediate waypoints and creates a turn point (T-P) at the current position. On the right you choose how to get there: direct, with abeam points, or intercepting a radial.',
   L1:'WAYPOINT: type an identifier from the plan or the database.',L2:'Selects this waypoint from the plan. ↑ ↓ scroll the list.',L3:'Selects this waypoint.',L4:'Selects this waypoint.',L5:'Selects this waypoint.',
+  R2:'DIRECT TO: direct from the present position. The normal option.',R3:'WITH ABEAM PTS: direct, keeping the skipped waypoints as abeam points (AB...) to compare time and fuel.',
+  R4:'RADIAL IN: radial of the waypoint on which you approach it. The course you fly is the reciprocal of the radial.',R5:'RADIAL OUT: radial on which you fly away from the waypoint.',
   L6:'←ERASE: cancels the selection.',R6:'INSERT*: executes the direct.'},
  PERF_TO:{d:'Takeoff data. V1, VR and V2 are mandatory (amber). F, S and O (green, center) are the flap retraction, slat retraction and best glide speeds; they appear once INIT B is complete.',
   L1:'V1: decision speed (kt). E.g. 142.',L2:'VR: rotation speed (kt).',L3:'V2: takeoff safety speed. V1 ≤ VR ≤ V2 must hold.',
@@ -162,7 +168,7 @@ export const HELP_EN={
   L1:'QNH: pressure in hPa (1015) or inHg (29.97).',L2:'TEMP: temperature at destination (°C).',L3:'MAG WIND: magnetic wind. E.g. 090/10.',L4:'TRANS FL: transition level.',L5:'VAPP: approach speed computed from the landing weight; you can override it.',
   R1:'FINAL: approach selected in ARRIVAL.',R2:'BARO: minimum descent altitude (MDA) in feet.',R3:'RADIO: decision height (DH) in feet. E.g. 200.',R4:'CONF3*: landing in configuration 3.',R5:'FULL*: landing with FULL flaps.',
   L6:'<PREV PHASE: descent.',R6:'NEXT PHASE>: go-around.'},
- PERF_GA:{d:'Go-around: thrust reduction and acceleration altitudes for the missed approach.',L1:'THR RED/ACC: thrust reduction and acceleration altitudes above sea level. By default, 1500 ft above the destination.',L2:'ENG OUT ACC: acceleration with one engine failed.',L6:'<PREV PHASE: approach.'},
+ PERF_GA:{d:'Go-around: thrust reduction and acceleration altitudes for the missed approach.',L1:'THR RED/ACC: thrust reduction and acceleration altitudes above sea level. By default, 1500 ft above the destination.',L2:'ENG OUT ACC: acceleration with one engine failed.',L6:'<PREV PHASE: approach. After a go-around it is ←ACTIVATE APPR PHASE, with a second press to confirm.'},
  PROG:{d:'Flight progress: cruise levels, bearing and distance to any point, and navigation accuracy.',
   L1:'CRZ / OPT / REC MAX: cruise, optimum and recommended maximum level for the current weight.',L2:'<REPORT: position report (not simulated).',L3:'POSITION UPDATE AT: manual position update (not simulated).',
   R4:'TO: type a waypoint or airport to see bearing/distance from the current position.',L5:'<GPS: GPS availability prediction (not simulated).',L6:'REQUIRED / ESTIMATED: required vs. estimated accuracy. HIGH = accurate navigation.'},
@@ -174,10 +180,20 @@ export const HELP_EN={
   L2:'CRS VOR1: selected course, 0–360.',R2:'CRS VOR2.',
   L3:'ILS/FREQ: identifier (IMIA) or frequency (108.10–111.95). Tuned automatically when you pick an ILS approach.',L4:'CRS ILS: localizer course.',
   L5:'ADF1/FREQ: NDB frequency in kHz (190–1750).',R5:'FREQ/ADF2.'},
- SEC:{d:'Secondary plan index: a copy of the active plan to prepare alternatives without touching it.',L1:'<COPY ACTIVE: copies the active plan to the secondary.',R1:'SEC F-PLN>: shows the secondary plan.',L2:'<SWAP ACTIVE: swaps active and secondary (not simulated).',L3:'<DELETE SEC: deletes the secondary plan.'},
- SECFPLN:{d:'Secondary plan. Read-only in this trainer; ↑ ↓ to scroll. Press SEC F-PLN to return to the index.'},
+ SEC:{d:'Secondary plan index: a copy of the active plan to prepare alternatives without touching it.',L1:'<COPY ACTIVE: copies the active plan to the secondary.',R1:'SEC F-PLN>: opens the secondary plan to review or change it.',L2:'<SWAP ACTIVE: swaps active and secondary.',R2:'PERF>: performance data of the secondary plan.',L3:'<DELETE SEC: deletes the secondary plan.',L4:'*ACTIVATE SEC: the secondary plan becomes the active one.'},
+ HOLD:{d:'Holding pattern at a waypoint. The FMGC proposes one (COMPUTED) and you match it to the clearance. Every turn starts at the fix; the course is the inbound one.',
+  L1:'INB CRS: course towards the fix, 1–360. E.g. 015.',L2:'TURN: direction of the turns, L (left) or R (right).',L3:'TIME/DIST: time or length of the straight leg. E.g. 1.5 (minutes) or /10 (miles).',
+  R2:'REVERT TO COMPUTED: goes back to the proposed data.',L5:'LAST EXIT: latest time to leave the hold and reach the destination with the minimum fuel, and the fuel on board at that moment.',
+  L6:'←ERASE discards the changes; <RETURN goes back to the F-PLN.',R6:'INSERT*: puts the hold into the plan.'},
+ WIND:{d:'Forecast winds by phase and level. The FMGC uses the one at the nearest level to compute ground speed, time and fuel. On the real page they can also be requested by datalink.',
+  L1:'Wind direction, speed and level. E.g. 250/065/FL350. CLR deletes it.',L2:'Second wind, at another level.',L3:'Third wind.',L4:'Fourth wind.',
+  R4:'PREV PHASE>: winds of the previous phase.',R5:'NEXT PHASE>: winds of the next phase.',L6:'<RETURN: back to the previous page.'},
+ STEPALTS:{d:'Step climb: up to four level changes in cruise. As fuel is burned the aircraft weighs less and performs better higher up. This trainer only takes steps up, at a waypoint of the plan.',
+  L1:'ALT/WPT: level and waypoint where the climb begins. E.g. FL350/GUSKE. CLR deletes it.',L2:'Second level change.',L3:'Third level change.',L4:'Fourth level change.',R1:'SAVE: fuel and time the changes save against staying at the same level.',L6:'<RETURN: back to VERT REV.'},
  ATC:{d:'Datalink communications with air traffic control (CPDLC). This trainer shows the menu but does not simulate the link.',L1:'<LAT REQ: lateral request (direct, deviation).',R1:'VERT REQ>: vertical request (level, climb).',L2:'<WHEN CAN WE: asks ATC when something will be possible.',R2:'OTHER REQ>',L3:'<MSG RECORD: message history.',R3:'TEXT>: free text message.',L6:'<CONNECTION: connection status with the ATC center.'}
 };
+
+HELP_EN.SECFPLN={...HELP_EN.FPLN,d:'Secondary plan, in white. It is changed like the active one but without a temporary plan: each change is made at once, and the aircraft does not follow it until you press *ACTIVATE SEC. Press SEC F-PLN to return to the index.',L6:'Destination line (time, total distance, estimated fuel). Opens the destination LAT REV.',R6:'Estimated fuel on arrival with the secondary plan.'};
 
 export const KEY_HELP_EN={
  DIR:'Opens DIR TO to fly direct to a waypoint from the plan or the database.',

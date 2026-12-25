@@ -30,6 +30,8 @@ export const STARS={
 // Approach vias: they join the end of the arrival to the final approach.
 export const VIAS={KMIA:[{n:'HOMES',rwys:['08R','09','12'],w:['HOMES','EVERG'],c:{EVERG:{alt:3000,altT:''}}},{n:'BISCA',rwys:['12'],w:['BISCA','EVERG'],c:{EVERG:{alt:3000,altT:''}}},{n:'ATLAN',rwys:['27'],w:['ATLAN'],c:{ATLAN:{alt:3000,altT:''}}}],
   MROC:[{n:'PUNTA',rwys:['07'],w:['PUNTA'],c:{PUNTA:{alt:8000,altT:'+'}}}],MMUN:[{n:'LAGUN',rwys:['12L'],w:['LAGUN'],c:{LAGUN:{alt:3000,altT:''}}}],MPTO:[{n:'COIBA',rwys:['03R'],w:['COIBA'],c:{COIBA:{alt:3000,altT:''}}}]};
+// Missed approach of each airport with practice in the trainer.
+export const MISSED={KMIA:{w:['ATLAN','HOMES'],c:{ATLAN:{alt:3000,altT:''}}}};
 export const AWYS={UR640:['ESPOX','TALUK','BOLOS','GUSKE'],UM782:['GUSKE','URSUS','PIKIS','FLORI'],UL417:['TALUK','NAVAS','KANTO'],UN525:['TORTU','URSUS','ROLEX','CAYOS'],
   UB510:['NAVAS','TORTU'],UG430:['PALMO','TALUK'],UA319:['ESPOX','PALMO']};
 export const ILS_LIST=Object.values(APPRS).flat().filter(a=>a.ident);

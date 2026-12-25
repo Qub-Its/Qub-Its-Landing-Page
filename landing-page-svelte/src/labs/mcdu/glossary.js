@@ -1,6 +1,15 @@
 /* Glossary: a: aliases matched in exercise and help text (case-sensitive), n: name, d: definition. Same ids in both languages. */
 export const GLOSSES={
  es:{
+  HOLD:{a:['HOLD'],n:'HOLD — Holding pattern',d:'Espera: circuito en forma de hipódromo que se vuela sobre un punto mientras el control da paso.'},
+  EFC:{a:['EFC'],n:'EFC — Expect Further Clearance',d:'Hora a la que el control prevé darte la siguiente autorización. Sirve para calcular el combustible de la espera.'},
+  LASTEXIT:{a:['LAST EXIT'],n:'LAST EXIT',d:'Última hora para salir de la espera y llegar al destino con el combustible mínimo.'},
+  OFFSET:{a:['OFFSET','OFST'],n:'OFFSET',d:'Desplazamiento: volar en paralelo a la ruta, a unas millas a la derecha o a la izquierda.'},
+  RADIAL:{a:['radial'],n:'Radial',d:'Línea que sale de una radioayuda o de un punto, medida en grados. Por el radial 180 estás al sur del punto.'},
+  ABEAM:{a:['ABEAM','al través'],n:'ABEAM — Al través',d:'Posición en la que un punto queda justo a tu lado, a 90 grados.'},
+  STEP:{a:['STEP ALTS'],n:'STEP ALTS — Step climb',d:'Cambios de nivel programados durante el crucero.'},
+  GA:{a:['GO AROUND'],n:'GO AROUND — Motor y al aire',d:'Interrumpir la aproximación y volver a subir por la ruta de aproximación frustrada.'},
+  TOGA:{a:['TOGA'],n:'TOGA — Take-off / Go-around',d:'Empuje máximo de despegue y de motor y al aire.'},
   STAR:{a:['STAR'],n:'STAR — Standard Terminal Arrival Route',d:'Ruta de llegada publicada que lleva desde la aerovía hasta cerca del aeropuerto, con sus altitudes y velocidades.'},
   AIRWAY:{a:['aerovías','aerovía','AIRWAYS'],n:'Aerovía',d:'Ruta publicada con nombre propio que une varios puntos. En la autorización basta decir la aerovía y dónde dejarla.'},
   VERTREV:{a:['VERT REV'],n:'VERT REV — Vertical Revision',d:'Página de cambios verticales de un punto: velocidad y altitud. Se abre con el LSK derecho.'},
@@ -61,6 +70,15 @@ export const GLOSSES={
   RADNAV:{a:['RAD NAV'],n:'RAD NAV — Radionavegación',d:'Página para sintonizar VOR, ILS y ADF. El FMGC las sintoniza solo, pero se pueden forzar.'},
   KT:{a:['kt'],n:'kt — Nudos',d:'Millas náuticas por hora. 250 kt ≈ 463 km/h.'}},
  en:{
+  HOLD:{a:['HOLD'],n:'HOLD — Holding pattern',d:'Racetrack pattern flown over a fix while ATC makes room for you.'},
+  EFC:{a:['EFC'],n:'EFC — Expect Further Clearance',d:'Time at which ATC expects to give you the next clearance. Used to work out the holding fuel.'},
+  LASTEXIT:{a:['LAST EXIT'],n:'LAST EXIT',d:'Latest time to leave the hold and reach the destination with the minimum fuel.'},
+  OFFSET:{a:['OFFSET','OFST'],n:'OFFSET',d:'Flying parallel to the route, a few miles to the right or left.'},
+  RADIAL:{a:['radial'],n:'Radial',d:'Line running out from a navaid or waypoint, measured in degrees. On the 180 radial you are south of the point.'},
+  ABEAM:{a:['ABEAM','abeam'],n:'ABEAM',d:'Position where a point is exactly beside you, at 90 degrees.'},
+  STEP:{a:['STEP ALTS'],n:'STEP ALTS — Step climb',d:'Level changes programmed during the cruise.'},
+  GA:{a:['GO AROUND'],n:'GO AROUND',d:'Breaking off the approach and climbing away along the missed approach route.'},
+  TOGA:{a:['TOGA'],n:'TOGA — Take-off / Go-around',d:'Maximum thrust for takeoff and go-around.'},
   STAR:{a:['STAR'],n:'STAR — Standard Terminal Arrival Route',d:'Published arrival route from the airway to near the airport, with its altitudes and speeds.'},
   AIRWAY:{a:['airways','airway','AIRWAYS'],n:'Airway',d:'Published, named route joining several waypoints. A clearance only needs the airway and where to leave it.'},
   VERTREV:{a:['VERT REV'],n:'VERT REV — Vertical Revision',d:'Page for vertical changes at a waypoint: speed and altitude. Opened with the right LSK.'},

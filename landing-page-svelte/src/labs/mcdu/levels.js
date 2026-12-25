@@ -1,13 +1,15 @@
 // The exercise levels and their contract.
-//   { id, group: 'base'|'prep'|'air', data, vary?(r), name, intro, setup(d), sheet?(d), tasks: [{ t, h, w, demo, ok(d) }] }
+//   { id, group: 'base'|'prep'|'air', data, vary?(r), name, intro, setup(d), sheet?(d), tasks: [{ t, h, w, demo, ok(d), pre?(d) }] }
 // Texts are {es, en}; {key} in a text or a demo is replaced from the data of the run (`data`, or `vary(r)` when the level is
 // repeated without hints). `sheet(d)` returns [label, value] rows shown beside the task. `demo` is the task solved key by
 // key (see demo.js) from the state in which the task starts: "Show me" plays it and scripts/check-mcdu.mjs solves
-// every level with it, so it can never go stale.
+// every level with it, so it can never go stale. `pre(d)` runs when the task starts and moves the aircraft
+// along the route.
 import base from './levels/base.js'
 import prep from './levels/prep.js'
+import air from './levels/air.js'
 
-export const LEVELS=[...base,...prep]
+export const LEVELS=[...base,...prep,...air]
 export const GROUPS={base:{es:'Las páginas',en:'The pages'},prep:{es:'Preparar el vuelo y la llegada',en:'Preparing the flight and the arrival'},air:{es:'Cambios en vuelo',en:'Changes in flight'}}
 
 /** Replaces {key} with the data of the run. */

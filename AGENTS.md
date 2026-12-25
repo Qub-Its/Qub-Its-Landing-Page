@@ -63,6 +63,8 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 - `engine.js` is the pure model (state `S`, pages `P`, fuel, vertical predictions, `lsk()` and `key()`); no DOM, and only it assigns `S`. `trainer.js` is the page. `navdb.js` holds the fictional navigation data, `i18n.js` the interface and the English page help (Spanish help lives in `engine.js`), `glossary.js` both glossaries.
 - Exercises: contract in `levels.js`, content in `levels/`. Every task needs `t`, `h`, `w` in es/en, `ok(d)` and `demo`, the keys that solve it (`demo.js` explains the tokens). "Show me", "Skip" and the check all play the demo. `vary(r)` gives other data for "Repeat without hints"; put every value that varies in the texts as `{key}`.
 - `setAir()` places the aircraft in flight; then position, time and fuel count from `S.air`.
+- Secondary plan: while it is edited, `S` holds the secondary and `S.act` the active one (`enterSec`/`leaveSec`), so every page works on both. Read the active plan through `onActive(fn)`.
+- A task may have `pre(d)`: it runs when the task starts and moves the aircraft. `pages-air.js` (HOLD, WIND, STEP ALTS) and `engine.js` import each other: use the engine there only inside functions.
 - Progress: `localStorage` `qubits.mcdu.progress.v1` (`progress.js`).
 - Check: `node scripts/check-mcdu.mjs` (model, every level solved by its demos with standard and varied data, texts in both languages).
 

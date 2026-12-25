@@ -1,6 +1,7 @@
 // Pure MCDU model: state, pages, fuel and predictions, key and LSK dispatch. No DOM: the checks run it in Node.
 // Page help is Spanish here; the English overrides are in i18n.js.
-import {AP,WP,NAV,SIDS,APPRS,STARS,VIAS,AWYS,ILS_LIST,CO} from './navdb.js';
+import {AP,WP,NAV,SIDS,APPRS,STARS,VIAS,MISSED,AWYS,ILS_LIST,CO} from './navdb.js';
+import {AIR_PAGES} from './pages-air.js';
 
 export function lookupFix(id){ if(WP[id]) return {lat:WP[id][0],lon:WP[id][1]}; if(NAV[id]) return {lat:NAV[id].lat,lon:NAV[id].lon}; return null; }
 function mkWpt(id){ const f=lookupFix(id); return {t:'wpt',id,lat:f.lat,lon:f.lon}; }
@@ -14,7 +15,7 @@ export function dist(a,b){ const dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad; 
 export function brg(a,b){ const y=Math.sin((b.lon-a.lon)*rad)*Math.cos(b.lat*rad); const x=Math.cos(a.lat*rad)*Math.sin(b.lat*rad)-Math.sin(a.lat*rad)*Math.cos(b.lat*rad)*Math.cos((b.lon-a.lon)*rad); return (Math.atan2(y,x)/rad+360)%360; }
 function fmtLat(v){ const h=v>=0?'N':'S'; v=Math.abs(v); const d=Math.floor(v); return String(d).padStart(2,'0')+((v-d)*60).toFixed(1).padStart(4,'0')+h; }
 function fmtLon(v){ const h=v>=0?'E':'W'; v=Math.abs(v); const d=Math.floor(v); return String(d).padStart(3,'0')+((v-d)*60).toFixed(1).padStart(4,'0')+h; }
-const p3=n=>String(Math.round(n)%360||360).padStart(3,'0');
+export const p3=n=>String(Math.round(n)%360||360).padStart(3,'0');
 export function hhmm(min){ min=Math.round(min); min=((min%1440)+1440)%1440; return String(Math.floor(min/60)).padStart(2,'0')+String(min%60).padStart(2,'0'); }
 export function isa(fl){ return Math.round(Math.max(-56.5,15-1.98*fl/10)); }
 
@@ -30,10 +31,11 @@ export function fresh(){ return {
   fpln:[], tmpy:null, scroll:0, latRevIdx:0,
   dep:{rwy:null,sid:null}, depSel:null, arr:{appr:null,star:null,via:null}, arrSel:null,
   air:null, spdLim:{clb:{spd:250,alt:10000},des:{spd:250,alt:10000}}, vertRevIdx:0, awy:null,
-  dirSel:null, dirScroll:0,
+  dirSel:null, dirScroll:0, dirOpt:{m:'direct',rad:null},
+  hold:null, wind:{trip:0,clb:[],crz:[],des:[]}, windPh:'CRZ', windBack:'INITA', steps:[], apprConf:false,
   perf:{v1:null,vr:null,v2:null,flaps:null,ths:null,flex:null,transAlt:18000,thrRed:null,acc:null,engOut:null,ga:{thrRed:null,acc:null,engOut:null},qnh:null,temp:null,wind:null,transFl:180,vapp:null,mda:null,dh:null,ldg:'FULL'},
   rad:{vor1:null,vor2:null,crs1:null,crs2:null,ils:null,ilsCrs:null,ilsAuto:false,adf1:null,adf2:null},
-  sec:null, secScroll:0, progTo:null
+  sec:null, act:null, progTo:null
 };}
 S=fresh();
 /** Back to a cold MCDU; `keep` overrides fields (explain mode, brightness). */
@@ -41,8 +43,17 @@ export function reset(keep={}){ S=Object.assign(fresh(),keep); E={}; }
 export const snapshot=()=>clone(S);
 export function restore(snap){ S=clone(snap); E={}; }
 export const plan=()=>S.tmpy||S.fpln;
-function use(){ S.scratch=''; }
-export function go(p){ S.page=p; }
+export function use(){ S.scratch=''; }
+export function go(p){ S.page=p==='FPLN'&&S.act?'SECFPLN':p; S.apprConf=false; }
+
+/* Secondary plan. S.sec holds a whole copy of these fields. While it is being edited they trade places: the pages work on
+   the usual fields and the active plan waits in S.act, so every revision page also serves the secondary. */
+const SEC_FIELDS=['fpln','tmpy','dep','arr','perf','init','rad','steps','scroll'];
+const grab=()=>Object.fromEntries(SEC_FIELDS.map(k=>[k,S[k]]));
+function enterSec(){ const s=S.sec; S.act=grab(); S.sec={}; Object.assign(S,s,{scroll:0}); }
+function leaveSec(){ if(!S.act) return; S.sec={...grab(),tmpy:null}; Object.assign(S,S.act); S.act=null; }
+/** Runs `fn` with the active plan in place, also while the secondary is being edited. */
+export function onActive(fn){ if(!S.act) return fn(); leaveSec(); try{ return fn(); } finally{ const {scroll}=S.sec; enterSec(); S.scroll=scroll; } }
 
 export function setFromTo(from,to,w){
   const i=S.init; i.from=from; i.to=to; i.coRte=null;
@@ -57,16 +68,38 @@ function setThrAlts(o,id){ o.thrRed=o.acc=o.engOut=aal1500(id); }
 /** Present position: the origin on the ground, a point of the route in flight. */
 export const ppos=()=>S.air||(S.init.from?AP[S.init.from]:null);
 /** Puts the aircraft in flight on the leg that starts at `after`. */
-export function setAir({after,frac=0.5,phase='CRZ',alt,utc,fob}){
-  const i=S.fpln.findIndex(x=>x.id===after); S.fpln.splice(0,i); const a=S.fpln[0], b=S.fpln.slice(1).find(x=>x.t==='wpt');
-  S.air={phase,utc,fob,alt:alt??S.init.crz*100,lat:a.lat+(b.lat-a.lat)*frac,lon:a.lon+(b.lon-a.lon)*frac}; S.scroll=0;
+export function setAir({after,frac=0.5,phase='CRZ',alt,utc,fob,...rest}){
+  const i=S.fpln.findIndex(x=>x.id===after), {ofst}=S.fpln[0]; S.fpln.splice(0,i); const a=S.fpln[0], b=S.fpln.slice(1).find(x=>x.t==='wpt'); if(ofst) a.ofst=ofst;
+  S.air={phase,utc,fob,alt:alt??S.init.crz*100,lat:a.lat+(b.lat-a.lat)*frac,lon:a.lon+(b.lon-a.lon)*frac,hdg:brg(a,b),...rest}; S.scroll=0;
 }
+/** Go-around: the phase changes, and the missed approach and the same approach again are strung into the plan. */
+export function goAround({alt,utc,fob}){
+  const dest=S.fpln.find(x=>x.kind==='dest'), a=AP[dest.id], m=MISSED[dest.id], via=S.arr.via;
+  S.air={phase:'GA',utc,fob,alt,lat:a.lat,lon:a.lon,hdg:brg(a,WP[m.w[0]])};
+  S.fpln=[{t:'wpt',id:dest.id,kind:'tp',lat:a.lat,lon:a.lon},...m.w.map(id=>Object.assign(mkWpt(id),m.c?.[id])),{t:'disco'},dest]; S.tmpy=null; S.scroll=0; applyArr(S.arr.appr,null,via);
+}
+/* Wind and level of each leg. Without winds by phase, the trip wind is used. Positive component = tailwind. */
+const TAS=450;
+const windNear=(list,alt)=>list.reduce((m,w)=>!m||Math.abs(w.alt-alt)<Math.abs(m.alt-alt)?w:m,null);
+function windComp(mid,total,lvl,crs){
+  const w=S.wind; if(!w.clb.length&&!w.crz.length&&!w.des.length) return w.trip;
+  const up=lvl/1000*CLB_NM, down=lvl/1000*DES_NM, togo=total-mid;
+  const x=!S.air&&mid<up?windNear(w.clb,mid/up*lvl):togo<down?windNear(w.des,togo/down*lvl):windNear(w.crz,lvl);
+  return x?-x.spd*Math.cos((x.dir-crs)*rad):0;
+}
+/** Cruise level before and after each plan item: it only changes at the steps of STEP ALTS. */
+function cruise(pl){ let lv=(S.init.crz||0)*100; return pl.map(x=>{ const before=lv, st=x.t==='wpt'&&S.steps.find(q=>q.at===x.id); if(st) lv=st.alt; return {before,after:lv}; }); }
 export function stats(pl){
-  const air=S.air, t0=air?air.utc:14*60+15; let cum=0,prev=null;
-  const rows=pl.map(x=>{ if(x.t!=='wpt') return null; let leg=0,crs=null; const first=!prev;
-    if(prev){ const from=air&&prev===pl[0]?air:prev; leg=dist(from,x); crs=brg(from,x); cum+=leg; }
-    const utc=first?(air?t0-dist(x,air)/450*60:14*60):t0+cum/450*60; prev=x; return {leg,crs,cum,utc}; });
-  return {rows,total:cum};
+  const air=S.air, t0=air?air.utc:14*60+15, lv=cruise(pl); let cum=0,prev=-1;
+  const rows=pl.map((x,i)=>{ if(x.t!=='wpt') return null; let leg=0,crs=null,lvl=0;
+    if(prev>=0){ const from=air&&prev===0?air:pl[prev]; leg=dist(from,x); crs=brg(from,x); cum+=leg; lvl=lv[prev].after; }
+    prev=i; return {leg,crs,cum,lvl}; });
+  // Time from the ground speed; fuel in still-air miles, 0.75 % less for each 1000 ft of step climb.
+  let min=0,burn=0,first=true;
+  for(const [i,r] of rows.entries()) if(r){
+    if(r.leg){ const gs=TAS+windComp(r.cum-r.leg/2,cum,r.lvl,r.crs); min+=r.leg/gs*60; burn+=r.leg*TAS/gs*(1-(r.lvl-S.init.crz*100)/1e5*0.75); }
+    r.min=min; r.burn=burn; r.utc=first?(air?t0-dist(pl[i],air)/TAS*60:14*60):t0+min; first=false; }
+  return {rows,total:cum,min,burn};
 }
 /* Vertical predictions, a teaching approximation shared with the 3D map: climb 2.5 NM and descent 3 NM per 1000 ft.
    Constraints of the first half of the route act on the climb, the others on the descent. Returns null until there is a
@@ -75,13 +108,15 @@ const CLB_NM=2.5, DES_NM=3, STEEP_NM=2.2, ALT_TOL=250;
 export function cstrPhase(cum,total){ return S.air&&S.air.phase!=='CLB'?'DES':(cum<total/2?'CLB':'DES'); }
 export function predict(pl){
   const st=stats(pl); if(!S.init.crz||!st.total) return null;
-  const crz=S.init.crz*100, ix=pl.map((x,i)=>x.t==='wpt'?i:-1).filter(i=>i>=0), n=ix.length, last=pl[ix[n-1]];
+  const lv=cruise(pl), ix=pl.map((x,i)=>x.t==='wpt'?i:-1).filter(i=>i>=0), n=ix.length, last=pl[ix[n-1]];
   const ph=ix.map(i=>cstrPhase(st.rows[i].cum,st.total)), leg=k=>st.rows[ix[k]].leg, w=k=>pl[ix[k]];
   const clb=[], des=[]; let alt=S.air?S.air.alt:(AP[pl[0].id]?.el||0);
-  for(let k=0;k<n;k++){ let cap=crz; for(let j=k;j<n;j++) if(ph[j]==='CLB'&&w(j).alt&&w(j).altT!=='+') cap=Math.min(cap,w(j).alt);
+  // In descent it does not climb again; in a go-around only up to the missed approach altitude.
+  const top=!S.air?Infinity:S.air.phase==='GA'?(pl.find(x=>x.alt)?.alt??alt):S.air.phase==='DES'||S.air.phase==='APPR'?alt:Infinity;
+  for(let k=0;k<n;k++){ let cap=Math.min(top,lv[ix[k]].before); for(let j=k;j<n;j++) if(ph[j]==='CLB'&&w(j).alt&&w(j).altT!=='+') cap=Math.min(cap,w(j).alt);
     if(k) alt=alt>cap?alt:Math.min(cap,alt+leg(k)/CLB_NM*1000); clb[k]=alt; }
   des[n-1]=AP[last.id]?.el||0;
-  for(let k=n-2;k>=0;k--){ let a=Math.min(crz,des[k+1]+leg(k+1)/DES_NM*1000); const c=ph[k]==='DES'&&w(k).alt, steep=des[k+1]+leg(k+1)/STEEP_NM*1000;
+  for(let k=n-2;k>=0;k--){ let a=Math.min(lv[ix[k]].before,des[k+1]+leg(k+1)/DES_NM*1000); const c=ph[k]==='DES'&&w(k).alt, steep=des[k+1]+leg(k+1)/STEEP_NM*1000;
     if(c){ if(w(k).altT!=='+'&&a>c) a=c; else if(w(k).altT!=='-'&&a<c) a=Math.min(c,steep); } des[k]=a; }
   const out=pl.map(()=>null);
   for(let k=0;k<n;k++){ const x=w(k), a=Math.round(Math.min(clb[k],des[k])/10)*10, inClb=ph[k]==='CLB', lim=inClb?S.spdLim.clb:S.spdLim.des;
@@ -93,7 +128,7 @@ export function predict(pl){
 }
 export function fuelCalc(){
   const i=S.init,f=S.fuel; if(!i.from||!i.to||!S.fpln.length) return null;
-  const air=S.air, d=stats(S.fpln).total; const trip=air?d*0.0056:0.4+d*0.0058, tripMin=air?d/450*60+8:d/450*60+25;
+  const air=S.air, {total:d,min,burn}=stats(S.fpln); const trip=air?burn*0.0056:0.4+burn*0.0058, tripMin=air?min+8:min+25;
   const rsv=trip*f.rsvPct/100;
   let altn=0,altnMin=0; if(i.altn){ const ad=dist(AP[i.to],AP[i.altn]); altn=0.4+ad*0.006; altnMin=ad/300*60+12; }
   const final=1.1; const r={d,trip,tripMin,rsv,altn,altnMin,final,minDest:altn+final};
@@ -111,8 +146,10 @@ export const BX='□';
 export let SC;
 export function blank(){ SC=Array.from({length:14},()=>Array.from({length:24},()=>({c:' ',k:'w',s:0}))); }
 export function put(r,c,t,k='w',s=0){ t=String(t); for(let i=0;i<t.length;i++){ const x=c+i; if(x>=0&&x<24) SC[r][x]={c:t[i],k,s}; } }
-function putR(r,t,k='w',s=0){ put(r,24-String(t).length,t,k,s); }
-function putC(r,t,k='w',s=0){ put(r,Math.floor((24-String(t).length)/2),t,k,s); }
+export function putR(r,t,k='w',s=0){ put(r,24-String(t).length,t,k,s); }
+export function putC(r,t,k='w',s=0){ put(r,Math.floor((24-String(t).length)/2),t,k,s); }
+/** Draws the current page. While the secondary is being edited, every page says so. */
+export function draw(){ blank(); P[S.page].render(); if(S.act&&S.page!=='SECFPLN') putR(0,'SEC','c',1); }
 const NA='NOT AVAILABLE';
 
 /* =========================================================
@@ -166,7 +203,7 @@ P.INITA={name:'INIT A',
    L1:'CO RTE: ruta de compañía. Ej.: MROCKMIA1 carga origen, destino y todos los waypoints.',R1:'FROM/TO: origen/destino en código OACI. Ej.: MROC/KMIA. Crea un plan con una discontinuidad entre ambos.',
    L2:'ALTN: aeropuerto alterno. Ej.: KFLL.',R2:'INIT REQUEST: pide los datos de inicialización por datalink (no simulado).',
    L3:'FLT NBR: número de vuelo, hasta 8 caracteres. Ej.: CRA450.',R3:'IRS INIT>: página para alinear las unidades inerciales.',
-   L4:'LAT: latitud del origen; es la referencia para alinear los IRS.',R4:'LONG: longitud del origen.',
+   L4:'LAT: latitud del origen; es la referencia para alinear los IRS.',R4:'LONG: longitud del origen.',R5:'WIND>: vientos previstos por fase y nivel.',
    L5:'COST INDEX: 0–999. Bajo = ahorra combustible; alto = vuela más rápido.',
    L6:'CRZ FL/TEMP: nivel de crucero y temperatura. Ej.: 350 o FL350/-54. Sin temperatura se usa la ISA.',R6:'TROPO: altitud de la tropopausa en pies (36090 por defecto).'},
  render(){ const i=S.init, has=!!i.from;
@@ -193,7 +230,7 @@ P.INITA={name:'INIT A',
   L3(v){ if(!v) return; if(v==='CLR'){ S.init.flt=null; use(); return; } if(!/^[A-Z0-9]{1,8}$/.test(v)) return 'FORMAT ERROR'; S.init.flt=v; use(); },
   R3:()=>go('IRSINIT'),
   L5(v){ if(!v) return; if(!/^\d{1,4}$/.test(v)) return 'FORMAT ERROR'; const n=+v; if(n>999) return 'ENTRY OUT OF RANGE'; S.init.ci=n; use(); },
-  R5:()=>NA,
+  R5:()=>openWind('INITA'),
   L6(v){ if(!v) return; if(v==='CLR') return 'NOT ALLOWED'; const m=v.match(/^(?:FL)?(\d{2,3})?(?:\/([+-]?\d{1,2}))?$/); if(!m||(!m[1]&&m[2]==null)) return 'FORMAT ERROR';
     if(m[1]){ const fl=+m[1]; if(fl<10||fl>398) return 'ENTRY OUT OF RANGE'; S.init.crz=fl; S.init.crzTemp=isa(fl); }
     if(m[2]!=null){ if(!S.init.crz) return 'NOT ALLOWED'; S.init.crzTemp=+m[2]; } use(); },
@@ -217,7 +254,7 @@ P.INITB={name:'INIT B',
    L1:'TAXI: combustible de rodaje en toneladas (0.2 por defecto).',R1:'ZFW/ZFWCG: peso sin combustible (t) y su centro de gravedad (%MAC). Ej.: 61.2/27.5.',
    L2:'TRIP/TIME: combustible y tiempo de viaje calculados.',R2:'BLOCK: combustible total a bordo antes del rodaje (t). Ej.: 9.5.',
    L3:'RTE RSV/%: reserva de ruta. Cambia el porcentaje escribiendo /5.0.',L4:'ALTN/TIME: combustible y tiempo hasta el alterno.',R4:'TOW/LW: pesos estimados de despegue y aterrizaje.',
-   L5:'FINAL/TIME: reserva final (30 min).',R5:'TRIP WIND: componente media de viento (no editable aquí).',L6:'EXTRA/TIME: combustible sobrante tras todas las reservas.',R6:'MIN DEST FOB: combustible mínimo al llegar (alterno + final).'},
+   L5:'FINAL/TIME: reserva final (30 min).',R5:'TRIP WIND: componente media de viento para todo el viaje. HD o - es de cara, TL o + es de cola. Ej.: HD025. Se deja de usar al cargar vientos en la página WIND.',L6:'EXTRA/TIME: combustible sobrante tras todas las reservas.',R6:'MIN DEST FOB: combustible mínimo al llegar (alterno + final).'},
  render(){ const f=S.fuel, fc=fuelCalc();
    putC(0,'INIT'); put(0,20,'←→','w');
    put(1,0,'TAXI','w',1); putR(1,'ZFW/ZFWCG','w',1);
@@ -229,7 +266,7 @@ P.INITB={name:'INIT B',
    put(7,0,'ALTN/TIME','w',1); putR(7,'TOW/LW','w',1);
    put(8,0,fc&&S.init.altn?`${fc.altn.toFixed(1)}/${hhmm(fc.altnMin)}`:'---.-/----',fc&&S.init.altn?'g':'w'); putR(8,fc&&fc.tow!=null?`${fc.tow.toFixed(1)}/${fc.lw.toFixed(1)}`:'---.-/---.-',fc&&fc.tow!=null?'g':'w');
    put(9,0,'FINAL/TIME','w',1); putR(9,'TRIP WIND','w',1);
-   put(10,0,'1.1/0030','c'); putR(10,'HD000','c');
+   put(10,0,'1.1/0030','c'); { const w=S.wind; putR(10,w.clb.length||w.crz.length||w.des.length?'-----':(w.trip>0?'TL':'HD')+p3w(w.trip),w.trip?'c':'w',w.trip?0:1); }
    put(11,0,'EXTRA/TIME','w',1); putR(11,'MIN DEST FOB','w',1);
    if(fc&&fc.extra!=null) put(12,0,`${fc.extra.toFixed(1)}/${fc.extra>0?hhmm(fc.extraMin):'0000'}`,fc.extra<0?'a':'g'); else put(12,0,'---.-/----');
    putR(12,fc?fc.minDest.toFixed(1):'---.-',fc?'c':'w'); },
@@ -241,8 +278,11 @@ P.INITB={name:'INIT B',
     if(!m[1]&&S.fuel.zfw==null) return 'NOT ALLOWED';
     if(m[1]) S.fuel.zfw=+m[1]; if(m[2]) S.fuel.zfwcg=+m[2]; use(); },
   R2(v){ if(!v) return; if(v==='CLR') return 'NOT ALLOWED'; if(!/^\d{1,2}(\.\d)?$/.test(v)) return 'FORMAT ERROR'; const n=+v; if(n<1||n>19) return 'ENTRY OUT OF RANGE'; S.fuel.block=n; use(); },
-  L3(v){ if(!v) return; const m=v.match(/^\/(\d{1,2}(?:\.\d)?)$/); if(!m) return 'FORMAT ERROR'; if(+m[1]>15) return 'ENTRY OUT OF RANGE'; S.fuel.rsvPct=+m[1]; use(); }
+  L3(v){ if(!v) return; const m=v.match(/^\/(\d{1,2}(?:\.\d)?)$/); if(!m) return 'FORMAT ERROR'; if(+m[1]>15) return 'ENTRY OUT OF RANGE'; S.fuel.rsvPct=+m[1]; use(); },
+  R5(v){ if(!v) return; if(v==='CLR'){ S.wind.trip=0; use(); return; } const m=v.match(/^(HD|H|-|TL|T|\+)(\d{1,3})$/); if(!m) return 'FORMAT ERROR'; if(+m[2]>200) return 'ENTRY OUT OF RANGE'; S.wind.trip=/^[H-]/.test(m[1])?-m[2]:+m[2]; use(); }
  }};
+const p3w=n=>String(Math.abs(n)).padStart(3,'0');
+export function openWind(back){ S.windBack=back; S.windPh=S.air?(S.air.phase==='CLB'?'CLB':S.air.phase==='CRZ'?'CRZ':'DES'):'CLB'; go('WIND'); }
 
 /* ---------- F-PLN ---------- */
 function fplnItems(pl){ return [...pl,{t:'end'},{t:'noaltn'}]; }
@@ -252,17 +292,19 @@ function renderPlan(pl,opts){
   const active=pl.findIndex((x,i)=>i>0&&x.t==='wpt');
   if(tmp) put(0,0,'TMPY','y'); else if(sec) put(0,0,'SEC','w');
   put(0,tmp||sec?5:1,'FROM','w',1);
+  if(pl[0]?.ofst) put(0,10,'OFST','w',1);
   if(S.init.flt) putR(0,S.init.flt+' ');
   for(let k=1;k<=5;k++){
     const idx=scroll+k-1, it=items[idx], lr=2*k-1, dr=2*k; if(!it) continue;
     if(k===1&&scroll===0){ put(lr,9,'TIME','w',1); put(lr,16,'SPD/ALT','w',1); }
     if(it.t==='disco'){ put(dr,0,'---F-PLN DISCONTINUITY--'); continue; }
+    if(it.t==='hold'){ put(dr,0,'HOLD '+it.turn,tmp?'y':sec?'w':'g'); const h=S.air?.hold===it.at; putR(lr,h?'':'SPD   ','w',1); putR(dr,h?(S.air.exit?'RESUME HOLD*':'IMM EXIT*'):'220   ',h?'a':'g',h?0:1); continue; }
     if(it.t==='end'){ put(dr,0,'------END OF F-PLN------'); continue; }
     if(it.t==='noaltn'){ put(dr,0,'-----NO ALTN F-PLN------'); continue; }
     const r=st.rows[idx];
     if(!(k===1&&scroll===0)&&r&&r.crs!=null){ put(lr,1,'C'+p3(r.crs)+'°','g',1); putR(lr,Math.round(r.leg)+'NM  ','g',1); }
     const col= tmp?'y':(sec?'w':(idx===active?'w':'g'));
-    let name=it.id; if(it.kind==='orig'&&S.dep.rwy&&!sec) name+=S.dep.rwy; if(it.kind==='dest'&&S.arr.appr&&!sec) name+=(APPRS[it.id]||[]).find(a=>a.n===S.arr.appr)?.rwy||'';
+    let name=it.id; if(it.kind==='orig'&&S.dep.rwy) name+=S.dep.rwy; if(it.kind==='dest'&&S.arr.appr) name+=(APPRS[it.id]||[]).find(a=>a.n===S.arr.appr)?.rwy||'';
     put(dr,0,name,col);
     if(S.init.from) put(dr,8,hhmm(r.utc),tmp?'y':'g',1);
     let spd='---', alt; const pr=pred&&!it.kind?pred[idx]:null, star=pr&&it.alt?1:0;
@@ -279,20 +321,25 @@ function renderPlan(pl,opts){
   const dest=pl.find(x=>x.kind==='dest');
   put(11,0,'DEST','w',1); put(11,8,'TIME','w',1); put(11,14,'DIST','w',1); putR(11,'EFOB','w',1);
   if(dest){ const fc=fuelCalc(); const dr=st.rows[pl.indexOf(dest)];
-    let dn=dest.id; if(S.arr.appr&&!sec) dn+=(APPRS[dest.id]||[]).find(a=>a.n===S.arr.appr)?.rwy||'';
+    let dn=dest.id; if(S.arr.appr) dn+=(APPRS[dest.id]||[]).find(a=>a.n===S.arr.appr)?.rwy||'';
     put(12,0,dn); put(12,8,hhmm(dr.utc),'g'); put(12,14,String(Math.round(st.total)).padStart(4),'g'); putR(12,fc&&fc.efobDest!=null?fc.efobDest.toFixed(1):'--.-','g'); }
   else { put(12,0,'----'); put(12,8,'----'); put(12,14,'----'); putR(12,'--.-'); }
 }
-function collapseDiscos(t){ for(let i=t.length-2;i>=0;i--){ if(t[i].t==='disco'&&t[i+1].t==='disco') t.splice(i,1); } }
-function insertTmpy(){ S.fpln=S.tmpy; S.tmpy=null; const d=S.fpln.find(x=>x.kind==='dest'); if(d&&d.id!==S.init.to){ S.init.to=d.id; setThrAlts(S.perf.ga,d.id); if(S.init.altn===d.id) S.init.altn=null; } }
+function collapseDiscos(t){ for(let i=t.length-2;i>=0;i--){ if(t[i].t==='disco'&&t[i+1].t==='disco') t.splice(i,1); }
+  for(let i=t.length-1;i>=0;i--) if(t[i].t==='hold'&&t[i-1]?.id!==t[i].at) t.splice(i,1); } // a hold goes with its fix
+const next=(t,i)=>t[i+1]?.t==='hold'?i+2:i+1;
+function dropSteps(){ const n=S.steps.length; S.steps=S.steps.filter(q=>S.fpln.some(x=>x.id===q.at)); return S.steps.length<n?{t:'STEP DELETED',c:'w'}:undefined; }
+function untuneIls(){ if(S.rad.ilsAuto){ S.rad.ils=null; S.rad.ilsCrs=null; S.rad.ilsAuto=false; } }
+function insertTmpy(){ S.fpln=S.tmpy; S.tmpy=null; const d=S.fpln.find(x=>x.kind==='dest'); if(d&&d.id!==S.init.to){ S.init.to=d.id; setThrAlts(S.perf.ga,d.id); if(S.init.altn===d.id) S.init.altn=null; S.arr={appr:null,star:null,via:null}; untuneIls(); }
+  return dropSteps(); }
 
 function fplnLeft(k){ return v=>{
   const pl=plan(), idx=S.scroll+k-1, it=fplnItems(pl)[idx]; if(!it) return;
   if(!v){ if(it.t==='wpt'){ S.latRevIdx=idx; go('LATREV'); } return; }
-  if(it.t==='end'||it.t==='noaltn') return 'NOT ALLOWED';
+  if(it.t==='end'||it.t==='noaltn'||(it.t==='hold'&&v!=='CLR')) return 'NOT ALLOWED';
   if(v==='CLR'){
     if(it.t==='wpt'&&(it.kind==='orig'||it.kind==='dest')) return 'NOT ALLOWED';
-    pl.splice(idx,1); collapseDiscos(pl); use(); return;
+    pl.splice(idx,1); collapseDiscos(pl); use(); return S.tmpy?undefined:dropSteps();
   }
   if(idx===0) return 'NOT ALLOWED';
   if(!/^[A-Z]{2,5}$/.test(v)) return 'FORMAT ERROR';
@@ -314,7 +361,7 @@ function parseConstraint(v){
   return r;
 }
 function fplnRight(k){ return v=>{
-  const pl=plan(), idx=S.scroll+k-1, it=pl[idx]; if(!it||it.t!=='wpt') return;
+  const pl=plan(), idx=S.scroll+k-1, it=pl[idx]; if(it?.t==='hold'&&S.air?.hold===it.at){ S.air.exit=!S.air.exit; return; } if(!it||it.t!=='wpt') return;
   if(it.kind||(S.air&&idx===0)) return v?'NOT ALLOWED':undefined;
   if(!v){ S.vertRevIdx=idx; go('VERTREV'); return; }
   if(v==='CLR'){ delete it.spd; delete it.alt; delete it.altT; use(); return; }
@@ -325,7 +372,7 @@ const fmtLim=l=>l?`${l.spd}/${l.alt>=S.perf.transAlt?'FL'+l.alt/100:l.alt}`:'---
 P.VERTREV={name:'VERT REV',
  help:{d:'Revisión vertical de un waypoint: límite de velocidad de la fase y restricciones de velocidad y altitud. Se abre con el LSK derecho en el F-PLN, con el scratchpad vacío. El asterisco es magenta si la restricción se cumplirá y ámbar si no.',
    L2:'CLB o DES SPD LIM: límite de velocidad por debajo de una altitud. Ej.: 280/10000. CLR lo quita.',L3:'SPD CSTR: velocidad máxima en este punto. Ej.: 250. CLR la borra.',
-   R3:'ALT CSTR: altitud en este punto. FL240 = a ese nivel, +FL240 = a ese nivel o por encima, -FL240 = a ese nivel o por debajo. CLR la borra.',L6:'<RETURN: vuelve al F-PLN.'},
+   R3:'ALT CSTR: altitud en este punto. FL240 = a ese nivel, +FL240 = a ese nivel o por encima, -FL240 = a ese nivel o por debajo. CLR la borra.',L5:'<WIND: vientos previstos por fase y nivel.',R5:'STEP ALTS>: cambios de nivel de crucero programados.',L6:'<RETURN: vuelve al F-PLN.'},
  render(){ const pl=plan(), it=pl[S.vertRevIdx]; if(!it){ go('FPLN'); return P.FPLN.render(); }
    const st=stats(pl), pr=predict(pl)?.[S.vertRevIdx], ph=cstrPhase(st.rows[S.vertRevIdx].cum,st.total), lim=ph==='CLB'?S.spdLim.clb:S.spdLim.des;
    put(0,0,'VERT REV','w'); put(0,9,'AT','w',1); put(0,12,it.id,'g');
@@ -335,8 +382,8 @@ P.VERTREV={name:'VERT REV',
    put(6,0,it.spd?(pr?'*':'')+it.spd:'[ ]',it.spd?'m':'c');
    const a=it.alt?(it.altT||'')+fmtAlt(it.alt):'[    ]'; putR(6,a,it.alt?'m':'c'); if(it.alt&&pr) put(6,23-a.length,'*',pr.miss?'a':'m');
    if(pr&&pr.miss) putR(7,'CSTR MISSED','a',1);
-   put(12,0,'<RETURN'); },
- lsk:{
+   put(10,0,'<WIND'); putR(10,'STEP ALTS>'); put(12,0,'<RETURN'); },
+ lsk:{L5:()=>openWind('VERTREV'),R5:()=>go('STEPALTS'),
   L2(v){ if(!v) return; const pl=plan(), st=stats(pl), key=cstrPhase(st.rows[S.vertRevIdx].cum,st.total)==='CLB'?'clb':'des';
     if(v==='CLR'){ S.spdLim[key]=null; use(); return; } const r=parseConstraint(v); if(typeof r==='string') return r; if(!r.spd||!r.alt||r.altT) return 'FORMAT ERROR'; S.spdLim[key]={spd:r.spd,alt:r.alt}; use(); },
   L3(v){ const it=plan()[S.vertRevIdx]; if(!v) return; if(v==='CLR'){ delete it.spd; use(); return; } const r=parseSpd(v.replace(/\/$/,'')); if(typeof r==='string') return r; it.spd=r.spd; use(); },
@@ -352,33 +399,41 @@ P.FPLN={name:'F-PLN',
  scroll(d){ const n=fplnItems(plan()).length; S.scroll=Math.max(0,Math.min(n-1,S.scroll+d)); },
  lsk:{L1:fplnLeft(1),L2:fplnLeft(2),L3:fplnLeft(3),L4:fplnLeft(4),L5:fplnLeft(5),R1:fplnRight(1),R2:fplnRight(2),R3:fplnRight(3),R4:fplnRight(4),R5:fplnRight(5),
   L6(){ if(S.tmpy){ S.tmpy=null; return; } const i=S.fpln.findIndex(x=>x.kind==='dest'); if(i>=0){ S.latRevIdx=i; go('LATREV'); } },
-  R6(){ if(S.tmpy) insertTmpy(); }}};
+  R6(){ if(S.tmpy) return insertTmpy(); }}};
 
 P.LATREV={name:'LAT REV',
  help:{d:'Revisión lateral de un waypoint: salidas, llegadas, insertar el siguiente punto o cambiar el destino. Se abre con el LSK izquierdo en el F-PLN.',
-   L1:'<DEPARTURE (en el origen) o <ARRIVAL (en el destino): pistas, SID y aproximaciones.',L3:'<HOLD: patrón de espera (no simulado).',
+   L1:'<DEPARTURE (en el origen) o <ARRIVAL (en el destino): pistas, SID y aproximaciones.',L2:'OFFSET: ruta paralela a la derecha o a la izquierda, de 1 a 50 millas. Ej.: 10R. CLR la quita. Solo en el punto FROM.',L3:'<HOLD: patrón de espera en este punto.',L4:'<ENABLE ALTN: desde este punto, ir al aeropuerto alterno. Crea un plan TMPY.',
    R2:'NEXT WPT: inserta un waypoint justo después de este. Crea un plan TMPY.',R3:'NEW DEST: cambia el destino a partir de este punto. Crea un plan TMPY.',R5:'AIRWAYS>: carga un tramo de ruta por aerovías desde este punto.',L6:'<RETURN: vuelve al F-PLN.'},
  render(){ const it=plan()[S.latRevIdx]; if(!it){ go('FPLN'); return P.FPLN.render(); }
    put(0,0,'LAT REV','w'); put(0,8,'FROM','w',1); put(0,13,it.id,'g');
    put(1,2,fmtLat(it.lat)+'/'+fmtLon(it.lon),'g',1);
-   if(it.kind==='orig') put(2,0,'<DEPARTURE'); else if(it.kind==='dest') put(2,0,'<ARRIVAL'); else put(6,0,'<HOLD');
+   if(it.kind==='orig') put(2,0,'<DEPARTURE'); else if(it.kind==='dest') put(2,0,'<ARRIVAL'); else if(S.latRevIdx) put(6,0,'<HOLD');
+   if(!S.latRevIdx){ put(3,1,'OFFSET','w',1); put(4,0,it.ofst?it.ofst.n+it.ofst.side:'[  ]','c'); }
+   if(altnOk(it)){ put(7,1,'ENABLE','w',1); put(8,0,'<ALTN '+S.init.altn); }
    if(it.kind!=='dest'){ putR(3,'NEXT WPT  ','w',1); putR(4,'[      ]','c'); putR(5,'NEW DEST','w',1); putR(6,'[   ]','c'); }
    if(awyOk(it)) putR(10,'AIRWAYS>');
    put(12,0,'<RETURN'); },
  lsk:{
   L1(){ const it=plan()[S.latRevIdx]; if(it.kind==='orig'){ S.depSel={rwy:S.dep.rwy,sid:S.dep.sid,mode:'rwy'}; go('DEP'); } else if(it.kind==='dest'){ S.arrSel={...S.arr,mode:'appr'}; go('ARR'); } },
-  L3(){ const it=plan()[S.latRevIdx]; if(it.kind!=='orig'&&it.kind!=='dest') return NA; },
+  L2(v){ if(S.latRevIdx||!v) return; const t=S.tmpy||clone(S.fpln);
+    if(v==='CLR'){ if(!t[0].ofst) return 'NOT ALLOWED'; delete t[0].ofst; } else { const m=v.match(/^(?:(\d{1,2})([LR])|([LR])(\d{1,2}))$/); if(!m) return 'FORMAT ERROR'; const n=+(m[1]||m[4]); if(n<1||n>50) return 'ENTRY OUT OF RANGE'; t[0].ofst={n,side:m[2]||m[3]}; }
+    S.tmpy=t; use(); go('FPLN'); },
+  L3(){ const it=plan()[S.latRevIdx]; if(S.latRevIdx&&it.kind!=='dest') openHold(S.latRevIdx); },
+  L4(){ const idx=S.latRevIdx; if(!altnOk(plan()[idx])) return; const t=S.tmpy||clone(S.fpln); t.splice(next(t,idx)); t.push({t:'disco'},mkApt(S.init.altn,'dest')); S.tmpy=t; go('FPLN'); },
   R2(v){ const idx=S.latRevIdx, it=plan()[idx]; if(!v||it.kind==='dest') return; if(!/^[A-Z]{2,5}$/.test(v)) return 'FORMAT ERROR'; if(!lookupFix(v)) return 'NOT IN DATABASE';
     const t=S.tmpy||clone(S.fpln); const j=t.findIndex((x,i)=>i>idx&&x.t==='wpt'&&x.id===v);
     if(j===idx+1) return 'NOT ALLOWED';
-    if(j>idx) t.splice(idx+1,j-idx-1); else { t.splice(idx+1,0,mkWpt(v)); const nx=t[idx+2]; if(nx&&nx.t!=='disco') t.splice(idx+2,0,{t:'disco'}); }
+    const at=next(t,idx); if(j>idx) t.splice(at,j-at); else { t.splice(at,0,mkWpt(v)); const nx=t[at+1]; if(nx&&nx.t!=='disco') t.splice(at+1,0,{t:'disco'}); }
     collapseDiscos(t); S.tmpy=t; use(); go('FPLN'); },
   R3(v){ const idx=S.latRevIdx, it=plan()[idx]; if(!v||it.kind==='dest') return; if(!/^[A-Z]{4}$/.test(v)) return 'FORMAT ERROR'; if(!AP[v]) return 'NOT IN DATABASE';
-    const t=S.tmpy||clone(S.fpln); t.splice(idx+1); t.push({t:'disco'},mkApt(v,'dest')); S.tmpy=t; S.arr={appr:null,star:null,via:null}; use(); go('FPLN'); },
+    const t=S.tmpy||clone(S.fpln); t.splice(next(t,idx)); t.push({t:'disco'},mkApt(v,'dest')); S.tmpy=t; use(); go('FPLN'); },
   R5(){ if(awyOk(plan()[S.latRevIdx])){ S.awy={idx:S.latRevIdx,rows:[]}; go('AIRWAYS'); } },
   L6:()=>go('FPLN')
  }};
 const awyOk=it=>!it.kind&&!!WP[it.id];
+const altnOk=it=>!!S.init.altn&&!it.kind;
+export function openHold(idx){ S.hold={idx,d:null}; go('HOLD'); }
 
 /* ---------- AIRWAYS ---------- */
 const awyStart=k=>k?S.awy.rows[k-1]?.to:plan()[S.awy.idx].id;
@@ -403,7 +458,7 @@ P.AIRWAYS={name:'AIRWAYS',
   L6(){ if(S.awy.rows.length) S.awy.rows=[]; else go('FPLN'); },
   R6(){ const {rows,idx}=S.awy; if(!rows.length) return; if(rows.some(r=>!r.to)) return 'NOT ALLOWED';
     const t=clone(plan()), ids=rows.flatMap((r,k)=>awyFixes(r.via,awyStart(k),r.to)), end=ids[ids.length-1], j=t.findIndex((x,i)=>i>idx&&x.t==='wpt'&&x.id===end);
-    t.splice(idx+1,j>idx?j-idx:0,...ids.map(mkWpt)); const nx=t[idx+1+ids.length]; if(!(j>idx)&&nx&&nx.t!=='disco') t.splice(idx+1+ids.length,0,{t:'disco'});
+    const at=next(t,idx); t.splice(at,j>idx?j-at+1:0,...ids.map(mkWpt)); const nx=t[at+ids.length]; if(!(j>idx)&&nx&&nx.t!=='disco') t.splice(at+ids.length,0,{t:'disco'});
     collapseDiscos(t); S.tmpy=t; go('FPLN'); }}};
 
 /* ---------- DEPARTURE / ARRIVAL ---------- */
@@ -478,30 +533,49 @@ P.ARR={name:'ARRIVAL',
    else s.via=x.none?null:x.n; }};
 
 /* ---------- DIR TO ---------- */
-function dirCands(){ return S.fpln.filter((x,i)=>i>0&&x.t==='wpt'&&x.kind!=='tp').map(x=>x.id); }
-export function directTo(id){
-  const pl=S.fpln; const tp={t:'wpt',id:'T-P',kind:'tp',lat:(S.air||pl[0]).lat,lon:(S.air||pl[0]).lon};
-  const j=pl.findIndex((x,i)=>i>0&&x.t==='wpt'&&x.id===id);
-  if(j>0) S.fpln=[tp,...pl.slice(j)];
-  else { const act=pl.findIndex((x,i)=>i>0&&x.t==='wpt'); S.fpln=[tp,mkWpt(id),{t:'disco'},...pl.slice(act)]; }
-  S.tmpy=null; S.dirSel=null; S.scroll=0; go('FPLN');
+function dirCands(){ return S.fpln.filter((x,i)=>i>0&&x.t==='wpt'&&x.kind!=='tp'&&!x.ps).map(x=>x.id); }
+/* Flat geometry in NM around `o`, enough for one leg. */
+const flat=(o,p)=>({x:(p.lon-o.lon)*60*Math.cos(o.lat*rad),y:(p.lat-o.lat)*60});
+const unflat=(o,x,y)=>({lat:o.lat+y/60,lon:o.lon+x/(60*Math.cos(o.lat*rad))});
+/** Where the present heading crosses a radial of `f`; null when it never does. */
+export function intercept(f,radial){
+  const a=S.air, p=flat(f,a), h=a.hdg*rad, r=radial*rad, ux=Math.sin(h), uy=Math.cos(h), vx=Math.sin(r), vy=Math.cos(r), det=vx*uy-ux*vy; if(Math.abs(det)<0.02) return null;
+  const s=(p.x*vy-vx*p.y)/det, t=(uy*p.x-ux*p.y)/det; return s>0&&t>0?unflat(f,vx*t,vy*t):null;
 }
+/** Direct to `id`. opt.m: 'direct', 'abeam' (keeps the skipped points as abeam points), 'in' or 'out' (radial of the point). */
+export function directTo(id,{m='direct',rad:radial=null}={}){
+  const pl=S.fpln, tp={t:'wpt',id:'T-P',kind:'tp',lat:(S.air||pl[0]).lat,lon:(S.air||pl[0]).lon}, ofst=pl[0].ofst;
+  const j=pl.findIndex((x,i)=>i>0&&x.t==='wpt'&&x.id===id), act=pl.findIndex((x,i)=>i>0&&x.t==='wpt'), fix=j>0?pl[j]:mkWpt(id), rest=j>0?pl.slice(j+1):[{t:'disco'},...pl.slice(act)];
+  let mid=[];
+  if(m==='in'||m==='out'){ if(!S.air||radial==null) return 'NOT ALLOWED'; const q=intercept(fix,radial); if(!q) return {t:'NO NAV INTERCEPT',c:'a'}; mid=[{t:'wpt',id:'INTCPT',ps:true,...q}]; }
+  else if(m==='abeam'&&j>0){ const e=flat(tp,fix), L=e.x**2+e.y**2; mid=pl.slice(1,j).filter(x=>x.t==='wpt'&&!x.ps).map(x=>{ const p=flat(tp,x), k=(p.x*e.x+p.y*e.y)/L; return k>0&&k<1?{t:'wpt',id:'AB'+x.id,ps:true,...unflat(tp,e.x*k,e.y*k)}:null; }).filter(Boolean); }
+  S.fpln=m==='out'?[tp,...mid,{t:'disco'},...rest]:[tp,...mid,fix,...rest]; collapseDiscos(S.fpln);
+  if(S.air){ S.air.hold=null; if(!mid.length||m==='abeam') S.air.hdg=brg(tp,fix); }
+  S.tmpy=null; S.dirSel=null; S.dirOpt={m:'direct',rad:null}; S.scroll=0; go('FPLN');
+  return dropSteps()||(ofst?{t:'DELETING OFFSET',c:'w'}:undefined);
+}
+function dirRadial(m){ return v=>{ if(!S.dirSel) return 'NOT ALLOWED'; if(!v) return; if(!/^\d{1,3}$/.test(v)) return 'FORMAT ERROR'; if(+v<1||+v>360) return 'ENTRY OUT OF RANGE'; S.dirOpt={m,rad:+v}; use(); };}
 P.DIRTO={cands:()=>dirCands(),name:'DIR TO',
- help:{d:'Directo a un punto: elimina los waypoints intermedios y crea un punto de viraje (T-P) en la posición actual. Útil cuando ATC autoriza un directo.',
+ help:{d:'Directo a un punto: elimina los waypoints intermedios y crea un punto de viraje (T-P) en la posición actual. A la derecha eliges cómo llegar: directo, con puntos al través o interceptando un radial.',
    L1:'WAYPOINT: escribe un identificador del plan o de la base de datos.',L2:'Elige este waypoint del plan. ↑ ↓ desplazan la lista.',L3:'Elige este waypoint.',L4:'Elige este waypoint.',L5:'Elige este waypoint.',
+   R2:'DIRECT TO: directo desde la posición actual. Es la opción normal.',R3:'WITH ABEAM PTS: directo, conservando los puntos saltados como puntos al través (AB...) para comparar tiempo y combustible.',
+   R4:'RADIAL IN: radial del punto por el que te acercas a él. El rumbo de vuelo es el contrario del radial.',R5:'RADIAL OUT: radial por el que te alejas del punto.',
    L6:'←ERASE: cancela la selección.',R6:'INSERT*: ejecuta el directo.'},
- render(){ putC(0,'DIR TO'); put(1,0,'WAYPOINT','w',1);
+ render(){ const o=S.dirOpt; putC(0,'DIR TO'); put(1,0,'WAYPOINT','w',1);
    put(2,0,S.dirSel?S.dirSel:'[     ]',S.dirSel?'y':'c');
    if(!S.fpln.length){ put(4,0,'NO F-PLN','w'); return; }
    put(3,0,'F-PLN WPTS','w',1);
    dirCands().slice(S.dirScroll,S.dirScroll+4).forEach((id,i)=>{ put(4+2*i,0,'←','w'); put(4+2*i,1,id,'g'); });
-   if(S.dirSel){ put(12,0,'←ERASE','a'); putR(12,'INSERT*','a'); } },
+   if(S.dirSel){ const on=m=>o.m===m, opt=(r,m,t)=>putR(r,t+(on(m)?' ':'*'),on(m)?'y':'c'), rd=(r,m,t)=>{ putR(r-1,t,'w',1); putR(r,on(m)?p3(o.rad)+'°':'[ ]°',on(m)?'y':'c'); };
+     opt(4,'direct','DIRECT TO'); putR(5,'WITH  ','w',1); opt(6,'abeam','ABEAM PTS'); rd(8,'in','RADIAL IN '); rd(10,'out','RADIAL OUT');
+     put(12,0,'←ERASE','a'); putR(12,'INSERT*','a'); } },
  scroll(d){ const n=dirCands().length; S.dirScroll=Math.max(0,Math.min(Math.max(0,n-4),S.dirScroll+d)); },
  lsk:{
   L1(v){ if(!v) return; if(!S.fpln.length) return 'NOT ALLOWED'; if(!/^[A-Z]{2,5}$/.test(v)) return 'FORMAT ERROR'; if(!dirCands().includes(v)&&!lookupFix(v)) return 'NOT IN DATABASE'; S.dirSel=v; use(); },
   L2(){ return P.DIRTO.pick(0); },L3(){ return P.DIRTO.pick(1); },L4(){ return P.DIRTO.pick(2); },L5(){ return P.DIRTO.pick(3); },
-  L6(){ S.dirSel=null; },
-  R6(){ if(S.dirSel) directTo(S.dirSel); }},
+  R2(){ if(S.dirSel) S.dirOpt={m:'direct',rad:null}; },R3(){ if(S.dirSel) S.dirOpt={m:'abeam',rad:null}; },R4:dirRadial('in'),R5:dirRadial('out'),
+  L6(){ S.dirSel=null; S.dirOpt={m:'direct',rad:null}; },
+  R6(){ if(S.dirSel) return directTo(S.dirSel,S.dirOpt); }},
  pick(i){ const id=dirCands()[S.dirScroll+i]; if(id) S.dirSel=id; }};
 
 /* ---------- PERF ---------- */
@@ -543,14 +617,18 @@ P.PERF_TO={name:'PERF TAKE OFF',
   R5:thrEntry(()=>S.perf,()=>S.init.from,'engOut'),
   R6:()=>go('PERF_CLB')}};
 
+/* L6 of the PERF pages: previous phase, or ACTIVATE APPR PHASE (two presses) on the page of the phase being flown. */
+const canAppr=ph=>!!S.air&&!S.act&&S.air.phase===ph&&ph!=='APPR';
+function prevRender(ph){ if(canAppr(ph)){ put(11,1,S.apprConf?'CONFIRM':'ACTIVATE','a',1); put(12,0,(S.apprConf?'*':'←')+'APPR PHASE','a'); } else { put(11,0,'PREV','w',1); put(12,0,'<PHASE'); } }
+function prevPress(ph,prev){ if(!canAppr(ph)){ go(prev); return; } if(!S.apprConf){ S.apprConf=true; return; } S.air.phase='APPR'; go('PERF_APPR'); }
 function phasePage(id,title,managed,prev,next,extra){
   return {name:'PERF '+title,
    help:Object.assign({d:`Fase de ${({CLB:'ascenso',CRZ:'crucero',DES:'descenso'})[title]}: modo de velocidad ECON (según el cost index) y velocidad administrada por el FMGC.`,
-     L1:'ACT MODE: modo de velocidad activo (ECON).',L2:'CI: cost index ingresado en INIT A.',L3:'MANAGED: velocidad/Mach administrada.',L4:'SELECTED: velocidad preseleccionada (no simulado).',L6:'<PREV PHASE: fase anterior.',R6:'NEXT PHASE>: fase siguiente.'},extra&&extra.help),
+     L1:'ACT MODE: modo de velocidad activo (ECON).',L2:'CI: cost index ingresado en INIT A.',L3:'MANAGED: velocidad/Mach administrada.',L4:'SELECTED: velocidad preseleccionada (no simulado).',L6:'<PREV PHASE: fase anterior. En la fase que se está volando es ←ACTIVATE APPR PHASE, y pide una segunda pulsación para confirmar.',R6:'NEXT PHASE>: fase siguiente.'},extra&&extra.help),
    render(){ putC(0,title); put(1,0,'ACT MODE','w',1); put(2,0,'ECON','g'); put(3,0,'CI','w',1); put(4,0,S.init.ci!=null?String(S.init.ci):'---',S.init.ci!=null?'c':'w');
      put(5,0,'MANAGED','w',1); put(6,0,managed,'m'); put(7,0,'SELECTED','w',1); put(8,0,'[ ]','c');
-     if(extra) extra.render(); put(11,0,'PREV','w',1); put(12,0,'<PHASE'); putR(11,'NEXT ','w',1); putR(12,'PHASE>'); },
-   lsk:{L6:()=>go(prev),R6:()=>go(next),L4:v=>v?NA:undefined}};
+     if(extra) extra.render(); prevRender(title); putR(11,'NEXT ','w',1); putR(12,'PHASE>'); },
+   lsk:{L6:()=>prevPress(title,prev),R6:()=>go(next),L4:v=>v?NA:undefined}};
 }
 P.PERF_CLB=phasePage('PERF_CLB','CLB','*250/0.78','PERF_TO','PERF_CRZ');
 P.PERF_CRZ=phasePage('PERF_CRZ','CRZ','*.78','PERF_CLB','PERF_DES',{help:{R3:'DES CABIN RATE: tasa de descenso de la cabina presurizada.'},render(){ putR(5,'DES CABIN RATE','w',1); putR(6,'-350FT/MN','c'); }});
@@ -584,20 +662,21 @@ P.PERF_APPR={name:'PERF APPR',
   R4(){ S.perf.ldg='CONF3'; }, R5(){ S.perf.ldg='FULL'; },
   L6:()=>go('PERF_DES'), R6:()=>go('PERF_GA')}};
 P.PERF_GA={name:'PERF GO AROUND',
- help:{d:'Motor y al aire: altitudes de reducción de empuje y aceleración para la frustrada.',L1:'THR RED/ACC: altitudes de reducción de empuje y aceleración sobre el nivel del mar. Por defecto, 1500 ft sobre el destino.',L2:'ENG OUT ACC: aceleración con un motor fallado.',L6:'<PREV PHASE: aproximación.'},
- render(){ const g=S.perf.ga; putC(0,'GO AROUND'); put(1,0,'THR RED/ACC','w',1); put(2,0,`${g.thrRed??'-----'}/${g.acc??'-----'}`,g.acc?'c':'w'); put(3,0,'ENG OUT ACC','w',1); put(4,0,String(g.engOut??'-----'),g.engOut?'c':'w'); put(11,0,'PREV','w',1); put(12,0,'<PHASE'); },
- lsk:{L1:thrEntry(()=>S.perf.ga,()=>S.init.to),L2:thrEntry(()=>S.perf.ga,()=>S.init.to,'engOut'),L6:()=>go('PERF_APPR')}};
+ help:{d:'Motor y al aire: altitudes de reducción de empuje y aceleración para la frustrada.',L1:'THR RED/ACC: altitudes de reducción de empuje y aceleración sobre el nivel del mar. Por defecto, 1500 ft sobre el destino.',L2:'ENG OUT ACC: aceleración con un motor fallado.',L6:'<PREV PHASE: aproximación. Después de una frustrada es ←ACTIVATE APPR PHASE, con segunda pulsación para confirmar.'},
+ render(){ const g=S.perf.ga; putC(0,'GO AROUND'); put(1,0,'THR RED/ACC','w',1); put(2,0,`${g.thrRed??'-----'}/${g.acc??'-----'}`,g.acc?'c':'w'); put(3,0,'ENG OUT ACC','w',1); put(4,0,String(g.engOut??'-----'),g.engOut?'c':'w'); prevRender('GA'); },
+ lsk:{L1:thrEntry(()=>S.perf.ga,()=>S.init.to),L2:thrEntry(()=>S.perf.ga,()=>S.init.to,'engOut'),L6:()=>prevPress('GA','PERF_APPR')}};
 
 /* ---------- PROG / FUEL PRED ---------- */
+export const recMax=fc=>fc&&fc.tow!=null?Math.min(398,Math.round((430-fc.tow*1.1)/10)*10):398;
 P.PROG={name:'PROG',
  help:{d:'Progreso del vuelo: niveles de crucero, rumbo y distancia a cualquier punto y precisión de la navegación.',
    L1:'CRZ / OPT / REC MAX: nivel de crucero, óptimo y máximo recomendado para el peso actual.',L2:'<REPORT: reporte de posición (no simulado).',L3:'POSITION UPDATE AT: actualización manual de posición (no simulado).',
    R4:'TO: escribe un waypoint o aeropuerto y verás rumbo/distancia desde la posición actual.',L5:'<GPS: predicción de disponibilidad GPS (no simulado).',L6:'REQUIRED / ESTIMATED: precisión requerida vs. estimada. HIGH = navegación precisa.'},
  render(){ const i=S.init, fc=fuelCalc();
-   putC(0,S.air?({CLB:'CLIMB',CRZ:'CRUISE',DES:'DESCENT',APPR:'APPROACH'})[S.air.phase]:'TAKE OFF','g'); if(i.flt) putR(0,i.flt);
+   putC(0,S.air?({CLB:'CLIMB',CRZ:'CRUISE',DES:'DESCENT',APPR:'APPROACH',GA:'GO AROUND'})[S.air.phase]:'TAKE OFF','g'); if(i.flt) putR(0,i.flt);
    put(1,1,'CRZ','w',1); put(1,9,'OPT','w',1); putR(1,'REC MAX','w',1);
    put(2,0,i.crz?'FL'+String(i.crz).padStart(3,'0'):'-----',i.crz?'c':'w');
-   const rm=fc&&fc.tow!=null?Math.min(398,Math.round((430-fc.tow*1.1)/10)*10):398; const opt=fc&&fc.tow!=null?Math.min(rm,Math.round((420-fc.tow*1.2)/10)*10):null;
+   const rm=recMax(fc); const opt=fc&&fc.tow!=null?Math.min(rm,Math.round((420-fc.tow*1.2)/10)*10):null;
    put(2,8,opt?'FL'+opt:'FL---','g'); putR(2,'FL'+rm,'m');
    put(4,0,'<REPORT'); put(5,0,'POSITION UPDATE AT','w',1); put(6,0,'*[      ]','c');
    put(7,1,'BRG /DIST','w',1);
@@ -660,19 +739,27 @@ P.RADNAV={name:'RAD NAV',
   L4:crsEntry('ilsCrs'),L5:adfEntry('adf1'),R5:adfEntry('adf2')}};
 
 /* ---------- SEC / ATC ---------- */
+/** Puts a secondary plan in place of the active one. In flight it starts at the point the aircraft is flying from. */
+function activateSec(sec){
+  const s=clone(sec), i=S.air?s.fpln.findIndex(x=>x.id===S.fpln[0].id):-1; if(i>0) s.fpln.splice(0,i);
+  for(const k of ['fpln','dep','arr','perf','init','steps']) S[k]=s[k];
+  if(s.rad.ilsAuto) Object.assign(S.rad,{ils:s.rad.ils,ilsCrs:s.rad.ilsCrs,ilsAuto:true}); else untuneIls();
+  S.tmpy=null; S.scroll=0; go('FPLN'); return S.air?undefined:{t:'CHECK TAKEOFF DATA',c:'a'};
+}
 P.SEC={name:'SEC INDEX',
- help:{d:'Índice del plan secundario: una copia del plan activo para preparar alternativas sin tocarlo.',L1:'<COPY ACTIVE: copia el plan activo al secundario.',R1:'SEC F-PLN>: muestra el plan secundario.',L2:'<SWAP ACTIVE: intercambia activo y secundario (no simulado).',L3:'<DELETE SEC: borra el plan secundario.'},
- render(){ putC(0,'SEC INDEX'); put(2,0,'<COPY ACTIVE'); put(4,0,'<SWAP ACTIVE'); if(S.sec){ put(6,0,'<DELETE SEC'); putR(2,'SEC F-PLN>'); putR(1,'SEC COPIED ','g',1); } },
- lsk:{L1(){ if(!S.fpln.length) return 'NOT ALLOWED'; S.sec=clone(S.fpln); S.secScroll=0; }, R1(){ if(S.sec) go('SECFPLN'); }, L2:()=>NA, L3(){ if(S.sec) S.sec=null; }}};
-P.SECFPLN={name:'SEC F-PLN',
- help:{d:'Plan secundario. En este entrenador es de solo lectura; ↑ ↓ para desplazarte. Pulsa SEC F-PLN para volver al índice.'},
- render(){ renderPlan(S.sec||[],{sec:true,scroll:S.secScroll}); },
- scroll(d){ const n=fplnItems(S.sec||[]).length; S.secScroll=Math.max(0,Math.min(n-1,S.secScroll+d)); },
- lsk:Object.fromEntries(['L1','L2','L3','L4','L5','R1','R2','R3','R4','R5'].map(k=>[k,()=> 'NOT ALLOWED']))};
+ help:{d:'Índice del plan secundario: una copia del plan activo para preparar alternativas sin tocarlo.',L1:'<COPY ACTIVE: copia el plan activo al secundario.',R1:'SEC F-PLN>: abre el plan secundario para revisarlo o cambiarlo.',L2:'<SWAP ACTIVE: intercambia activo y secundario.',R2:'PERF>: datos de performance del plan secundario.',L3:'<DELETE SEC: borra el plan secundario.',L4:'*ACTIVATE SEC: el plan secundario pasa a ser el activo.'},
+ render(){ putC(0,'SEC INDEX'); put(2,0,'<COPY ACTIVE'); if(S.sec){ put(4,0,'<SWAP ACTIVE'); put(6,0,'<DELETE SEC'); put(8,0,'*ACTIVATE SEC','a'); putR(2,'SEC F-PLN>'); putR(4,'PERF>'); putR(1,'SEC COPIED ','g',1); } },
+ lsk:{L1(){ if(!S.fpln.length) return 'NOT ALLOWED'; S.sec=clone({...grab(),tmpy:null,scroll:0}); }, R1(){ if(S.sec){ enterSec(); go('SECFPLN'); } }, R2(){ if(S.sec){ enterSec(); go(S.air?'PERF_'+S.air.phase:'PERF_TO'); } },
+  L2(){ if(!S.sec) return; const act=clone({...grab(),tmpy:null,scroll:0}), r=activateSec(S.sec); S.sec=act; return r; }, L3(){ if(S.sec) S.sec=null; }, L4(){ if(S.sec) return activateSec(S.sec); }}};
+P.SECFPLN={...P.FPLN,name:'SEC F-PLN',
+ help:{...P.FPLN.help,d:'Plan secundario, en blanco. Se cambia igual que el activo, pero sin plan temporal: cada cambio queda hecho y el avión no lo sigue hasta que pulses *ACTIVATE SEC. Pulsa SEC F-PLN para volver al índice.',L6:'Línea de destino (hora, distancia total, combustible estimado). Abre la LAT REV del destino.',R6:'Combustible estimado al llegar con el plan secundario.'},
+ render(){ renderPlan(S.fpln,{sec:true,scroll:S.scroll}); }};
 P.ATC={name:'ATC MENU',
  help:{d:'Comunicaciones por datalink con el control de tránsito aéreo (CPDLC). Este entrenador muestra el menú, pero no simula el enlace.',L1:'<LAT REQ: solicitud lateral (directo, desvío).',R1:'VERT REQ>: solicitud vertical (nivel, ascenso).',L2:'<WHEN CAN WE: pregunta a ATC cuándo se puede.',R2:'OTHER REQ>',L3:'<MSG RECORD: historial de mensajes.',R3:'TEXT>: mensaje libre.',L6:'<CONNECTION: estado de conexión con el centro ATC.'},
  render(){ putC(0,'ATC MENU'); put(2,0,'<LAT REQ'); putR(2,'VERT REQ>'); put(4,0,'<WHEN CAN WE'); putR(4,'OTHER REQ>'); put(6,0,'<MSG RECORD'); putR(6,'TEXT>'); put(11,0,'NOTIFY','w',1); put(12,0,'<CONNECTION'); },
  lsk:Object.fromEntries(['L1','L2','L3','L6','R1','R2','R3'].map(k=>[k,()=>NA]))};
+
+Object.assign(P,AIR_PAGES);
 
 /* =========================================================
    INPUT DISPATCH
@@ -682,17 +769,18 @@ export function lsk(key){
   E={type:'lsk',key,page:S.page};
   const pg=P[S.page], fn=pg.lsk&&pg.lsk[key];
   S.msg=null;
-  if(fn){ const r=fn(S.scratch); if(typeof r==='string') S.msg={t:r,c:'w'}; else if(r&&r.t) S.msg=r; }
-  E.error=!!S.msg&&S.msg.c==='w'; E.has=!!fn;
+  let r; if(fn){ r=fn(S.scratch); if(typeof r==='string') S.msg={t:r,c:'w'}; else if(r&&r.t) S.msg=r; }
+  if(S.act&&S.tmpy) insertTmpy(); // the secondary has no temporary plan
+  E.error=typeof r==='string'; E.has=!!fn;
 }
 function typeChar(ch){ if(S.msg){ S.msg=null; } if(S.scratch==='CLR') S.scratch=''; if(S.scratch.length<22) S.scratch+=ch; }
 /** Presses any other key: page keys, arrows, CLR, characters. */
 export function key(k){
   E={type:'key',key:k};
-  const goPage={DIR:()=>{ S.dirSel=null; S.dirScroll=0; go('DIRTO'); },PROG:()=>go('PROG'),PERF:()=>go(S.air?'PERF_'+S.air.phase:'PERF_TO'),INIT:()=>go('INITA'),DATA:()=>go('DATA'),
+  const goPage={DIR:()=>{ S.dirSel=null; S.dirOpt={m:'direct',rad:null}; S.dirScroll=0; go('DIRTO'); },PROG:()=>go('PROG'),PERF:()=>go(S.air?'PERF_'+S.air.phase:'PERF_TO'),INIT:()=>go('INITA'),DATA:()=>go('DATA'),
     FPLN:()=>{ go('FPLN'); },RADNAV:()=>go('RADNAV'),FUELPRED:()=>go('FUELPRED'),SECFPLN:()=>go('SEC'),ATC:()=>go('ATC'),MENU:()=>go('MENU'),
     AIRPORT:()=>{ go('FPLN'); const i=plan().findIndex(x=>x.kind==='dest'); S.scroll=i>=0?i:0; }};
-  if(goPage[k]) goPage[k]();
+  if(goPage[k]){ leaveSec(); goPage[k](); }
   else if(k==='BRT') S.brt=Math.min(1.15,S.brt+0.15);
   else if(k==='DIM') S.brt=Math.max(0.3,S.brt-0.15);
   else if(k==='LEFT'||k==='RIGHT'){ const pg=P[S.page]; const r=pg.slew&&pg.slew(k==='LEFT'?-1:1); if(typeof r==='string') S.msg={t:r,c:'w'}; }

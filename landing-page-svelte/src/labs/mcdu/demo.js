@@ -8,8 +8,8 @@ export const parse=demo=>demo.trim().split(/\s+/).filter(Boolean)
 const ch=c=>c===' '?'SP':c
 
 function fplnLine(find,side){
-  const list=S.page==='SECFPLN'?S.sec.fpln:plan(), i=list.findIndex(find); if(i<0) throw new Error('demo: not in the F-PLN')
-  const now=S.page==='SECFPLN'?S.secScroll:S.scroll, out=S.page==='FPLN'||S.page==='SECFPLN'?[]:['FPLN'], max=list.length+1
+  const list=plan(), i=list.findIndex(find); if(i<0) throw new Error('demo: not in the F-PLN')
+  const now=S.scroll, out=S.page==='FPLN'||S.page==='SECFPLN'?[]:['FPLN'], max=list.length+1
   let s=now; while(i-s>4){ s++; out.push('UP') } while(s>i&&s>0){ s--; out.push('DOWN') }
   if(s>max) throw new Error('demo: scroll'); out.push(side+(i-s+1)); return out
 }

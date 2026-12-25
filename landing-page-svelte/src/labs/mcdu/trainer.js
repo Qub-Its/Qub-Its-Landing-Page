@@ -1,12 +1,13 @@
 // MCDU trainer page: hardware, screen, guide panel and exercises. The model is in engine.js (pure), the exercises in levels.js.
 // Language: /en/... (or ?lang=en in local dev) = English; anything else = Spanish. Spanish copy lives in the HTML and in
 // engine.js, English overrides in i18n.js; exercises carry both languages.
-import {S,E,P,SC,BX,blank,put,plan,clone,reset,restore,snapshot,lsk,key,clrAll as clearAll} from './engine.js'
+import {S,E,P,SC,BX,draw,onActive,put,plan,clone,reset,restore,snapshot,lsk,key,clrAll as clearAll} from './engine.js'
 import {AP,APPRS} from './navdb.js'
 import {UIS,KEY_HELP,KEY_EX,STATIC_EN,HELP_EN,KEY_HELP_EN,KEY_EX_EN} from './i18n.js'
 import {GLOSSES} from './glossary.js'
 import {LEVELS,GROUPS,fill,rng} from './levels.js'
 import {parse,expand,press,play} from './demo.js'
+import {holdNm} from './pages-air.js'
 import * as store from './progress.js'
 
 const LANG=/^\/en(\/|$)/.test(location.pathname)||new URLSearchParams(location.search).get('lang')==='en'?'en':'es';
@@ -65,7 +66,7 @@ function gloss(text){
   return out+escText(text.slice(last));
 }
 function render(){
-  blank(); const pg=P[S.page]; pg.render();
+  draw();
   // scratchpad
   if(S.msg) put(13,0,S.msg.t.slice(0,24),S.msg.c||'w'); else if(S.scratch) put(13,0,S.scratch,S.scratch==='CLR'?'w':'w');
   let h='';
@@ -120,12 +121,14 @@ function startLevel(i,{solo=false,at=0}={}){
   if(window.matchMedia('(max-width: 980px)').matches){ closePanel(); document.getElementById('taskbar').scrollIntoView({block:'start'}); }
 }
 /** Solves the current task silently, from the state in which it began. */
-function solveNow(){ const L=lv(); restoreTask(); play(fill(L.tasks[run.at].demo,run.d)); run.at++; run.snap=snapshot(); }
+function solveNow(){ const L=lv(); restoreTask(); play(fill(L.tasks[run.at].demo,run.d)); nextTask(); run.snap=snapshot(); }
+/** One task further; `pre` moves the aircraft to where the next one starts. */
+function nextTask(){ const T=lv().tasks[++run.at]; if(T?.pre) onActive(()=>T.pre(run.d)); }
 function restoreTask(){ const {explain,brt}=S; restore(run.snap); S.explain=explain; S.brt=brt; }
 function countError(){ if(run&&!demoing&&E.error&&run.at<lv().tasks.length) run.errors++; }
 function checkTasks(){
   if(!run||demoing) return; const L=lv(), n=L.tasks.length; let adv=false;
-  while(run.at<n&&L.tasks[run.at].ok(run.d)){ run.at++; adv=true; }
+  while(run.at<n&&onActive(()=>L.tasks[run.at].ok(run.d))){ nextTask(); adv=true; }
   if(adv) advanced();
 }
 function advanced(){
@@ -154,12 +157,12 @@ function skipTask(){ stopDemo(); run.helped=true; solveNow(); advanced(); after(
 
 /* Plain-data copy of the visible flight plan for the 3D map tab (fpln3d/tab.js), sent after every interaction. */
 function planSnapshot(){
-  const items=clone(plan()), dest=items.find(x=>x.kind==='dest')?.id;
+  const items=clone(plan()).map(x=>x.t==='hold'?{...x,nm:holdNm(x)}:x), dest=items.find(x=>x.kind==='dest')?.id;
   const appr=S.arr.appr&&dest?(APPRS[dest]||[]).find(a=>a.n===S.arr.appr):null;
   const ids=[...new Set(items.filter(x=>x.kind==='orig'||x.kind==='dest').map(x=>x.id))].filter(id=>AP[id]);
-  return {items,tmpy:!!S.tmpy,crz:S.init.crz,startAlt:S.air?S.air.alt:null,depRwy:S.dep.rwy,arrRwy:appr?appr.rwy:null,airports:Object.fromEntries(ids.map(id=>[id,clone(AP[id])]))};
+  return {items,tmpy:!!S.tmpy,crz:S.air&&/DES|APPR|GA/.test(S.air.phase)?S.air.alt/100:S.init.crz,steps:clone(S.steps),startAlt:S.air?S.air.alt:null,depRwy:S.dep.rwy,arrRwy:appr?appr.rwy:null,airports:Object.fromEntries(ids.map(id=>[id,clone(AP[id])]))};
 }
-function publishPlan(){ const snap=planSnapshot(); window.__mcduPlan=snap; document.dispatchEvent(new CustomEvent('mcdu:plan',{detail:snap})); }
+function publishPlan(){ const snap=onActive(planSnapshot); window.__mcduPlan=snap; document.dispatchEvent(new CustomEvent('mcdu:plan',{detail:snap})); }
 function after(){ checkTasks(); render(); syncTip(); publishPlan(); }
 
 const tb=document.getElementById('taskbar');

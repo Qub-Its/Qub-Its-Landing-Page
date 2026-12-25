@@ -29,8 +29,10 @@ export function runwayHeading(id) {
 export function profileAt(route, d) {
   const { crzFt, origEl, destEl, totalNm } = route;
   if (crzFt == null || route.points.length < 2) return origEl;
+  let top = Math.max(crzFt, origEl, destEl);
+  for (const s of route.steps || []) if (d > s.distNm) top = Math.max(top, Math.min(s.ft, top + ((d - s.distNm) / CLIMB_NM_PER_KFT) * 1000));
   const up = origEl + (d / CLIMB_NM_PER_KFT) * 1000, down = destEl + ((totalNm - d) / DESCENT_NM_PER_KFT) * 1000;
-  return Math.min(Math.max(crzFt, origEl, destEl), up, down);
+  return Math.min(top, up, down);
 }
 
 function posAt(route, d) {
@@ -45,13 +47,25 @@ function posAt(route, d) {
 
 const at = (route, d) => { const { x, z } = posAt(route, d); return { distNm: d, x, z, altFt: profileAt(route, d) }; };
 
+/** Holding pattern on the ground plane, in NM: the inbound course ends at the fix and every turn starts there. */
+export function holdPath({ x, z, crs, turn, nm }, scale = 1, steps = 12) {
+  const c = crs * rad, dx = Math.sin(c), dz = -Math.cos(c), side = turn === 'L' ? -1 : 1, rx = Math.cos(c) * side, rz = Math.sin(c) * side;
+  const r = 1.2 * scale, len = nm * scale, pts = [];
+  for (const [back, sign] of [[0, 1], [len, -1]]) for (let i = 0; i <= steps; i++) {
+    const a = (Math.PI * i) / steps, across = r * (1 - sign * Math.cos(a)), along = sign * r * Math.sin(a) - back;
+    pts.push({ x: x + rx * across + dx * along, z: z + rz * across + dz * along });
+  }
+  return [...pts, pts[0]];
+}
+
 /** @param {any} snap mcdu:plan snapshot */
 export function buildRoute(snap) {
   const airports = snap?.airports || {};
-  const wpts = [];
+  const wpts = [], holds = [];
   let gap = false;
   for (const it of snap?.items || []) {
     if (it?.t === 'disco') { gap = wpts.length > 0; continue; }
+    if (it?.t === 'hold') { if (wpts.length) holds.push({ ...it, i: wpts.length - 1 }); continue; }
     if (it?.t !== 'wpt' || !Number.isFinite(it.lat) || !Number.isFinite(it.lon)) continue;
     wpts.push({ id: it.id, kind: it.kind || 'wpt', lat: it.lat, lon: it.lon, discoBefore: gap });
     gap = false;
@@ -67,15 +81,19 @@ export function buildRoute(snap) {
     return { id: w.id, kind: w.kind, x, z, distNm: cum, altFt: 0, discoBefore: w.discoBefore };
   });
   const route = { points, legs: [], segments: [], toc: null, tod: null, peak: null, totalNm: cum,
-    flat: crzFt == null || points.length < 2, crzFt, origEl, destEl, center: proj.center };
+    flat: crzFt == null || points.length < 2, crzFt, origEl, destEl, center: proj.center,
+    steps: crzFt == null ? [] : (snap?.steps || []).map((s) => ({ ft: s.alt, distNm: points.find((p) => p.id === s.at)?.distNm })).filter((s) => s.distNm != null) };
   for (const p of points) p.altFt = profileAt(route, p.distNm);
+  route.holds = holds.map((h) => ({ ...h, x: points[h.i].x, z: points[h.i].z, altFt: points[h.i].altFt }));
   if (points.length < 2) return route;
 
   const breaks = [];
   if (crzFt != null) {
     const climbEnd = Math.max(0, ((crzFt - origEl) / 1000) * CLIMB_NM_PER_KFT);
-    const descStart = cum - Math.max(0, ((crzFt - destEl) / 1000) * DESCENT_NM_PER_KFT);
-    if (climbEnd < descStart) { route.toc = at(route, climbEnd); route.tod = at(route, descStart); breaks.push(route.toc, route.tod); }
+    const topFt = Math.max(crzFt, ...route.steps.map((s) => s.ft));
+    const descStart = cum - Math.max(0, ((topFt - destEl) / 1000) * DESCENT_NM_PER_KFT);
+    if (climbEnd < descStart) { route.toc = at(route, climbEnd); route.tod = at(route, descStart); breaks.push(route.toc, route.tod);
+      let ft = crzFt; for (const s of route.steps) { breaks.push(at(route, s.distNm), at(route, Math.min(descStart, s.distNm + ((s.ft - ft) / 1000) * CLIMB_NM_PER_KFT))); ft = s.ft; } }
     else {
       const k1 = 1000 / CLIMB_NM_PER_KFT, k2 = 1000 / DESCENT_NM_PER_KFT;
       const d = Math.min(cum, Math.max(0, (destEl - origEl + cum * k2) / (k1 + k2)));
