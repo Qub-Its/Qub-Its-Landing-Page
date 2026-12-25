@@ -56,5 +56,7 @@
   .next { right: calc(max(14px, env(safe-area-inset-right)) + 72px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 8px); min-width: 92px; min-height: 64px; padding: 8px 14px; font: 600 17px 'IBM Plex Sans', system-ui, sans-serif; color: #06222a; background: var(--cyan); border: 0; border-radius: 12px; }
   .next.stop { color: #2a0d08; background: var(--amber); }
   .next:active { filter: brightness(1.2); }
+  /* Beside the button: this page has no row of system buttons under the stick, as the A320 has. */
+  @media (max-width: 760px) and (orientation: portrait) { .touch .pad, .touch .lever { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } }
   @media (max-width: 760px) and (orientation: portrait) { .next { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px); } }
 </style>

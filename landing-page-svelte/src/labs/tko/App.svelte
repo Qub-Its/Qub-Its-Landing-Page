@@ -196,7 +196,7 @@
 <!-- Safari starts the sound only inside the click itself; the buttons have already acted when it gets here. -->
 <svelte:window onkeydown={onhelpkey} onblur={() => { if (!autopilot) pause(); }} onclick={() => { if (session.mode === 'flying') cockpit.wakeSound(); }} />
 
-<main class="stage" bind:this={stage} data-mode={mode} data-status={status}>
+<main class="stage" bind:this={stage} data-mode={mode} data-touch={coarse || undefined} data-status={status}>
   <canvas bind:this={canvas} hidden={status === 'nowebgl' || status === 'error'} aria-label={t.view} onpointerdown={hand('down')} onpointermove={hand('move')} onpointerup={hand('up')} onpointercancel={hand('up')} onwheel={(e) => { if (session.mode === 'replay' && film.replay.camera !== 'cockpit') film.pointer.wheel(e); }}></canvas>
 
   <!-- Hidden, not removed: the feedback panel keeps its button. -->
