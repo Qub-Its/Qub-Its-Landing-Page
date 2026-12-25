@@ -44,7 +44,7 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
 
   const cam = new PerspectiveCamera(FOV, 1, 0.5, 60000), reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let raf = 0, last = 0, frames = 0, clock = 0, height = 1, trail = /** @type {number|null} */ (null), at = CAMERAS.chase.slice(), focus = FOCUS.chase, tower = false, wreck = 0, since = 0, seen = 0, ease = 0.08;
-  const drag = { yaw: 0, pitch: 0 }, turned = { yaw: 0, pitch: 0 }, target = new Vector3(), off = [0, 0, 0];
+  const drag = { yaw: 0, pitch: 0 }, turned = { yaw: 0, pitch: 0 }, target = new Vector3(), up = new Vector3(0, 1, 0), tilt = new Quaternion(), off = [0, 0, 0];
   let hit = /** @type {any[]} */ ([]), landed = /** @type {any} */ (null), contacts = /** @type {any[]} */ ([]);
 
   /** Where the camera stands from the aeroplane, m: x east, y up, −z north. */
@@ -92,7 +92,14 @@ export async function createWorldView(canvas, getState, { camera = 'chase', debu
     place(s, p, dt);
     setC172Controls(model, { aileron: s.yoke.roll, elevator: s.yoke.pitch, rudder: s.rudder, flaps: s.flaps, rpm: s.crashed ? 0 : s.rpm, dt: run, roll: s.onGround ? s.gs * KT * run : 0, t: clock, landing: s.agl < 1000, pxPerRad: height / (2 * Math.tan((cam.fov * RAD) / 2)) });
     // The shadow lies on the level of the runway: over other ground there is none.
-    shadow.mesh.visible = Math.abs(levelDrop(s) - groundDrop(s)) < 1; shadow.set(s.x, s.y, groundDrop(s) - GEAR_M, s.hdg, -p.roll / RAD, p.pitch / RAD);
+    shadow.mesh.rotation.set(-Math.PI / 2, 0, 0); shadow.mesh.visible = Math.abs(levelDrop(s) - groundDrop(s)) < 1; shadow.set(s.x, s.y, groundDrop(s) - GEAR_M, s.hdg, -p.roll / RAD, p.pitch / RAD);
+    // Crashed on a hillside, it lies on the slope under the aeroplane: without it the aeroplane seems to float.
+    const floor = s.crashed === 'hill' ? outdoor.surface(s.x, s.y) : null;
+    if (floor !== null) {
+      const e = 6, h = (/** @type {number} */ a, /** @type {number} */ b) => outdoor.surface(s.x + a, s.y + b) ?? floor;
+      shadow.set(s.x, s.y, 0, s.hdg, -p.roll / RAD, p.pitch / RAD); shadow.mesh.position.y += floor + 0.05;
+      shadow.mesh.quaternion.premultiply(tilt.setFromUnitVectors(up, target.set(h(-e, 0) - h(e, 0), 2 * e, h(0, e) - h(0, -e)).normalize()));
+    }
     const wind = { x: -Math.sin(s.wind.dir * RAD) * s.wind.kt * KT, y: -Math.cos(s.wind.dir * RAD) * s.wind.kt * KT };
     smoke.userData.update(contacts, s.t, wind); dust.userData.update(hit, s.t + since, wind);
     sock.set(s.wind, AIRPORT.view.hdg);

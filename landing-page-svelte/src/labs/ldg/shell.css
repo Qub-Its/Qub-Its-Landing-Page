@@ -53,7 +53,7 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 .by-touch { display: none; }
 .stage[data-touch] .by-touch { display: block; }
 /* The main button stays in sight when the card is taller than the screen. */
-.card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418; }
+.card .go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px #0e1418, 0 24px 0 6px #0e1418; }
 /* The short notice of a real airport stays above it. */
 .card .go-note { position: sticky; bottom: 46px; z-index: 1; margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid #e8a33d; background: #0e1418; box-shadow: 0 0 0 6px #0e1418; font-size: 13px; line-height: 1.35; }
 .card .go.noted { margin-top: 0; }
@@ -94,3 +94,13 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 /* The header stays on one line; the start and pause screens have the same button. */
 @media (max-width: 960px) { .top .guide-open { display: none; } }
 @media (max-width: 800px) { .top :is(nav, .help-open) span { display: none; } }
+
+/* The narrowest phones: the touch buttons take three rows, so the stick and the lever stand above them. */
+@media (max-width: 350px) and (orientation: portrait) {
+  .touch .pad, .touch .lever { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 172px); }
+  main.stage[data-touch] .message { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 34vmin + 186px); }
+  main.stage .readout { gap: 8px; padding-inline: 8px; font-size: 12px; }
+  main.stage .readout b { font-size: 15px; min-width: 3ch; }
+  main.stage .readout .ra b { font-size: 19px; }
+  main.stage .readout .thrust { min-width: 4.4em; }
+}

@@ -433,3 +433,9 @@ html:has(.ck){overflow:hidden}
   .ck.hands:has(.pedals) .readouts{bottom:calc(var(--low) + 216px)}
   .ck .c-aux{width:auto;flex:1 1 0;min-width:0}
 }
+
+/* The narrowest phones: arrows without the word, and the flaps in two rows. */
+@media (max-width: 350px){
+  .ck .c-aux .segbtn .word{display:none}
+  .ck .c-aux [data-part="flapLever"] .seg{display:grid;grid-template-columns:1fr 1fr}
+}

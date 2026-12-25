@@ -34,7 +34,7 @@
 <p>{t.brief[session.scenario] ?? ''}</p>
 <ol>{#each t.steps as step}<li>{@html step}</li>{/each}</ol>
 <label class="switch"><input type="checkbox" checked={session.rudderAssist} onchange={(e) => setRudderAssist(e.currentTarget.checked)} /><span><b>{t.rudder}</b> {t.rudderText}</span></label>
-{#if activeAirport().source === 'aip-cr'}<p class="go-note">{CR_NOTICE[lang].short}</p>{/if}
+{#if activeAirport().source === 'aip-cr'}<p class="go-note"><b>{activeAirport().name[lang]} {activeAirport().runway.id}</b> · {CR_NOTICE[lang].short}</p>{/if}
 <button type="button" class="go" class:noted={activeAirport().source === 'aip-cr'} onclick={fly}>{t.fly}</button>
 <div class="actions"><button type="button" onclick={() => lookUp(true)}>{t.overhead.open}</button></div>
 <ControlsHelp {t} {onhelp} {onguide} />

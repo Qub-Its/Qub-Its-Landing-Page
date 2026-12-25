@@ -77,8 +77,8 @@
     <div class="group" class:lit={lit('trimWheel')} data-part="trimWheel">
       {@render name('trimWheel', t.trim)}
       <div class="seg" role="group" aria-label={t.trim}>
-        <button type="button" class="segbtn" class:on={held === 'trimDown'} disabled={off} aria-label={t.trimDownBtn} {...hold('trimDown')}>▲ {t.trimDn.split(' ')[0]} ↓</button>
-        <button type="button" class="segbtn" class:on={held === 'trimUp'} disabled={off} aria-label={t.trimUpBtn} {...hold('trimUp')}>▼ {t.trimUp.split(' ')[0]} ↑</button>
+        <button type="button" class="segbtn" class:on={held === 'trimDown'} disabled={off} aria-label={t.trimDownBtn} {...hold('trimDown')}>▲ <span class="word">{t.trimDn.split(' ')[0]}</span> ↓</button>
+        <button type="button" class="segbtn" class:on={held === 'trimUp'} disabled={off} aria-label={t.trimUpBtn} {...hold('trimUp')}>▼ <span class="word">{t.trimUp.split(' ')[0]}</span> ↑</button>
       </div>
     </div>
     <div class="group" class:lit={lit('flapLever')} data-part="flapLever">
