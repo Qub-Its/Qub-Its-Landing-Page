@@ -23,20 +23,24 @@ const THREE = {
  * @param {{ runway: import('../../shared/world/runway.js').Runway, airport: Airport, debugFail?: boolean }} o runway: the one in use, whose content the simulation replaces
  */
 export async function createWorldView(canvas, { runway, airport, debugFail = false }) {
+  let hidePlain = () => {};
   const view = await createCockpitView(THREE, canvas, { runway: airport.runway, layout: runwayLayout(airport.runway), airport, debugFail, deck(sheet) {
     const pfd = sheet(SIZE, SIZE), nd = sheet(SIZE, SIZE), ewd = sheet(SIZE, SIZE), sd = sheet(SIZE, SIZE), fcu = sheet(512, 64);
     const onRunway = (/** @type {(g: any, s: any, rw: any) => void} */ draw) => (/** @type {any} */ g, /** @type {any} */ s) => draw(g, s, runway);
     const paint = createPainter([{ sheet: pfd, draw: onRunway(drawPfd) }], [{ sheet: ewd, draw: drawEngines }, { sheet: nd, draw: onRunway(drawNd) }, { sheet: sd, draw: drawWheels }, { sheet: fcu, draw: onRunway(drawFcu) }]);
-    const { group, setPose } = buildFlightDeck(THREE, {
+    const { group, setPose, hidePlainOverhead } = buildFlightDeck(THREE, {
       textures: { pfd: pfd.map, nd: nd.map, ewd: ewd.map, sd: sd.map, fcu: fcu.map }, standbyCrop: STANDBY_CROP,
       textTexture: (draw, size) => { const t = sheet(size, size); draw(t.g); return t.map; },
     });
+    hidePlain = hidePlainOverhead;
     return { group, update(v, now) { setPose(v.pose); paint(now, v.state); } };
   } });
   /** Built the first time a replay is opened. */
   let replay = /** @type {ReturnType<typeof createReplayScene>|null} */ (null);
 
   return {
+    /** Puts the overhead panel in the cockpit. @param {(THREE: any, o: any) => ReturnType<typeof import('../../shared/three/overhead.js').buildOverhead>} build @param {boolean} small */
+    addOverhead(build, small) { const part = view.addInside((sheet) => build(THREE, { sheet, small })); hidePlain(); return part; },
     /** Changes what surrounds the runway. @param {Airport} next */
     place(next) { view.outdoor.place(next.runway, runwayLayout(next.runway), next); },
     /** Prepares the replay of a recording (lib/replay.svelte.js). @param {Parameters<ReturnType<typeof createReplayScene>['load']>[0]} data */
@@ -57,7 +61,7 @@ export async function createWorldView(canvas, { runway, airport, debugFail = fal
     /**
      * @param {{ pitch: number, bank: number, hdg: number }} sample
      * `state`: what the displays show; `pose`: where the controls stand (lib/deck-pose.js).
-     * @param {{ mode: 'cockpit', state: any, pose: ReturnType<typeof import('../lib/deck-pose.js').createDeckPose>, eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number }} v
+     * @param {{ mode: 'cockpit', state: any, pose: ReturnType<typeof import('../lib/deck-pose.js').createDeckPose>, eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number, head?: number[] }} v
      */
     render: (sample, v) => view.render(sample, v),
     resize: view.resize, info: view.info, dispose: view.dispose,

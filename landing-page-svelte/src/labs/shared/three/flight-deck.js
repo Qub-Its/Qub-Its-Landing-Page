@@ -1,7 +1,7 @@
 // A320-type flight deck seen from the left seat: windscreen frame, glareshield with FCU, main panel with displays,
 // side console with sidestick, and pedestal with thrust levers, speed brake and flaps. Everything fixed is one mesh with
 // baked light in its vertex colours (no lights, no shadows); each moving control is one more. Takes THREE as a parameter
-// (needs BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial).
+// (needs BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial).
 // Body frame of the 3D views (x right, y up, −z forward), origin at the pilot's eye, metres. Proportions are eased: the
 // displays are a little larger and the levers a little closer than the real ones, so that they show on a flat screen.
 
@@ -39,29 +39,33 @@ const FCU = { x: CL, y: -0.283, z: -0.777, w: 0.42, h: 0.0525 };
  * @param {any} THREE
  * @param {{ textures?: Record<string, any>, standbyCrop?: number[], textTexture?: (paint: (g: CanvasRenderingContext2D) => void, size: number) => any }} [o]
  *   textures: maps for 'pfd', 'nd', 'ewd', 'sd', 'fcu'; without them the screens stay dark
- * @returns {{ group: any, setPose: (p: import('../../ldg/lib/deck-pose.js').createDeckPose extends () => infer T ? T : never) => void }}
+ * @returns {{ group: any, setPose: (p: import('../../ldg/lib/deck-pose.js').createDeckPose extends () => infer T ? T : never) => void, hidePlainOverhead: () => void }}
  */
 export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 1], textTexture } = {}) {
   const group = new THREE.Group();
   group.name = 'flightDeck';
-  const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape();
+  const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape(), shell = buildDeckShape();
 
   // ---- Windscreen frame: directions seen from the eye (azimuth, elevation, deg) at a distance ahead ----
-  const post = (a, b, w0, w1, dist, gasket = 1) => windowPost(s, a, b, w0, w1, dist, gasket);
+  const post = (a, b, w0, w1, dist, gasket = 1) => windowPost(shell, a, b, w0, w1, dist, gasket);
   post([26, -32], [21, 40], 2.0, 2.5, 1.5);
   post([-41, -34], [-34, 40], 2.6, 3.2, 1.3);
   post([62, -30], [55, 40], 2.0, 2.6, 2.1, 0.9);
   post([-88, -30], [-82, 40], 3, 3.4, 1.1, 0.85);
-  ceiling(s);
-  // Overhead panel: rows of keys, a few of them lit.
-  s.within(lean(-58, [CL, 0.42, -0.55]), () => {
-    s.box(CL, 0.60, -0.55, 0.62, 0.52, 0.03, COL.trim);
+  ceiling(shell);
+  // Drawn first and never hiding anything: the posts are placed by the angle seen from the seat, so near the overhead they would pass in front of it.
+  const lining = mesh(shell, 'deckShell'); lining.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false }); lining.renderOrder = -1;
+  // Overhead panel: rows of keys, a few of them lit, until the real one (overhead.js) is loaded.
+  const above = buildDeckShape();
+  above.within(lean(-58, [CL, 0.42, -0.55]), () => {
+    above.box(CL, 0.60, -0.55, 0.62, 0.52, 0.03, COL.trim);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 9; c++) {
       const x = CL - 0.26 + c * 0.065, y = 0.39 + r * 0.058, n = (r * 7 + c * 5) % 11;
-      if (n === 3) { s.box(x, y, -0.525, 0.012, 0.03, 0.03, COL.metal); continue; }
-      s.box(x, y, -0.53, 0.034, 0.034, 0.012, COL.key); if (n === 0) s.box(x, y - 0.008, -0.523, 0.024, 0.008, 0.002, COL.green);
+      if (n === 3) { above.box(x, y, -0.525, 0.012, 0.03, 0.03, COL.metal); continue; }
+      above.box(x, y, -0.53, 0.034, 0.034, 0.012, COL.key); if (n === 0) above.box(x, y - 0.008, -0.523, 0.024, 0.008, 0.002, COL.green);
     }
   });
+  const plain = mesh(above, 'overheadPlain');
 
   // ---- Glareshield ----
   const X0 = -0.72, X1 = 1.78;
@@ -149,5 +153,5 @@ export function buildFlightDeck(THREE, { textures = {}, standbyCrop = [0, 0, 1, 
     gear.position.y = p.gear ? -0.615 : -0.525;
   }
   setPose({ thrust: 0.8, reverse: 0, flaps: 4, gear: true, spoilersArmed: true, stickPitch: 0, stickRoll: 0 });
-  return { group, setPose };
+  return { group, setPose, /** The real overhead takes the place of the plain one. */ hidePlainOverhead() { plain.visible = false; } };
 }

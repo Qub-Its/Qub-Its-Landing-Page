@@ -1,7 +1,7 @@
 <script>
   // The board: the relief model or the flat chart, moved with a finger, the mouse or the keyboard. It only reads lib/store.
   import { onMount, untrack } from 'svelte';
-  import { createGestures } from '../../shared/overhead737/gestures.js';
+  import { createGestures } from '../../shared/overhead/gestures.js';
   import { createTerrain, loadPicture, terrainUrl } from '../../shared/world/terrain.js';
   import { legOf, withMast, zonesOver } from '../lib/airspace.js';
   import { feet } from '../lib/rounds.js';

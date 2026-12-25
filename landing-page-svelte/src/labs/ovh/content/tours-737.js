@@ -1,16 +1,7 @@
-// Guided tours of the overhead (pure data). A step is done when the visitor has made its moves and its lights are as it says.
-// scripts/check-overhead-page.mjs plays every step.
+// Guided tours of the 737's overhead (pure data).
+import { step, t } from '../lib/tours.js';
 
-/** @typedef {{ es: string, en: string }} L10n */
-/** @typedef {{ show: string, do?: [string, string][], lit?: string[], out?: string[], ctx?: Partial<import('../../shared/overhead737/systems.js').Context>, say: L10n }} Step
- *   show = item in the middle of the picture; do = moves that it asks for; lit, out = lights that must be on or off afterwards; ctx = what changes around the aircraft as it begins */
-/** @typedef {{ id: string, name: L10n, about: L10n, from: import('../../shared/overhead737/systems.js').Preset, steps: Step[] }} Tour */
-
-const t = (/** @type {string} */ es, /** @type {string} */ en) => ({ es, en });
-/** @param {string} show @param {L10n} say @param {[string, string][]} [moves] @param {Partial<Step>} [more] @returns {Step} */
-const step = (show, say, moves, more = {}) => ({ show, say, ...(moves ? { do: moves } : {}), ...more });
-
-/** @type {Tour[]} */
+/** @type {import('../lib/tours.js').Tour[]} */
 export const TOURS = [
   { id: 'colours', name: t('Los colores de las luces', 'The colours of the lights'), about: t('Qué te dice cada color antes de leer el nombre.', 'What each colour tells you before you read the name.'), from: 'takeoff', steps: [
     step('winOnLF', t('Listo para despegar, el panel está casi oscuro. Quedan luces verdes: algo trabaja y está bien.', 'Ready for takeoff, the panel is almost dark. Some green lights remain: something is working and all is well.')),
@@ -84,6 +75,3 @@ export const TOURS = [
     step('low1A', t('Repasa el panel: no debe quedar ninguna luz ámbar ni azul. Listo para despegar.', 'Look over the panel: no amber or blue light should remain. Ready for takeoff.')),
   ] },
 ];
-
-/** Whether a step is complete. @param {Step} step @param {Set<string>} made moves of this step already made, as "id=position" @param {import('../../shared/overhead737/systems.js').Overhead} s @param {Record<string, string>} lights */
-export const stepDone = (step, made, s, lights) => (step.do ?? []).every(([id, to]) => s.sw[id] === to || made.has(`${id}=${to}`)) && (step.lit ?? []).every((id) => lights[id] !== 'off') && (step.out ?? []).every((id) => lights[id] === 'off');

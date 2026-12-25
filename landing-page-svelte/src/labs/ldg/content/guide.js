@@ -79,7 +79,7 @@ export const GUIDE = [
   ] },
   { id: 'crab', title: t('Viento de lado: alinear el morro', 'Crosswind: lining up the nose'), lesson: 'crosswind', blocks: [
     { p: t('Con [[crosswind|viento cruzado]] se baja [[crab|en cangrejo]]: el morro apunta hacia el viento y el avión avanza recto hacia la pista. Verás la pista a un lado, y es lo correcto.', 'In a [[crosswind|crosswind]] you come down in a [[crab|crab]]: the nose points into the wind and the aircraft moves straight towards the runway. You see the runway off to one side, and that is correct.') },
-    { fig: 'crab', caption: t('Visto desde arriba, con viento de la derecha.', 'Seen from above, with wind from the right.') },
+    { fig: 'crab', caption: t('Visto desde arriba, con viento de la derecha. El ángulo está exagerado.', 'Seen from above, with wind from the right. The angle is exaggerated.') },
     { steps: true, list: [
       t('Mantén el cangrejo hasta la recogida.', 'Hold the crab until the flare.'),
       t('Desde 30 ft, [[decrab|alinea el morro]] con el [[pedals|pedal]] contrario al viento: si viene de la derecha, el izquierdo.', 'From 30 ft, [[decrab|line up the nose]] with the [[pedals|pedal]] opposite to the wind: if it comes from the right, the left one.'),
@@ -129,11 +129,11 @@ export const TEXT = {
   es: { title: 'Guía y glosario', close: 'Cerrar', tabs: 'Contenido', guide: 'Guía', glossary: 'Glosario', practise: 'Practicar:', hint: 'Toca una palabra subrayada para ver qué significa.', search: 'Buscar un término', count: (/** @type {number} */ n, /** @type {number} */ of) => (n === of ? `${of} términos` : `${n} de ${of} términos`), empty: 'Ningún término coincide con la búsqueda.',
     note: 'Esta guía explica el simulador y no sustituye a los manuales ni a un instructor.',
     papi: ['Muy alto', 'Algo alto', 'En la senda', 'Algo bajo', 'Muy bajo'], picture: ['Alto', 'En la senda', 'Bajo'], aim: 'punto de mira',
-    flare: { eyes: 'tus ojos', wheels: 'las ruedas', pull: 'tira', idle: 'ralentí', touch: 'toma', aim: 'punto de mira', threshold: 'umbral' }, crab: ['Bajando', 'Al tocar'], wind: 'viento' },
+    flare: { eyes: 'tus ojos', wheels: 'las ruedas', pull: 'tira', idle: 'ralentí', touch: 'toma', aim: 'punto de mira', threshold: 'umbral' }, crab: ['Bajando', 'Al tocar'], crabKey: ['hacia dónde avanza', 'hacia dónde apunta el morro', 'viento', 'el pedal izquierdo alinea el morro'] },
   en: { title: 'Guide and glossary', close: 'Close', tabs: 'Contents', guide: 'Guide', glossary: 'Glossary', practise: 'Practise:', hint: 'Tap an underlined word to see what it means.', search: 'Search for a term', count: (/** @type {number} */ n, /** @type {number} */ of) => (n === of ? `${of} terms` : `${n} of ${of} terms`), empty: 'No term matches your search.',
     note: 'This guide explains the simulator and does not replace the manuals or an instructor.',
     papi: ['Very high', 'A bit high', 'On the path', 'A bit low', 'Very low'], picture: ['High', 'On the path', 'Low'], aim: 'aiming point',
-    flare: { eyes: 'your eyes', wheels: 'the wheels', pull: 'pull', idle: 'idle', touch: 'touchdown', aim: 'aiming point', threshold: 'threshold' }, crab: ['Coming down', 'At touchdown'], wind: 'wind' },
+    flare: { eyes: 'your eyes', wheels: 'the wheels', pull: 'pull', idle: 'idle', touch: 'touchdown', aim: 'aiming point', threshold: 'threshold' }, crab: ['Coming down', 'At touchdown'], crabKey: ['where it is going', 'where the nose points', 'wind', 'the left pedal lines up the nose'] },
 };
 /** Search without accents or capitals. @param {string} s */
 export const fold = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

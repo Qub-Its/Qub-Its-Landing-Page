@@ -1,5 +1,6 @@
 // What the overhead does: positions of the controls, and the rules that light the lamps and move the gauges (pure). Simplified:
 // nothing fails, waits are shortened, and it never touches the flight model. Rules and sources: the design document of 2026-12-25.
+import { createControls } from '../overhead/controls.js';
 import { BY_ID, CONTROLS, LIGHTS } from './panel.js';
 
 /** @typedef {{ onGround: boolean, alt: number, flaps: number, gear: number, flapsMoving: boolean, groundPower: boolean, centreFuel: boolean }} Context  what the aircraft around the panel is doing; flaps = selected, in degrees */
@@ -116,40 +117,7 @@ export function gauges(s) {
 }
 
 // ---------------------------------------------------------------- Moving the controls
-/** Opens or closes a guard. Closing it puts the control back under it. @param {Overhead} s @param {string} id @param {boolean} open @returns {boolean} whether anything changed */
-export function guard(s, id, open) {
-  const item = BY_ID[id];
-  if (!item?.guard || s.guards[id] === open) return false;
-  s.guards[id] = open;
-  if (!open && s.sw[id] !== item.guard) set(s, id, item.guard);
-  return true;
-}
-/** Moves a control to a position. A closed guard stops it. @param {Overhead} s @param {string} id @param {string|number} to @returns {boolean} whether it moved */
-export function move(s, id, to) {
-  const item = BY_ID[id];
-  if (!item || s.sw[id] === to || (item.guard && !s.guards[id])) return false;
-  if (item.kind === 'dial') { const v = Math.min(Number(item.max), Math.max(Number(item.min), Number(to))); if (!Number.isFinite(v) || v === s.sw[id]) return false; s.sw[id] = v; return true; }
-  if (item.kind === 'button' && !item.latch ? to !== 'in' && to !== 'out' : !item.positions?.includes(String(to))) return false;
-  set(s, id, String(to));
-  return true;
-}
-/** Lets go of a sprung control or a button. @param {Overhead} s @param {string} id @returns {boolean} whether it moved */
-export function release(s, id) {
-  const item = BY_ID[id]; if (!item) return false;
-  const back = item.kind === 'button' && !item.latch ? 'out' : item.rest?.[String(s.sw[id])];
-  if (back === undefined || back === s.sw[id]) return false;
-  s.sw[id] = back; return true;
-}
-/** Whether a control goes back by itself when it is let go. @param {Overhead} s @param {string} id */
-export const sprung = (s, id) => { const item = BY_ID[id]; return !!item && ((item.kind === 'button' && !item.latch) || item.rest?.[String(s.sw[id])] !== undefined); };
-/** Where a tap leads: dir −1 = up or left, 1 = down or right. With two positions either half changes it. @param {Overhead} s @param {string} id @param {number} dir @returns {string|number|null} */
-export function towards(s, id, dir) {
-  const item = BY_ID[id]; if (!item) return null;
-  if (item.kind === 'dial') return Number(s.sw[id]) + dir * Number(item.step);
-  if (item.kind === 'button' && !item.latch) return 'in';
-  const all = item.positions ?? [], i = all.indexOf(String(s.sw[id]));
-  return all.length === 2 ? all[1 - i] : all[i + dir] ?? null;
-}
+export const { guard, move, release, sprung, towards } = createControls(BY_ID, set);
 
 /** Applies a position and what follows from it. @param {Overhead} s @param {string} id @param {string} to */
 function set(s, id, to) {
