@@ -88,3 +88,6 @@ main.stage[data-touch] .tools { right: calc(max(14px, env(safe-area-inset-right)
 /* On a touch screen the pause button pushes the view selector towards the instruments. */
 @media (max-width: 1160px) and (orientation: landscape) { main.stage[data-touch] .readout { left: max(8px, env(safe-area-inset-left)); transform: none; } }
 @media (max-width: 760px) and (orientation: landscape) { main.stage[data-touch] .readout { gap: 9px; padding-inline: 8px; } main.stage[data-touch] .readout .thrust { min-width: 4.6em; } }
+/* The header stays on one line; the start and pause screens have the same button. */
+@media (max-width: 960px) { .top .guide-open { display: none; } }
+@media (max-width: 800px) { .top :is(nav, .help-open) span { display: none; } }

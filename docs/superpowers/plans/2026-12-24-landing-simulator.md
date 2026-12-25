@@ -890,7 +890,7 @@ The teaching half of Phase 4, built before the settings, the links and the rest 
 - `goAroundFt` in the state is the height at which a climb with full thrust ends the run; the go-around lesson raises it.
 - Storage: `qubits.ldg.lessons.v1` = `{ [lessonId]: true }`; `lessons` and `slow` in the settings. `?lesson=<id>` opens one.
 
-Left for later: the glossary and the longer guide of Task 4.4 (each lesson explains its own reason), and an assists section in the settings.
+Left for later: an assists section in the settings. (The guide and glossary of Task 4.4 were built on 2026-12-25, see below.)
 
 ## Touch controls, settings and links (2026-12-25)
 
@@ -906,7 +906,15 @@ Tasks 2.3 and 4.3 and the links left in 4.6. These replace the text of the contr
 - **Automatic sharpness** (`lib/quality.js`) only goes down within a visit, and goes back up if fewer pixels do not make the frames faster.
 - **Controllers** (`Bindings.svelte`, `reassign()` in `shared/input/bindings.js`): sticks without the standard layout can be bound by moving them. An action has one
   control and a control flies with one action, so there are no conflicts to show. Stored per device in `qubits.input.v1`, shared with the other labs. Keys cannot be changed.
-- Not built: mouse yoke, thrust on the mouse wheel, presets for the triggers, the inputs' live display, the guide and glossary (4.4) and the budget script (4.5).
+- Not built: mouse yoke, thrust on the mouse wheel, presets for the triggers, the inputs' live display and the budget script (4.5).
+
+## Guide and glossary (Task 4.4, 2026-12-25)
+
+- `content/guide.js` (nine short sections), `content/glossary.js` (57 terms), `components/Guide.svelte` (one dialog with both) and `GuideFigure.svelte`
+  (runway picture, PAPI, flare, crab). Loaded on first use, about 15 kB gzip. Terms are explained under the sentence where they are tapped, not in a floating
+  tooltip as in the PFD trainer: it works the same with a finger, a mouse and the keyboard.
+- Sections that have a lesson link to it; from the pause screen that ends the current flight.
+- Checked against Airbus Safety First, "A focus on the landing flare", and the Airbus briefing note on stabilised approaches. A type-rated pilot has not read it.
 
 ## Tower radio (owner request, 2026-12-24)
 
