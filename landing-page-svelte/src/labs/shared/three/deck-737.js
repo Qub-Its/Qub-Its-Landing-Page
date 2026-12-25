@@ -37,29 +37,33 @@ const TEXTS = [
  * @param {any} THREE
  * @param {{ textures?: Record<string, any>, crops?: Record<'standby'|'modes'|'lights'|'rto', number[]>, textTexture?: (paint: (g: CanvasRenderingContext2D) => void, size: number) => any }} [o]
  *   textures: maps for 'pfdnd', 'eng' and 'modes'; without them the screens stay dark
- * @returns {{ group: any, setPose: (p: { yokePitch: number, yokeRoll: number, thrust: number, reverse: number, flaps: number, gear: boolean, speedbrake: number, trim: number }) => void }}
+ * @returns {{ group: any, setPose: (p: { yokePitch: number, yokeRoll: number, thrust: number, reverse: number, flaps: number, gear: boolean, speedbrake: number, trim: number }) => void, hidePlainOverhead: () => void }}
  */
 export function buildDeck737(THREE, { textures = {}, crops, textTexture } = {}) {
   const group = new THREE.Group();
   group.name = 'deck737';
-  const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape();
+  const { mesh, lever, picture, showPictures, engrave } = deckKit(THREE, group), s = buildDeckShape(), shell = buildDeckShape(), above = buildDeckShape();
   const knob = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ z, r = 0.013, n = 12) => s.within(lean(90, [0, y, z]), () => s.turn(x, y, z, [[r, 0], [r, 0.011], [r * 0.7, 0.013], [r * 0.7, 0.024]], COL.metal, n));
 
   // ---- Windscreen: a narrow centre post and leaning side posts, as on the type ----
-  windowPost(s, [23.5, -32], [18, 40], 1.7, 2.0, 1.5);
-  windowPost(s, [-39, -34], [-27, 40], 2.8, 3.4, 1.3);
-  windowPost(s, [58, -30], [47, 40], 2.2, 2.8, 2.1, 0.9);
-  windowPost(s, [-79, -30], [-70, 40], 3, 3.4, 1.1, 0.85);
-  ceiling(s);
-  // Overhead panel: rows of toggle switches and small dials.
-  s.within(lean(-58, [CL, 0.42, -0.55]), () => {
-    s.box(CL, 0.60, -0.55, 0.66, 0.52, 0.03, COL.trim);
+  // The posts and the ceiling are drawn first and never hide anything: they are placed by the angle seen from the seat, so
+  // near the overhead they would pass in front of it.
+  windowPost(shell, [23.5, -32], [18, 40], 1.7, 2.0, 1.5);
+  windowPost(shell, [-39, -34], [-27, 40], 2.8, 3.4, 1.3);
+  windowPost(shell, [58, -30], [47, 40], 2.2, 2.8, 2.1, 0.9);
+  windowPost(shell, [-79, -30], [-70, 40], 3, 3.4, 1.1, 0.85);
+  ceiling(shell);
+  const lining = mesh(shell, 'deckShell'); lining.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false }); lining.renderOrder = -1;
+  // Overhead panel: rows of toggle switches and small dials, until the real one (overhead-737.js) is loaded.
+  above.within(lean(-58, [CL, 0.42, -0.55]), () => {
+    above.box(CL, 0.60, -0.55, 0.66, 0.52, 0.03, COL.trim);
     for (let r = 0; r < 7; r++) for (let c = 0; c < 8; c++) {
       const x = CL - 0.27 + c * 0.077, y = 0.40 + r * 0.066, n = (r * 5 + c * 3) % 9;
-      if (n === 4) { s.box(x, y, -0.53, 0.05, 0.05, 0.01, COL.black); s.box(x + 0.004, y + 0.006, -0.524, 0.003, 0.03, 0.002, COL.white); }
-      else { s.box(x, y - 0.012, -0.53, 0.018, 0.018, 0.01, COL.metal); s.box(x, y, -0.518, 0.007, 0.026, 0.02, COL.white); if (n === 0) s.box(x, y + 0.026, -0.53, 0.03, 0.012, 0.006, COL.amber); }
+      if (n === 4) { above.box(x, y, -0.53, 0.05, 0.05, 0.01, COL.black); above.box(x + 0.004, y + 0.006, -0.524, 0.003, 0.03, 0.002, COL.white); }
+      else { above.box(x, y - 0.012, -0.53, 0.018, 0.018, 0.01, COL.metal); above.box(x, y, -0.518, 0.007, 0.026, 0.02, COL.white); if (n === 0) above.box(x, y + 0.026, -0.53, 0.03, 0.012, 0.006, COL.amber); }
     }
   });
+  const plain = mesh(above, 'overheadPlain');
 
   // ---- Glareshield: mode panel along the middle, display controls beside it, warning lights in front of each pilot ----
   const X0 = -0.72, X1 = 1.78;
@@ -145,5 +149,5 @@ export function buildDeck737(THREE, { textures = {}, crops, textTexture } = {}) 
     gear.position.y = p.gear ? -0.61 : -0.505;
   }
   setPose({ yokePitch: 0, yokeRoll: 0, thrust: 0, reverse: 0, flaps: 3, gear: true, speedbrake: 0, trim: 0 });
-  return { group, setPose };
+  return { group, setPose, /** The real overhead takes the place of the plain one. */ hidePlainOverhead() { plain.visible = false; } };
 }

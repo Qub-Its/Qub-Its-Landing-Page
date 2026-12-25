@@ -54,7 +54,9 @@ export async function createCockpitView(THREE, canvas, { runway, layout, airport
   await Promise.race([Promise.all(['400', '600', '700'].map((w) => document.fonts.load(`${w} 24px "B612 Mono"`))).catch(() => {}), new Promise((done) => setTimeout(done, 1500))]);
   const inside = new THREE.Scene(), deck = build(sheet), frame = deck.group;
   frame.rotation.order = 'YXZ'; inside.add(frame);
-  inside.traverse((/** @type {any} */ o) => { if (o.material) Object.assign(o.material, { stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); });
+  /** The world outside is not drawn where these are. */
+  const mark = (/** @type {any} */ tree) => tree.traverse((/** @type {any} */ o) => { if (o.material) Object.assign(o.material, { stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }); });
+  mark(inside);
 
   const cam = new THREE.PerspectiveCamera(50, 1, 2, 60000), deckCam = new THREE.PerspectiveCamera(50, 1, 0.05, 20);
   cam.rotation.order = deckCam.rotation.order = 'YXZ';
@@ -66,15 +68,18 @@ export async function createCockpitView(THREE, canvas, { runway, layout, airport
 
   return {
     outdoor,
+    /** Adds a part to the cockpit later. @template {{ group: any }} T @param {(sheet: (w: number, h: number) => Sheet) => T} make @returns {T} */
+    addInside(make) { const part = make(sheet); mark(part.group); frame.add(part.group); return part; },
     /**
      * @param {{ pitch: number, bank: number, hdg: number }} sample attitude of the aircraft
-     * @param {{ eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number }} view the deck also receives it
+     * @param {{ eye: { pos: number[], yaw: number, pitch: number, roll: number }, fov: number, head?: number[] }} view the deck also receives it; head = where the pilot has moved the head, m in the body frame
      */
     render(sample, view) {
       const e = view.eye, [x, y, h] = e.pos;
       cam.rotation.set(e.pitch * RAD, -e.yaw * RAD, -e.roll * RAD); deckCam.rotation.copy(cam.rotation);
       look(x, y, h, view.fov);
       frame.rotation.set(sample.pitch * RAD, -sample.hdg * RAD, -sample.bank * RAD);
+      if (view.head) { frame.updateMatrix(); deckCam.position.set(view.head[0], view.head[1], view.head[2]).applyMatrix4(frame.matrix); } else deckCam.position.set(0, 0, 0);
       deck.update(view, performance.now());
       renderer.info.reset();
       renderer.clear();

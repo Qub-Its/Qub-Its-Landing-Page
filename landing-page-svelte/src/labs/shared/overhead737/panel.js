@@ -9,7 +9,7 @@
  * @typedef {{ id: string, module: string, plate: PlateId, kind: 'toggle'|'rotary'|'dial'|'button'|'light'|'gauge', label: string, x: number, y: number, w: number, h: number,
  *   source: 'S'|'M', text: string, positions?: string[], rest?: Record<string, string>, guard?: string, guardColor?: 'red'|'black', across?: boolean, latch?: boolean, tight?: number, color?: 'amber'|'blue'|'green'|'white', min?: number, max?: number, step?: number, big?: boolean }} Item
  *   x, y = centre, on the plate; positions = from top to bottom (toggle) or clockwise (rotary); rest = where each sprung position goes back to;
- *   guard = position under the closed guard; across = the lever moves sideways; latch = the button stays; tight = room for the names of the positions, mm; text = key in content/parts.js
+ *   guard = position under the closed guard; across = the lever moves sideways; latch = the button stays; tight = room for the names of the positions, mm; text = key in content/
  */
 
 export const PLATES = /** @type {const} */ ({ fwd: { w: 640, h: 634 }, aft: { w: 640, h: 300 } });

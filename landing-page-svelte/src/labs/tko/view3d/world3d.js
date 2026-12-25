@@ -25,20 +25,24 @@ const THREE = {
 export async function createWorldView(canvas, o) {
   /** The departure of the frame being drawn. */
   let route = /** @type {import('./displays.js').Nav|null} */ (null);
+  let hidePlain = () => {};
   const view = await createCockpitView(THREE, canvas, { ...o, runway: o.airport.runway, layout: runwayLayout(o.airport.runway), deck(sheet) {
     const { runway } = o, pfdnd = sheet(W, H), eng = sheet(W, H), modes = sheet(PANEL_W, PANEL_H);
     const onRunway = (/** @type {(g: any, s: any, rw: any, nav: any) => void} */ draw) => (/** @type {any} */ g, /** @type {any} */ s) => draw(g, s, runway, route);
     const paint = createPainter([{ sheet: pfdnd, draw: onRunway(drawPfdNd) }], [{ sheet: eng, draw: drawEngines }, { sheet: modes, draw: onRunway(drawModePanel) }]);
-    const { group, setPose } = buildDeck737(THREE, {
+    const { group, setPose, hidePlainOverhead } = buildDeck737(THREE, {
       textures: { pfdnd: pfdnd.map, eng: eng.map, modes: modes.map }, crops: { standby: STANDBY_CROP, modes: MODES_CROP, lights: LIGHTS_CROP, rto: RTO_CROP },
       textTexture: (draw, size) => { const t = sheet(size, size); draw(t.g); return t.map; },
     });
+    hidePlain = hidePlainOverhead;
     return { group, update(v, now) { setPose(v.pose); route = v.nav ?? null; paint(now, v.state); } };
   } });
   /** Built the first time a replay is opened. */
   let replay = /** @type {ReturnType<typeof createReplayScene>|null} */ (null);
   return {
     ...view,
+    /** Puts the overhead panel in the cockpit. @param {typeof import('../../shared/three/overhead-737.js').buildOverhead737} build @param {boolean} small */
+    addOverhead(build, small) { const part = view.addInside((sheet) => build(THREE, { sheet, small })); hidePlain(); return part; },
     /** Changes what surrounds the runway. @param {import('../../shared/world/airports.js').Airport} next */
     place(next) { view.outdoor.place(next.runway, runwayLayout(next.runway), next); },
     /** Prepares the replay of a recording (lib/replay.svelte.js). @param {Parameters<ReturnType<typeof createReplayScene>['load']>[0]} data */

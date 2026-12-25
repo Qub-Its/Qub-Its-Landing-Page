@@ -93,7 +93,7 @@ export function gaugeShapes(i, g) {
       return [box, ...d.out, ...a.out, text('DIFF PRESS PSI', 0, R * 0.92, 2.5, WHITE), text('CABIN', 0, -R * 0.2, 2.1, WHITE), text('1000 FT', 0, R * 0.2, 2.1, WHITE), d.needle(g.diff, '#ffd27a', 0.9), a.needle(g.cabin / 1000, WHITE, 0.95), cap];
     }
     case 'cabVs': { const s = scale({ r: R, from: -4, to: 4, a0: -230, a1: 50, step: 0.5, each: 1, fmt: (v) => String(Math.abs(v)) }); return [box, ...s.out, text('CABIN CLIMB', 0, -R * 0.3, 2.2, WHITE), text('1000 FT/MIN', 0, R * 0.35, 2.2, WHITE), s.needle(g.cabinVs / 1000), cap]; }
-    case 'crewOxy': { const s = scale({ r: R, from: 0, to: 2000, a0: -130, a1: 130, step: 100, each: 500 }); return [box, ...s.out, text('CREW OXYGEN', 0, R * 0.5, 2.8, WHITE), text('PSI', 0, R * 0.68, 2.8, WHITE), s.needle(g.crewOxy), cap]; }
+    case 'crewOxy': { const s = scale({ r: R, from: 0, to: 2000, a0: -130, a1: 130, step: 100, each: 500 }); return [box, ...s.out, text('CREW', 0, R * 0.32, 2.6, WHITE), text('OXYGEN PSI', 0, R * 0.92, 2.6, WHITE), s.needle(g.crewOxy), cap]; }
     case 'valve': { const a = (-60 + 120 * g.outflow) * DEG, y = i.h / 2 - 5, r = i.h - 11; return [box, text('CLOSE', -i.w / 2 + 6, i.h / 2 - 3, 2.5, WHITE), text('OPEN', i.w / 2 - 6, i.h / 2 - 3, 2.5, WHITE), text('VALVE', 0, -i.h / 2 + 3.4, 2.5, WHITE), { t: 'line', x: 0, y, x2: Math.sin(a) * r, y2: y - Math.cos(a) * r * 0.9, stroke: WHITE, sw: 1 }, { t: 'circle', x: 0, y, r: 1.6, fill: '#c9d1d3' }]; }
     case 'fltAltWin': return [box, digits(g.fltAlt, 0, 0.3, 9)];
     case 'landAltWin': return [box, digits(g.landAlt, 0, 0.3, 9)];

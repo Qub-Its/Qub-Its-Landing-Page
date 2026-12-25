@@ -95,9 +95,10 @@ Except where it says MAX, the sources describe the 737-800; the FAA difference t
 ### What could not be confirmed
 
 1. **Centre position of ENGINE START:** one source prints "OFF [AUTO]" for the MAX; both labels seem to exist by airline. Proposal: draw OFF and say so in its text.
-2. **Landing lights of the MAX:** the sources describe the 737-800 (two retractable, two fixed). The MAX may have fewer switches.
-3. **Exact place and size of each module:** no source with dimensions was readable. Order comes from descriptions and memory; the drawing
-   must be compared with photographs of a 737-8 before it is offered as a study sheet.
+2. **Landing lights of the MAX:** b737.org.uk says that it has fewer switches, because the lights are LED. We draw two (L, R); the exact arrangement
+   is not confirmed and the card says so.
+3. **Exact place and size of each module:** no source with dimensions was readable. The forward order was compared with photographs of the 737NG;
+   the aft panel and everything particular to the MAX still need a photograph of a 737-8, or a type pilot, before the study sheet is promoted.
 4. **Complete list by the regulator:** the FAA's minimum equipment list for the MAX is public, but only its first chapters (up to
    communications) could be read. It would be the best cross-check.
 5. **Positions marked M** above, and the airline options (ELT type, GLS, signs).
@@ -115,21 +116,29 @@ AviationHunt: [NG and MAX](https://www.aviationhunt.com/boeing-737ng-vs-737max/)
 
 ## Design
 
-### Shape of the panel (proposed; to be compared with photographs)
+### Shape of the panel (compared with photographs of the 737NG)
 
 ```
-AFT       inertial reference | leading edge devices  | engines (EEC), oxygen
-          ELT, dome light    | landing gear lights   | recorder, warning tests, MAINT
-FORWARD   flight controls | meters, battery     | equipment cooling | window heat    | cabin altitude
-          navigation,     | generator drive,    | emergency lights  | probe heat     | air temperature
-          displays        | standby power       | signs, calls      | anti-ice       | bleed and packs
-          fuel            | generators, APU     | wipers            | hydraulics     | pressurisation
-                          |                     |                   | doors          |
+AFT       inertial reference      | leading edge devices, gear lights | engines (EEC, reverser lights)
+          elevator jam assist     | ELT, dome, interphone, MAINT      | oxygen; recorder, warning tests
+FORWARD   flight controls  | meters, battery | panel light knobs | window heat     | air temperature
+          navigation,      | standby power   | equipment cooling | probe heat      | bleed and packs
+          displays         | generators      | emergency lights  | anti-ice        | pressurisation
+          fuel             | APU, L wiper    | signs, calls      | hydraulics      |
+                           |                 | R wiper           | doors, recorder, cabin altitude
 FRONT EDGE  landing, turnoff, taxi lights | APU switch | ENGINE START, ignition | logo, position, anti-collision, wing, wheel well
 ```
 
+The order of the forward panel, the pale plates of the main systems and the colours of the guards come from four photographs of the 737NG on
+Wikimedia Commons (`OVHD_B737NG.jpg`, `Overhead_Panel_(4870342476).jpg`, `Overhead_Panel_(4870339136).jpg`,
+`B&W_Overhead_Panel_737NG_(4581155997).jpg`), looked at to compare, not copied. No photograph of a MAX overhead was seen: its changes come from
+the FAA table and from [b737.org.uk, MAX flight deck](http://www.b737.org.uk/737maxdiffs.htm), which puts the elevator jam assist at the lower
+left of the aft panel and counts three new reverser lights per engine.
+
 ### In the simulator: "Superior"
 - A new view beside Cabin, Runway and Controls. The head turns up; dragging still looks around; pinch or wheel brings it closer.
+- As built, the head moves in front of the panel instead of only turning, because from the seat the far modules are seen at too low an angle to
+  read, and the flight waits all the time the view is open. A slow press on an ordinary switch also counts as a tap.
 - **A tap moves a control, a drag looks.** Tapping the upper or lower half of a switch moves it that way; a knob turns left or right by
   halves. A guard opens with the first tap; the second moves the switch. Sprung switches return when released.
 - On touch screens the first tap on a module brings it close; then its controls are large enough for a finger.
@@ -164,7 +173,8 @@ One description of the panel (place, label, positions, light colours), one set o
 the printed sheet are drawn from them, so they cannot disagree.
 
 ### Weight
-The simulator loads the overhead when the view is first opened: at most 30 kB gzip and one 2048 px texture (1024 on phones). Until then the
+The simulator loads the overhead when the view is first opened: at most 30 kB gzip and one 2048 px texture (1024 on phones). As built
+on 2026-12-25: 34 kB gzip in one language (9 kB are the explanations), and two 1024 px sheets more for lights and gauges, plus one for close-ups. Until then the
 decorative panel stays. The study page does not import `three` and stays under 90 kB gzip.
 
 ### Legal
