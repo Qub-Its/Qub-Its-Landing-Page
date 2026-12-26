@@ -198,6 +198,7 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 - Lessons in `content/m1.js` to `m8.js`; a task has its goal, its hint and a solution that "Muéstrame" sets. Reports are invented for training and say so. Rain figures: `content/climate.js` (IMN averages). Nothing is copied from Jeppesen; sources in `content/sources.js`.
 - Relief maps `img/{cr,region}.webp` come from `scripts/build-weather-maps.py`; their limits must match `lib/map.js`.
 - `localStorage`: `qubits.wx.progress.v1`. Address options: `?lesson=<id>`, `?mode=practice|flights|words`, `?debug` (`window.__wx.set({ id, ...values }, keys)`).
+- The tabs come with the page, and lessons and scenes are fetched when the page is idle (`shared/reload.js`). A click must not depend on the network: the security check of the host answers 429 to files too, and only a full visit passes it, so a lesson that does not load opens the page again once.
 - Checks: `check-wx.mjs` (reports, air, fuel, practice, grade), `check-wx-content.mjs` (every task solved by its solution, both languages, flights). After changing a scene, look at it with the visual reviewer.
 
 ## Navigation Chart Course

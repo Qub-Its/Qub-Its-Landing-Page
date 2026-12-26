@@ -51,7 +51,7 @@
   <div class="picture" bind:this={box}>
     <canvas bind:this={canvas} role="img" aria-label={name || t.picture}></canvas>
     {#each labels as l, i (i)}{#if l.pick && show.includes(Object.keys(l.pick)[0])}<button type="button" class="tag dim" onclick={() => change(l.pick)}>{l.text}</button>{:else}<span class="tag {l.tone}" aria-hidden="true">{l.text}</span>{/if}{/each}
-    {#if failed}<p class="lost" role="status">{t.failed}</p>{:else if !scene}<p class="lost" role="status">{t.loading}</p>{/if}
+    {#if failed}<p class="lost" role="status">{t.failed}<button type="button" onclick={() => location.reload()}>{t.retry}</button></p>{:else if !scene}<p class="lost" role="status">{t.loading}</p>{/if}
   </div>
   {#if report}
     <div class="report"><span class="kind">{t.exercise}</span>{#each report as g, i (i)}{#if g.start}<i class="cut"></i>{/if}<button type="button" class:off={!g.on} disabled={want.mute} aria-pressed={open === g} onclick={() => { picked = g.text; change({ focus: open === g ? '' : g.kind }); }}>{g.text}</button>{/each}</div>

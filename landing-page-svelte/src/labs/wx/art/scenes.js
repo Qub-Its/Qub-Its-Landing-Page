@@ -9,6 +9,8 @@ const GROUPS = /** @type {[string[], () => Promise<any>][]} */ ([
   [['costarica', 'radar', 'sigmet', 'route', 'region'], () => import('./maps.js')],
 ]);
 export const SCENE_IDS = GROUPS.flatMap(([ids]) => ids);
+/** Fetch the code of every scene ahead of time. */
+export const sceneLoaders = GROUPS.map(([, load]) => load);
 /** @param {string} id @returns {Promise<Scene>} */
 export async function loadScene(id) { const g = GROUPS.find(([ids]) => ids.includes(id)); if (!g) throw new Error(`Scene ${id}`); const m = await g[1](), s = /** @type {Scene} */ (Object.values(m).find((x) => /** @type {any} */ (x)?.id === id)); await s.ready?.(); return s; }
 /** Drawings that stretch or shrink something on purpose say so. @type {Record<string, { es: string, en: string }>} */
