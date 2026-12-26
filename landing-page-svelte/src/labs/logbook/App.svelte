@@ -79,8 +79,8 @@
     let p = drawn.get(id);
     if (!p) {
       const b = badgeOf(id);
-      p = import('./share.js').then((m) => (b ? m.badgePicture({ id, title: t.title, name: b.name, text: b.text, date: t.earned(day(b.date)) })
-        : m.picture({ title: t.title, rank: RANKS[now.rank][lang], total: `${int(now.total)} ${t.of(int(all))}`, badges: t.badges(won.length, BADGES.length), earned: won.map((x) => x.id), share: now.total / all })));
+      p = import('./share.js').then((m) => (b ? m.badgePicture({ id, title: t.picture, name: b.name, text: b.text, date: t.earned(day(b.date)) })
+        : m.picture({ title: t.picture, rank: RANKS[now.rank][lang], total: `${int(now.total)} ${t.of(int(all))}`, badges: t.badges(won.length, BADGES.length), earned: won.map((x) => x.id), next: [...badges].sort((x, y) => y.n / y.of - x.n / x.of)[0].id, share: now.total / all })));
       p.catch(() => drawn.delete(id)); drawn.set(id, p);
     }
     return p;
@@ -153,13 +153,13 @@
   </ul>
 
   <h2>{t.badges(won.length, BADGES.length)}</h2>
-  {#if won.length}<p class="k hint">{t.hint}</p>{/if}
+  <p class="k hint">{won.length ? t.hint : ''} {t.hintOff}</p>
   <ul class="badges">
     {#each badges as b (b.id)}
       <li class="card" class:off={!b.date}>
         <span class="medal">{@html medal(b.id)}</span><b>{b.name}</b><span class="k">{b.text}</span>
         {#if b.date}<span class="k when">{t.earned(day(b.date))}</span><button class="see" type="button" aria-label={t.see(b.name)} onclick={() => look(b.id)}></button>
-        {:else}<span class="when">{@render bar(b.n, b.of, b.name)}<span class="k">{b.n} / {b.of}</span></span>{/if}
+        {:else}<span class="when">{@render bar(b.n, b.of, b.name)}<span class="k">{b.n} / {b.of}</span></span>{#if b.lab}<a class="see" href="{t.base}{LAB[b.lab].path}/" aria-label="{t.go}: {b.name}"></a>{/if}{/if}
       </li>
     {/each}
   </ul>

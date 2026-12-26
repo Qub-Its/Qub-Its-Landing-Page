@@ -46,11 +46,11 @@ details li.got{color:var(--fg)}
 .medal{display:block;line-height:0;margin-bottom:8px;filter:drop-shadow(0 5px 7px #0009)}
 .badges .medal svg{width:112px;height:112px;transition:transform .2s}
 .badges li:not(.off):hover .medal svg{transform:scale(1.06)}
-.badges li:not(.off):hover{border-color:var(--cyan)}
+.badges li:hover{border-color:var(--cyan)}
 .see{position:absolute;inset:0;background:none;border:0;border-radius:12px;cursor:pointer}
 .when{margin-top:auto;padding-top:8px;color:var(--amber)}
 .badges .off{background:none}
-.off .medal{filter:grayscale(1) brightness(.75);opacity:.45}
+.off .medal{filter:grayscale(1) brightness(1.1) contrast(1.1);opacity:.62}
 .off .when{width:100%;max-width:130px}
 .off .bar{height:5px;margin:4px 0}
 dialog.card{width:min(440px,calc(100vw - 32px));padding:0;color:var(--fg);box-shadow:0 24px 80px #000c}
@@ -60,6 +60,8 @@ dialog .medal svg{width:min(240px,34vh);height:min(240px,34vh);animation:medal .
 dialog h2{margin:0;font-size:24px}
 dialog .when{margin:0;padding:0}
 dialog .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}
+dialog .message:empty{display:none}
+@media (max-height:480px){dialog.card{width:min(620px,calc(100vw - 32px))}dialog .in{display:grid;grid-template-columns:auto 1fr;column-gap:22px;justify-items:start;align-items:center;padding:16px 20px;text-align:left;background:none}dialog .medal{grid-row:1/6;margin:0}dialog .medal svg{width:160px;height:160px}dialog .btns{justify-content:flex-start;margin-top:8px}}
 @keyframes medal{from{opacity:0;transform:scale(.6) rotate(-10deg)}}
 @media (prefers-reduced-motion:reduce){dialog .medal svg{animation:none}.badges .medal svg{transition:none}}
 .stamps{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px}

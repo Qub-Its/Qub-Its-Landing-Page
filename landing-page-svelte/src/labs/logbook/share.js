@@ -27,15 +27,15 @@ async function sheet(w, h, [gx, gy, gr]) {
 /** The columns that leave the largest medals for n of them in a box. @param {number} n @param {number} w @param {number} h */
 export function grid(n, w, h) {
   let best = { cols: 1, size: 0 };
-  for (let cols = 1; cols <= n; cols++) { const size = Math.min(w / cols, h / Math.ceil(n / cols), n < 3 ? 400 / n : 230); if (size > best.size) best = { cols, size }; }
+  for (let cols = 1; cols <= n; cols++) { const size = Math.min(w / cols, h / Math.ceil(n / cols), n === 1 ? 400 : n === 2 ? 265 : 230); if (size > best.size) best = { cols, size }; }
   return best;
 }
 
-/** @param {{ title: string, rank: string, total: string, badges: string, earned: string[], share: number }} o texts already translated; share: 0 to 1 @returns {Promise<Blob>} */
-export async function picture({ title, rank, total, badges, earned, share }) {
-  const n = earned.length, W = n ? 470 : 1040, s = await sheet(1200, 630, [870, 315, 420]), { g, text } = s;
+/** @param {{ title: string, rank: string, total: string, badges: string, earned: string[], next: string, share: number }} o texts already translated; next: the badge shown faintly when there is none yet; share: 0 to 1 @returns {Promise<Blob>} */
+export async function picture({ title, rank, total, badges, earned, next, share }) {
+  const n = earned.length, W = 470, s = await sheet(1200, 630, [870, 315, 420]), { g, text } = s;
   text(title, 80, 122, MUTED, 30, 400, W);
-  // The rank in two lines when there are medals beside it.
+  // The rank in two lines when it does not fit beside the medals.
   g.save(); s.font(64, 700); const words = rank.split(' '), rows = ['']; for (const w of words) { const i = rows.length - 1, next = rows[i] ? `${rows[i]} ${w}` : w; if (rows[i] && g.measureText(next).width > W) rows.push(w); else rows[i] = next; } g.restore();
   rows.forEach((r, i) => text(r, 80, 212 + i * 72, FG, 64, 700, W));
   const y = 212 + rows.length * 72;
@@ -43,7 +43,8 @@ export async function picture({ title, rank, total, badges, earned, share }) {
   const bar = (/** @type {number} */ w, /** @type {string} */ color) => { g.fillStyle = color; g.beginPath(); g.roundRect(80, y + 28, w, 14, 7); g.fill(); };
   bar(W, '#34414c'); if (share > 0) bar(Math.max(14, W * share), CYAN);
   text(badges, 80, y + 92, AMBER, 28, 700, W); text('qub-its.com', 80, 556, FG, 28, 700);
-  if (n) {
+  if (!n) { g.globalAlpha = 0.3; await s.medal(next, 870, 315, 380); g.globalAlpha = 1; }
+  else {
     const { cols, size } = grid(n, 540, 510), rowsOf = Math.ceil(n / cols);
     await Promise.all(earned.map((id, i) => { const r = Math.floor(i / cols), inRow = r === rowsOf - 1 ? n - r * cols : cols; return s.medal(id, 870 + ((i % cols) - (inRow - 1) / 2) * size, 315 + (r - (rowsOf - 1) / 2) * size, size * 0.9); }));
   }
