@@ -1,12 +1,20 @@
-// Runs after `vite build`. Both pages are single HTML files whose <head> is written in Spanish;
+// Runs after `vite build`. The pages are single HTML files whose <head> is written in Spanish;
 // crawlers and link previews that do not run JavaScript would otherwise see Spanish metadata on
-// the /en/ URLs. This writes English copies with a static English <head> into dist/en/.
+// the /en/ URLs. This writes English copies with a static English <head> into dist/en/, and gives the lab pages
+// a text that can be read before their code runs.
+// `--source` writes the Spanish head of labs/**/index.html from src/seo.js: run it after changing the texts of a lab page.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seo } from '../src/seo.js';
+import { PAGES, withHead, withText } from './lib/lab-pages.mjs';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+
+if (process.argv.includes('--source')) {
+  for (const page of PAGES) { const file = join(dist, '..', page.path, 'index.html'); writeFileSync(file, withHead(readFileSync(file, 'utf8'), page, 'es')); }
+  process.exit(0);
+}
 
 const attr = (value) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
@@ -75,129 +83,10 @@ write('en/index.html', localizeHead(readSpanish('index.html', seo.home.es), home
   byType(graph, 'ProfessionalService').description = 'Custom software development, web platforms, and digital products.';
 }));
 
-const mcdu = seo.mcdu.en;
-write('en/labs/mcdu-trainer/index.html', localizeHead(readSpanish('labs/mcdu-trainer/index.html', seo.mcdu.es), mcdu, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${mcdu.url}#app`, name: 'A320 MCDU Trainer', url: mcdu.url, description: mcdu.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'A320 MCDU Trainer', item: mcdu.url });
-}));
-
-const pfd = seo.pfd.en;
-write('en/labs/pfd-trainer/index.html', localizeHead(readSpanish('labs/pfd-trainer/index.html', seo.pfd.es), pfd, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${pfd.url}#app`, name: 'A320 PFD Trainer', url: pfd.url, description: pfd.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'A320 PFD Trainer', item: pfd.url });
-}));
-
-const e6b = seo.e6b.en;
-write('en/labs/e6b-trainer/index.html', localizeHead(readSpanish('labs/e6b-trainer/index.html', seo.e6b.es), e6b, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${e6b.url}#app`, name: 'E6B Flight Computer Trainer', url: e6b.url, description: e6b.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'E6B Flight Computer Trainer', item: e6b.url });
-}));
-
-const g1000 = seo.g1000.en;
-write('en/labs/g1000-trainer/index.html', localizeHead(readSpanish('labs/g1000-trainer/index.html', seo.g1000.es), g1000, (graph) => {
-  const course = byType(graph, 'Course');
-  Object.assign(course, { '@id': `${g1000.url}#course`, name: 'G1000 Course', url: g1000.url, description: g1000.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'G1000 Course', item: g1000.url });
-}));
-
-const hub = seo.hub.en;
-write('en/labs/index.html', localizeHead(readSpanish('labs/index.html', seo.hub.es), hub, (graph) => {
-  Object.assign(byType(graph, 'CollectionPage'), { '@id': `${hub.url}#page`, name: 'Aviation lab', url: hub.url, description: hub.description, inLanguage: 'en' });
-  const [site, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  Object.assign(page, { name: 'Aviation lab', item: hub.url });
-}));
-
-const logbook = seo.logbook.en;
-write('en/labs/logbook/index.html', localizeHead(readSpanish('labs/logbook/index.html', seo.logbook.es), logbook, (graph) => {
-  Object.assign(byType(graph, 'WebPage'), { '@id': `${logbook.url}#page`, name: 'Pilot logbook', url: logbook.url, description: logbook.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'Pilot logbook', item: logbook.url });
-}));
-
-const ldg = seo.ldg.en;
-write('en/labs/landing-trainer/index.html', localizeHead(readSpanish('labs/landing-trainer/index.html', seo.ldg.es), ldg, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${ldg.url}#app`, name: 'A320 Landing Simulator', url: ldg.url, description: ldg.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'A320 Landing Simulator', item: ldg.url });
-}));
-
-const tko = seo.tko.en;
-write('en/labs/takeoff-trainer/index.html', localizeHead(readSpanish('labs/takeoff-trainer/index.html', seo.tko.es), tko, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${tko.url}#app`, name: '737 MAX Takeoff Simulator', url: tko.url, description: tko.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: '737 MAX Takeoff Simulator', item: tko.url });
-}));
-
-const c172 = seo.c172.en;
-write('en/labs/c172-trainer/index.html', localizeHead(readSpanish('labs/c172-trainer/index.html', seo.c172.es), c172, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${c172.url}#app`, name: 'C172 Simulator', url: c172.url, description: c172.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'C172 Simulator', item: c172.url });
-}));
-
-const ovh = seo.ovh.en;
-write('en/labs/737-overhead/index.html', localizeHead(readSpanish('labs/737-overhead/index.html', seo.ovh.es), ovh, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${ovh.url}#app`, name: '737 MAX Overhead Panel', url: ovh.url, description: ovh.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: '737 MAX Overhead Panel', item: ovh.url });
-}));
-
-const ovh320 = seo.ovh320.en;
-write('en/labs/a320-overhead/index.html', localizeHead(readSpanish('labs/a320-overhead/index.html', seo.ovh320.es), ovh320, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${ovh320.url}#app`, name: 'A320 Overhead Panel', url: ovh320.url, description: ovh320.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'A320 Overhead Panel', item: ovh320.url });
-}));
-
-const wx = seo.wx.en;
-write('en/labs/weather-course/index.html', localizeHead(readSpanish('labs/weather-course/index.html', seo.wx.es), wx, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${wx.url}#app`, name: 'Weather for Pilots', url: wx.url, description: wx.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'Weather for Pilots', item: wx.url });
-}));
-
-const chart = seo.chart.en;
-write('en/labs/chart-trainer/index.html', localizeHead(readSpanish('labs/chart-trainer/index.html', seo.chart.es), chart, (graph) => {
-  const app = byType(graph, 'WebApplication');
-  Object.assign(app, { '@id': `${chart.url}#app`, name: 'Navigation Charts', url: chart.url, description: chart.description, inLanguage: 'en' });
-  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
-  site.item = seo.home.en.url;
-  labs.item = seo.hub.en.url;
-  Object.assign(page, { name: 'Navigation Charts', item: chart.url });
-}));
+// The pages of the lab: head and readable text in both languages (scripts/lib/lab-pages.mjs).
+for (const page of PAGES) {
+  const file = `${page.path}index.html`, html = readFileSync(join(dist, file), 'utf8');
+  if (withHead(html, page, 'es') !== html) throw new Error(`localize-heads: ${file} is out of sync with src/seo.js; run "node scripts/localize-heads.mjs --source"`);
+  write(file, withText(html, page, 'es'));
+  write(`en/${file}`, withText(withHead(html, page, 'en'), page, 'en'));
+}
