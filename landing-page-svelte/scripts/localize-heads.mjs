@@ -191,3 +191,13 @@ write('en/labs/weather-course/index.html', localizeHead(readSpanish('labs/weathe
   labs.item = seo.hub.en.url;
   Object.assign(page, { name: 'Weather for Pilots', item: wx.url });
 }));
+
+const chart = seo.chart.en;
+write('en/labs/chart-trainer/index.html', localizeHead(readSpanish('labs/chart-trainer/index.html', seo.chart.es), chart, (graph) => {
+  const app = byType(graph, 'WebApplication');
+  Object.assign(app, { '@id': `${chart.url}#app`, name: 'Navigation Charts', url: chart.url, description: chart.description, inLanguage: 'en' });
+  const [site, labs, page] = byType(graph, 'BreadcrumbList').itemListElement;
+  site.item = seo.home.en.url;
+  labs.item = seo.hub.en.url;
+  Object.assign(page, { name: 'Navigation Charts', item: chart.url });
+}));

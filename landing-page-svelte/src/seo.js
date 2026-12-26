@@ -203,6 +203,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  chart: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/chart-trainer/`,
+      title: 'Cartas de navegación | Qub-its Labs',
+      description: 'Aprende a leer una carta de navegación visual real en 3D: escala, relieve, aeropuertos y espacio aéreo, con lecciones cortas y juegos.',
+      ogDescription: 'Una carta de navegación real levantada en 3D: aprende a leerla jugando.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/chart-trainer/`,
+      title: 'Navigation Charts | Qub-its Labs',
+      description: 'Learn to read a real visual navigation chart in 3D: scale, terrain, airports and airspace, with short lessons and games.',
+      ogDescription: 'A real navigation chart raised in 3D: learn to read it by playing.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
   ovh: {
     es: {
       lang: 'es',

@@ -191,7 +191,7 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 
 ## Weather course
 
-`labs/weather-course/` (`src/labs/wx/`): aviation weather for private and commercial level, eight modules, 25 lessons, practice, eight graded flights and a glossary. Built on 2026-12-25 on a branch. Spec and status: `docs/superpowers/specs/2026-12-25-weather-course-design.md`.
+`labs/weather-course/` (`src/labs/wx/`): aviation weather for private and commercial level, eight modules, 25 lessons, practice, eight graded flights and a glossary. Published on 2026-12-26. Spec and status: `docs/superpowers/specs/2026-12-25-weather-course-design.md`.
 - No `three`: each picture is a canvas 2D scene in `art/`, listed in `art/scenes.js` and loaded when needed: `{ id, draw(g, W, H, state, t, env), labels(state, lang, W, H), controls, ready?, report? }`. `components/Stage.svelte` glides the numbers, places the labels as HTML inside the picture and off each other, and stops drawing out of sight. With reduced motion a scene must still teach its idea as a fixed picture.
 - Text drawn on the canvas is 12 px or more. Give shorter labels when `W < 420`, and look at 320 px wide and at 844x390.
 - The rules are pure files in `lib/` (`metar.js` reads METAR and TAF, `air.js` the standard atmosphere, `fuel.js`, `warned.js` the SIGMET, `case.js` the grade of a flight). Pictures, practice and grade use the same functions, so a drawing cannot disagree with its text.
@@ -199,6 +199,17 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 - Relief maps `img/{cr,region}.webp` come from `scripts/build-weather-maps.py`; their limits must match `lib/map.js`.
 - `localStorage`: `qubits.wx.progress.v1`. Address options: `?lesson=<id>`, `?mode=practice|flights|words`, `?debug` (`window.__wx.set({ id, ...values }, keys)`).
 - Checks: `check-wx.mjs` (reports, air, fuel, practice, grade), `check-wx-content.mjs` (every task solved by its solution, both languages, flights). After changing a scene, look at it with the visual reviewer.
+
+## Navigation Chart Course
+
+`labs/chart-trainer/` (`src/labs/chart/`), plan `docs/superpowers/plans/2026-12-25-chart-course.md`. Stages 1 and 2 of 3: eight lessons, free look and a route measurer. Stage 3 (graded flights, badges) waits for Edwin's opinion.
+- The board is flat metres east/north of KSAN (`lib/geo.js`), the frame of the real airports, so chart, terrain (`shared/world/terrain`) and airspace lie on each other. Heights are drawn ×3 (`RAISE`), and the page says so.
+- Data: `data/*.webp` is the FAA San Diego terminal chart (public domain) resampled by `scripts/import-chart.py`; `data/airspace.js` comes from the FAA CIFP by `scripts/import-airspace.mjs`. The chart expires (`EDITION` in `geo.js`): a new edition means both imports, `EDITION`, the dates in `i18n.js` `legal`, a look at the positions in `content/places.js`, and the numbers quoted in the lesson texts. Never retouch the chart; keep the credit and "not for navigation".
+- `view3d/board3d.js` is the only module with `three`, loaded by `Board.svelte`; it draws on demand. Each airspace class is depth first and then tint, so volumes do not pile up; the aeroplane and its route go in a second pass over everything. `Flat.svelte` shows the same in SVG and is the fallback without WebGL. Both read only `lib/store.svelte.js` (`board`).
+- A step of `content/lessons.js` asks one thing (`tap`, `pick`, `alt`, `dial`, `clock` or `round`); in `pick` the first option is the right one and the page shuffles. "Muéstrame" finishes a lesson without points (`own`). After adding a lesson: `node scripts/build-pilot-items.mjs`.
+- Lessons 5–8 are in `content/navigation.js`; their figures come from `lib/plotter.js` (`navlog`, `drift`, `arrowsOf`, `planeOf`; wind from the E6B's `solveWind`), and the check compares the texts with them, also the class B floors over the practice route. What a step draws is data in `Show` (`route`, `rose`, `wind`, `trip`, `lines`, `labels`); `then` adds to it once solved and `fit` frames it on any screen. A new kind of line needs its colour in `board3d.js` and `Flat.svelte`. Spanish terms as in the E6B trainer: derrota = course, rumbo = heading.
+- `Cut.svelte` is the side view of the flat chart (on a phone, inside the card). `Board.svelte` places every name over the drawing: they avoid each other, the marks and the buttons, so look at 320 and 390 px after touching a view. A route counts a mast (`withMast`, 500 ft over its tip) because the relief is smoothed. Reviewed with `revisor-visual` (3 rounds).
+- Checks: `check-chart.mjs`, `check-chart-content.mjs`. Test URLs: `?mode=explore`, `?lesson=scale|terrain|airports|airspace|course|wind|pilotage|lost`, `?view=flat`, `?debug` (`window.__chart`), `?debug3d` (`window.__chart3d`), `?debug3d=nowebgl`.
 
 ## Points, ranks and badges (all trainers)
 

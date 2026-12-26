@@ -48,6 +48,7 @@ const WEATHER = {
   clean: (/** @type {any} */ o) => ({ done: flags(o?.done), own: flags(o?.own), best: letters(o?.best), streak: num(o?.streak) ? o.streak : 0 }),
   merge: (/** @type {any} */ a, /** @type {any} */ b) => ({ done: union(a.done, b.done), own: union(a.own, b.own), best: join(a.best, b.best, best), streak: Math.max(a.streak, b.streak) }),
 };
+const LESSONS = { clean: (/** @type {any} */ o) => ({ done: flags(o?.done), own: flags(o?.own) }), merge: (/** @type {any} */ a, /** @type {any} */ b) => ({ done: union(a.done, b.done), own: union(a.own, b.own) }) };
 
 /** Name of each source → its key and its shape. */
 export const SOURCES = {
@@ -65,6 +66,7 @@ export const SOURCES = {
   ovh: { key: 'qubits.ovh.progress.v1', ...OVERHEAD },
   ovh320: { key: 'qubits.ovh320.progress.v1', ...OVERHEAD },
   wx: { key: 'qubits.wx.progress.v1', ...WEATHER },
+  chart: { key: 'qubits.chart.progress.v1', ...LESSONS },
   e6b: { key: 'qubits.e6b.progress.v1', ...DONE },
   practice: { key: 'qubits.e6b.practice.v1', ...PRACTICE },
 };

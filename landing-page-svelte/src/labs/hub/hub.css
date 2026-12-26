@@ -57,6 +57,7 @@ h2{font-size:clamp(25px,3vw,34px);line-height:1.2;letter-spacing:-.01em}
 .cards{display:grid;gap:20px;margin-top:26px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .cards.deck{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
 .cards.desk{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.cards.desk li:last-child:nth-child(odd){grid-column:1/-1}
 .cards li{display:flex}
 .card{display:flex;flex-direction:column;width:100%;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:12px;transition:border-color .2s}
 .card:hover{border-color:var(--cyan)}

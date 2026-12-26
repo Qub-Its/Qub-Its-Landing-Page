@@ -134,6 +134,16 @@
       "permanent": true
     },
     {
+      "source": "/labs/chart-trainer",
+      "destination": "/labs/chart-trainer/",
+      "permanent": true
+    },
+    {
+      "source": "/en/labs/chart-trainer",
+      "destination": "/en/labs/chart-trainer/",
+      "permanent": true
+    },
+    {
       "source": "/en/labs/c172-trainer",
       "destination": "/en/labs/c172-trainer/",
       "permanent": true
