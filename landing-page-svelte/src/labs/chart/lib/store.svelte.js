@@ -18,7 +18,7 @@ class Board {
   dial = $state(0);
   /** Minutes flown on show.trip. */
   clock = $state(0);
-  /** The aeroplane of a graded flight, where it has been, and whether the view goes with it. @type {{ at: Metres, hdg: number }|null} */
+  /** The aeroplane of a graded flight, where it has been, and whether the view goes with it. @type {{ at: Metres, hdg: number, bank?: number }|null} */
   me = $state.raw(null);
   /** @type {Metres[]} */
   track = $state.raw([]);

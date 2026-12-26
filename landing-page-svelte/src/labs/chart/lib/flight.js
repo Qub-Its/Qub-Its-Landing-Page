@@ -46,14 +46,14 @@ export const pending = (f, s) => { const e = f.events[s.fired]; return e?.when(s
 export function divert(s, to) { s.legs = [...s.legs.slice(0, s.leg + 1), s.at, to]; s.leg = s.legs.length - 2; s.legT = s.t; }
 /** Groundspeed held since the last turning point. @param {State} s */
 export const speedOf = (s) => milesBetween(s.legs[s.leg], s.at) / Math.max(0.01, (s.t - s.legT) / 60);
-/** What lies a minute ahead: ground, class B without a clearance, or nothing to say. @param {Flight} f @param {State} s @param {((e: number, n: number) => number)|null} height @returns {''|'ground'|'zone'} */
+/** What lies a minute ahead: ground, class B without a clearance, or nothing to say; `in`: already inside. @param {Flight} f @param {State} s @param {((e: number, n: number) => number)|null} height @returns {''|'ground'|'zone'|'in'} */
 export function warning(f, s, height) {
-  const q = { ...s, track: [s.at] }; for (let i = 0; i < 12; i++) {
+  const q = { ...s, track: [s.at] }, inB = !f.clear && classAt(s.at, s.alt) === 'B'; for (let i = 0; i < 12; i++) {
     const turn = turnTo(q.hdg, q.want.hdg + VAR), climb = q.want.alt - q.alt; q.hdg = norm(q.hdg + Math.sign(turn) * Math.min(Math.abs(turn), TURN / 10)); q.alt += Math.sign(climb) * Math.min(Math.abs(climb), CLIMB / 10);
     q.at = ahead(ahead(q.at, q.hdg, f.tas / 600), f.real.dir + 180, f.real.kt / 600);
-    if (height && height(...q.at) >= (q.alt - 300) * FT) return 'ground'; if (!f.clear && classAt(q.at, q.alt) === 'B') return 'zone';
+    if (height && height(...q.at) >= (q.alt - 300) * FT) return 'ground'; if (!inB && !f.clear && classAt(q.at, q.alt) === 'B') return 'zone';
   }
-  return '';
+  return inB ? 'in' : '';
 }
 
 /** @typedef {{ key: string, ok: boolean, value: number, cost: number }} Row */
@@ -68,6 +68,7 @@ export function review(f, s) {
   out.push(row('alt', s.level && s.tall <= LIMITS.alt, s.tall));
   if (s.end === 'there') out.push(row('eta', f.hidden ? s.t <= s.eta : Math.abs(s.t - s.eta) <= LIMITS.eta, f.hidden ? Math.max(0, s.t - s.eta) : s.t - s.eta));
   if (!f.clear) out.push(row('zone', !s.zoned, 0, 2));
+  if (s.end !== 'there') out.unshift(row('arrive', false, 0, 3));
   return out;
 }
 /** @param {Flight} f @param {State} s @returns {'A'|'B'|'C'|'D'} */

@@ -6,8 +6,8 @@ import { PROGRESS_EVENT, sync } from './store.js';
 
 const LANG = /^\/en(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'es';
 const t = {
-  es: { points: (n) => `${n} puntos`, open: (r, n) => `Bitácora de piloto: ${r}, ${n} puntos`, gained: (n) => `+${n} puntos`, already: (n) => `Ya tienes ${n} puntos por lo que completaste`, rank: (r) => `Nuevo rango: ${r}`, badge: (b) => `Logro: ${b}`, stamp: (s) => `Sello nuevo: ${s}`, href: '/labs/logbook/' },
-  en: { points: (n) => `${n} points`, open: (r, n) => `Pilot logbook: ${r}, ${n} points`, gained: (n) => `+${n} points`, already: (n) => `You already have ${n} points for what you completed`, rank: (r) => `New rank: ${r}`, badge: (b) => `Badge: ${b}`, stamp: (s) => `New stamp: ${s}`, href: '/en/labs/logbook/' },
+  es: { points: (n) => `${n} puntos`, open: (r, n) => `Bitácora de piloto: ${r}, ${n} puntos`, gained: (n) => `+${n} puntos`, already: (n) => `Ya tienes ${n} puntos por lo que completaste`, rank: (r) => `Nuevo rango: ${r}`, badge: (b) => `Insignia ganada: ${b}`, badges: (n) => `${n} insignias ganadas`, more: (n) => `y ${n} más en tu bitácora`, stamp: (s) => `${s.length > 1 ? 'Sellos nuevos' : 'Sello nuevo'}: ${s.join(', ')}`, href: '/labs/logbook/' },
+  en: { points: (n) => `${n} points`, open: (r, n) => `Pilot logbook: ${r}, ${n} points`, gained: (n) => `+${n} points`, already: (n) => `You already have ${n} points for what you completed`, rank: (r) => `New rank: ${r}`, badge: (b) => `Badge earned: ${b}`, badges: (n) => `${n} badges earned`, more: (n) => `and ${n} more in your logbook`, stamp: (s) => `${s.length > 1 ? 'New stamps' : 'New stamp'}: ${s.join(', ')}`, href: '/en/labs/logbook/' },
 }[LANG];
 
 const css = `
@@ -18,7 +18,14 @@ const css = `
 .pilot-note.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .pilot-note b{display:block;color:var(--amber,#f3a533);font-size:16px}
 .pilot-note span{display:block}
-@media (prefers-reduced-motion:reduce){.pilot-note{transition:none}}
+.pilot-note .medals{display:flex;justify-content:center;gap:8px;margin:2px 0 6px}
+.pilot-note .medals span{flex:0 1 96px;font-size:13px;line-height:1.25}
+.pilot-note .medals svg{display:block;width:100%;height:auto;margin:0 auto 4px}
+.pilot-note .medals span:only-child{flex-basis:112px}
+.pilot-note.show .medals svg{animation:pilot-medal .55s cubic-bezier(.2,1.5,.4,1) both}
+.pilot-note.show .medals span+span svg{animation-delay:.12s}
+@keyframes pilot-medal{from{opacity:0;transform:scale(.4) rotate(-14deg)}}
+@media (prefers-reduced-motion:reduce){.pilot-note{transition:none}.pilot-note.show .medals svg{animation:none}}
 @media print{.pilot-note{display:none}}`;
 const ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.5 4.9.6-3.6 3.4.9 4.9L8 12l-4.3 2.4.9-4.9L1 6.1l4.9-.6z"/></svg>';
 
@@ -39,13 +46,19 @@ export function mountPilot() {
     label.textContent = String(r.total); chip.title = rank; chip.setAttribute('aria-label', t.open(rank, r.total));
     return r;
   };
-  const show = (/** @type {ReturnType<typeof sync>} */ r) => {
+  const show = async (/** @type {ReturnType<typeof sync>} */ r) => {
     // What was done before the points existed comes all at once: the logbook lists its badges.
-    const old = r.isNew && first, lines = [r.promoted && t.rank(RANKS[r.rank][LANG]), ...(old ? [] : r.badges.map((id) => t.badge(/** @type {any} */ (BADGES.find((b) => b.id === id))[LANG][0]))), ...(old ? [] : r.stamps.map(t.stamp))].filter(Boolean);
-    if (!r.gained && !lines.length) return;
-    const head = document.createElement('b'); head.textContent = r.gained ? (old ? t.already : t.gained)(r.gained) : /** @type {string} */ (lines.shift());
-    note.replaceChildren(head, ...lines.slice(0, 3).map((x) => Object.assign(document.createElement('span'), { textContent: x })));
-    note.classList.add('show'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('show'), 4500);
+    const old = r.isNew && first, won = old ? [] : r.badges.map((id) => /** @type {any} */ (BADGES.find((b) => b.id === id))), points = r.gained ? (old ? t.already : t.gained)(r.gained) : '';
+    const rank = r.promoted ? t.rank(RANKS[r.rank][LANG]) : '', stamps = old || !r.stamps.length ? '' : t.stamp(r.stamps), el = (/** @type {string} */ tag, /** @type {string} */ textContent) => Object.assign(document.createElement(tag), { textContent });
+    const [head, ...lines] = (won.length ? [won.length > 1 ? t.badges(won.length) : t.badge(won[0][LANG][0]), won.length > 1 ? '' : won[0][LANG][1], points, rank, stamps] : points ? [points, rank, stamps] : [rank, stamps]).filter(Boolean);
+    if (!head) return;
+    // The drawings are loaded only when a badge is won; without them the notice still says the names.
+    const row = el('div', ''), shown = won.slice(0, 3), m = won.length ? await import('./medals.js').catch(() => null) : null;
+    row.className = 'medals';
+    for (const b of shown) { const one = el('span', ''); if (m) one.innerHTML = m.medal(b.id, 'note'); if (won.length > 1) one.append(b[LANG][0]); row.append(one); }
+    if (won.length > shown.length) lines.unshift(t.more(won.length - shown.length));
+    note.replaceChildren(...(won.length ? [row] : []), el('b', head), ...lines.map((x) => el('span', x)));
+    note.classList.add('show'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('show'), won.length ? 7000 : 4500);
   };
   let first = true;
   show(update()); first = false;

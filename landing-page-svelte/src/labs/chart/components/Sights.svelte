@@ -11,14 +11,15 @@
   <svg viewBox="-100 -100 200 200" role="img" aria-label={`${t.sights}: ${list.map((p) => t.sight(t.kinds[p.kind], Math.round(p.nm), Math.round(p.side / 5) * 5)).join('; ')}`}>
     <circle r={R} fill="#1a2a34" stroke="#ffffff66" /><circle r={R / 2} fill="none" stroke="#ffffff45" stroke-dasharray="3 4" />
     {#each [90, 180, 270] as a (a)}<path d="M0-84V-77" stroke="#ffffff88" stroke-width="2" transform="rotate({a})" />{/each}<path d="M0-97L6-86H-6Z" fill="#fff" />
-    <path d="M0-20V-78" stroke="#ffffff50" stroke-dasharray="2 5" /><text x="4" y={-R / 2 + 13}>{HALF} NM</text><text x="4" y={-R + 15}>{far} NM</text>
+    <path d="M0-20V-78" stroke="#ffffff50" stroke-dasharray="2 5" />
     <path d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" fill="#fff" stroke="#10202c" />
     {#each spots as p (p.id)}<g transform="translate({p.x} {p.y})">{@render sign(p.kind)}</g>{/each}
+    <text x={R * 0.36} y={R * 0.36 + 9}>{HALF}</text><text x={R * 0.71 + 3} y={R * 0.71 + 13}>{far} NM</text>
   </svg>
-  <figcaption><b>{t.sights}</b>{#each kinds as k (k)}<span><svg viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true">{@render sign(k)}</svg>{t.kinds[k]}</span>{/each}</figcaption>
+  <figcaption><b>{t.sights}</b>{#each kinds as k (k)}<span><svg viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true">{@render sign(k)}</svg>{t.kinds[k]}</span>{/each}<small>{t.named}</small></figcaption>
 </figure>
 
 <style>
-  figure { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; } figure > svg { flex: none; width: 184px; height: 184px; } text { fill: #cfdae1; font: 12px 'IBM Plex Sans', sans-serif; }
-  figcaption { display: grid; gap: 5px; font-size: 13px; color: var(--muted); } figcaption b { color: var(--fg); font-size: 14px; line-height: 1.25; } span { display: flex; align-items: center; gap: 6px; }
+  figure { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; } figure > svg { flex: none; width: 184px; height: 184px; } text { fill: #dfe8ee; stroke: #0b0f12; stroke-width: 3; paint-order: stroke; font: 600 14px 'IBM Plex Sans', sans-serif; }
+  small { font-size: 12px; line-height: 1.3; } figcaption { display: grid; gap: 5px; font-size: 13px; color: var(--muted); } figcaption b { color: var(--fg); font-size: 14px; line-height: 1.25; } span { display: flex; align-items: center; gap: 6px; }
 </style>

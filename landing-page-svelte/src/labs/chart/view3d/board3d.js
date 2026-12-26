@@ -99,7 +99,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
 
   const count = { calls: 0, triangles: 0 };
   let zones = '', view = /** @type {View} */ ({ e: 0, n: 0, dist: 90000, yaw: 0, pitch: 60 }), rise = 1, want = 1, grow = 1, alt = 0, w = 1, h = 1, dirty = true, raf = 0, last = 0, dead = false, showing = true, frames = 0;
-  let now = /** @type {{ show: import('../content/lessons.js').Show, alt: number, dial: number, clock: number, marks: { at: Metres, good: boolean|null }[], to: Metres|null, me?: { at: Metres, hdg: number }|null, track?: Metres[], near?: boolean }} */ ({ show: {}, alt: 0, dial: 0, clock: 0, marks: [], to: null });
+  let now = /** @type {{ show: import('../content/lessons.js').Show, alt: number, dial: number, clock: number, marks: { at: Metres, good: boolean|null }[], to: Metres|null, me?: { at: Metres, hdg: number, bank?: number }|null, track?: Metres[], near?: boolean }} */ ({ show: {}, alt: 0, dial: 0, clock: 0, marks: [], to: null });
   const up = (/** @type {number} */ ft) => ft * FT * KM * RAISE, free = (/** @type {any} */ root) => root.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); });
   const ground = (/** @type {Metres} */ [e, n]) => high(e, n) * rise;
 
@@ -205,7 +205,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     const on = me?.at; plane.visible = !!on; drop.visible = !!over;
     if (me && on) {
       const s = view.dist * KM * (now.show.trip?.chase || (now.me && now.near) ? 0.0125 : me.low || (now.show.lines && !now.me) ? 0.006 : 0.0085), low = ground(on), tall = Math.max(0.01, Math.abs(level - low));
-      plane.position.set(on[0] * KM, me.low ? low + size : level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.y = (-me.hdg * Math.PI) / 180;
+      plane.position.set(on[0] * KM, me.low ? low + size : level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.set(0, (-me.hdg * Math.PI) / 180, (-(now.me?.bank ?? 0) * Math.PI) / 180, 'YXZ');
       drop.position.set(on[0] * KM, (level + low) / 2, -on[1] * KM); drop.scale.set(size * 0.07, tall, size * 0.07);
     }
     const floor = on && Array.isArray(now.show.zones) ? Math.max(0, ...zonesOver(on).filter((q) => q.cls === 'B').map((q) => q.floor)) : 0; post.visible = floor > 0; mast.visible = !!now.show.mast;

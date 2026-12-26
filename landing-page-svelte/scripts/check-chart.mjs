@@ -118,6 +118,7 @@ check('faults cost what the page says', () => {
   const high = flyOut(gust, takeOff(gust), (q) => { steer(gust, gust.real)(q); q.want.alt = 4500; }); assert.ok(high.zoned); assert.equal(review(gust, high).find((r) => r.key === 'zone')?.cost, 2);
   const low = flyOut(first, takeOff(first), (q) => { steer(first, first.real)(q); q.want.alt = 1000; }); assert.equal(low.end, 'ground'); assert.equal(gradeOf(first, low), 'D');
   const s = takeOff(gust); s.at = /** @type {any} */ ([28400, 15000]); s.alt = 3000; s.want = { hdg: 90, alt: 3000 }; assert.equal(warning(gust, s, ground), ''); s.want.alt = 1000; s.alt = 1500; assert.equal(warning(gust, s, ground), 'ground');
+  const inB = takeOff(gust); inB.at = /** @type {any} */ ([24700, 24600]); inB.alt = 4000; inB.want = { hdg: 341, alt: 4000 }; assert.equal(warning(gust, inB, ground), "in");
   const out = flyOut(first, takeOff(first), (q) => { q.want.hdg = 80; q.want.alt = 6500; }); assert.equal(out.end, 'out');
 });
 check('questions of the plan: the right answer is among different ones, and the lines of the log fit', () => {
