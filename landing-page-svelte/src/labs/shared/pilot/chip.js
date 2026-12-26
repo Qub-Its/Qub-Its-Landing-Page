@@ -18,7 +18,12 @@ const css = `
 .pilot-note.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .pilot-note b{display:block;color:var(--amber,#f3a533);font-size:16px}
 .pilot-note span{display:block}
-@media (prefers-reduced-motion:reduce){.pilot-note{transition:none}}
+.pilot-note .medals{display:flex;justify-content:center;gap:8px;margin:2px 0 6px}
+.pilot-note .medals svg{width:88px;height:88px}
+.pilot-note.show .medals svg{animation:pilot-medal .55s cubic-bezier(.2,1.5,.4,1) both}
+.pilot-note.show .medals svg+svg{animation-delay:.12s}
+@keyframes pilot-medal{from{opacity:0;transform:scale(.4) rotate(-14deg)}}
+@media (prefers-reduced-motion:reduce){.pilot-note{transition:none}.pilot-note.show .medals svg{animation:none}}
 @media print{.pilot-note{display:none}}`;
 const ICON = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m8 1 2.1 4.5 4.9.6-3.6 3.4.9 4.9L8 12l-4.3 2.4.9-4.9L1 6.1l4.9-.6z"/></svg>';
 
@@ -39,13 +44,16 @@ export function mountPilot() {
     label.textContent = String(r.total); chip.title = rank; chip.setAttribute('aria-label', t.open(rank, r.total));
     return r;
   };
-  const show = (/** @type {ReturnType<typeof sync>} */ r) => {
+  const show = async (/** @type {ReturnType<typeof sync>} */ r) => {
     // What was done before the points existed comes all at once: the logbook lists its badges.
     const old = r.isNew && first, lines = [r.promoted && t.rank(RANKS[r.rank][LANG]), ...(old ? [] : r.badges.map((id) => t.badge(/** @type {any} */ (BADGES.find((b) => b.id === id))[LANG][0]))), ...(old ? [] : r.stamps.map(t.stamp))].filter(Boolean);
     if (!r.gained && !lines.length) return;
+    // The drawings are loaded only when a badge is won; without them the notice still says its name.
+    const won = old ? [] : r.badges.slice(0, 3), medals = won.length ? await import('./medals.js').then((m) => won.map((id) => m.medal(id, 'note')).join(''), () => '') : '';
     const head = document.createElement('b'); head.textContent = r.gained ? (old ? t.already : t.gained)(r.gained) : /** @type {string} */ (lines.shift());
     note.replaceChildren(head, ...lines.slice(0, 3).map((x) => Object.assign(document.createElement('span'), { textContent: x })));
-    note.classList.add('show'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('show'), 4500);
+    if (medals) { const row = document.createElement('div'); row.className = 'medals'; row.innerHTML = medals; note.prepend(row); }
+    note.classList.add('show'); clearTimeout(timer); timer = window.setTimeout(() => note.classList.remove('show'), medals ? 7000 : 4500);
   };
   let first = true;
   show(update()); first = false;
