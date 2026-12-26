@@ -4,7 +4,7 @@ import { step, t } from '../lib/tours.js';
 /** @type {import('../lib/tours.js').Tour[]} */
 export const TOURS = [
   { id: 'colours', name: t('Los colores de las luces', 'The colours of the lights'), about: t('Qué te dice cada color antes de leer el nombre.', 'What each colour tells you before you read the name.'), from: 'takeoff', steps: [
-    step('winOnLF', t('Listo para despegar, el panel está casi oscuro. Quedan luces verdes: algo trabaja y está bien.', 'Ready for takeoff, the panel is almost dark. Some green lights remain: something is working and all is well.')),
+    step('winOnLF', t('Listo para despegar, el panel está casi oscuro. Quedan luces verdes: algo trabaja y está bien.', 'Ready for takeoff, the panel is almost dark. Some green lights remain: something is working and all is well.'), undefined, { whole: true }),
     step('pump1A', t('Ámbar pide atención. Apaga la bomba 1 AFT y mira su luz.', 'Amber asks for attention. Turn off the 1 AFT pump and look at its light.'), [['pump1A', 'OFF']], { lit: ['low1A'] }),
     step('xfeed', t('Azul informa. Abre CROSS FEED: brilla mientras la válvula se mueve y queda tenue al terminar.', 'Blue informs. Open CROSS FEED: it is bright while the valve moves and dim when it finishes.'), [['xfeed', 'OPEN']], { lit: ['xfeedLight'] }),
     step('xfeed', t('Deja todo como estaba. La costumbre del panel es esa: si está oscuro, no hay nada que atender.', 'Put everything back. That is the idea of the panel: if it is dark, nothing needs you.'), [['pump1A', 'ON'], ['xfeed', 'CLOSED']], { out: ['low1A', 'xfeedLight'] }),

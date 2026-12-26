@@ -5,7 +5,7 @@ const BOTH = { engines: [true, true] };
 /** @type {import('../lib/tours.js').Tour[]} */
 export const TOURS = [
   { id: 'colours', name: t('Panel a oscuras', 'The dark panel'), about: t('Qué te dice cada color antes de leer el nombre.', 'What each colour tells you before you read the name.'), from: 'flight', steps: [
-    step('busTie', t('Con todo normal, el panel está apagado. Es la idea del A320: si no hay ninguna luz, no hay nada que atender.', 'With everything normal, the panel is dark. That is the idea of the A320: if there is no light, nothing needs you.')),
+    step('busTie', t('Con todo normal, el panel está apagado. Es la idea del A320: si no hay ninguna luz, no hay nada que atender.', 'With everything normal, the panel is dark. That is the idea of the A320: if there is no light, nothing needs you.'), undefined, { whole: true }),
     step('bleed1', t('Blanco: el botón no está en su posición normal. Pulsa ENG 1 BLEED y aparece OFF.', 'White: the button is not in its normal position. Press ENG 1 BLEED and OFF appears.'), [['bleed1', 'OFF']], { lit: ['bleed1Off'] }),
     step('engIce1', t('Azul: algo que solo se usa a veces está funcionando. Enciende el antihielo del motor 1. FAULT parpadea un momento mientras la válvula se mueve.', 'Blue: something used only at times is working. Turn on the anti-ice of engine 1. FAULT shows for a moment while the valve moves.'), [['engIce1', 'ON']], { lit: ['engIce1Blue'], out: ['engIce1Fault'] }),
     step('gen1', t('Ámbar: atención. Imagina que se para el motor 1: su generador deja de dar corriente y se enciende FAULT.', 'Amber: attention. Imagine that engine 1 stops: its generator gives no power and FAULT comes on.'), undefined, { ctx: { engines: [false, true] }, lit: ['gen1Fault'] }),
@@ -88,6 +88,6 @@ export const TOURS = [
     step('apuBleed', t('Cierra el aire del APU y apágalo.', 'Close the APU air and turn it off.'), [['apuBleed', 'OFF'], ['apuMaster', 'OFF']], { out: ['apuBleedBlue', 'apuMasterBlue', 'apuStartAvail'] }),
     step('nose', t('Para rodar: NOSE en TAXI y RWY TURN OFF.', 'To taxi: NOSE to TAXI and RWY TURN OFF on.'), [['nose', 'TAXI'], ['rwyTurn', 'ON']]),
     step('strobe', t('Al entrar en pista: STROBE en ON, las dos LAND y NOSE en T.O.', 'Entering the runway: STROBE to ON, both LAND and NOSE to T.O.'), [['strobe', 'ON'], ['landL', 'ON'], ['landR', 'ON'], ['nose', 'T.O.']]),
-    step('busTie', t('Repasa el panel: está a oscuras. Listo para despegar.', 'Look over the panel: it is dark. Ready for takeoff.')),
+    step('busTie', t('Repasa el panel: está a oscuras. Listo para despegar.', 'Look over the panel: it is dark. Ready for takeoff.'), undefined, { whole: true }),
   ] },
 ];

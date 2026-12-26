@@ -2,13 +2,13 @@
   // The whole panel, flat: moved and brought closer with fingers, mouse or keyboard. Everything is drawn from panel.js.
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { engraving, guardBox, guardParts, lampShapes, movingParts, svg } from '../../shared/overhead/engraving.js';
+  import { engraving, frameBox, guardBox, guardParts, isRound, lampShapes, movingParts, svg, titles } from '../../shared/overhead/engraving.js';
   import { createGestures } from '../../shared/overhead/gestures.js';
   import { damp } from '../../shared/three/motion.js';
   /** @type {{ store: import('../lib/store.svelte.js').Store, t: any, names: boolean, parts: Record<string, [string, string]>, marks?: { id: string, good: boolean }[], pick?: ((id: string) => void)|null, frame?: boolean }} names: labels in sight; marks: things pointed at; pick: takes the taps, and nothing moves */
   let { store, t, names, parts, marks = [], pick = null, frame = true } = $props();
   // svelte-ignore state_referenced_locally
-  const { desk, isControl, publish, select, shown, ui, kit } = store, { BY_ID, CONTROLS, GAUGES, itemAt, LAMPS, MODULES, moduleAt, PLATES } = kit.P, { STRIP, stripOf } = kit.V;
+  const { desk, isControl, publish, select, shown, ui, kit } = store, { BY_ID, CONTROLS, SCREENS, itemAt, LAMPS, MODULES, moduleAt, PLATES } = kit.P, { STRIP, stripOf } = kit.V;
 
   let box = $state(/** @type {HTMLElement|undefined} */ (undefined)), width = $state(1), height = $state(1);
   /** Left, top and width of the picture, mm: where it is, where it goes, and what the browser has drawn. */
@@ -17,7 +17,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
   const glow = calm.matches ? { duration: 0 } : { duration: 130 };
   const px = $derived(width / view.w), seen = (w = view.w) => (w * height) / width;
-  const plain = $derived({ fwd: svg(engraving(kit.P, 'fwd', { names })), aft: svg(engraving(kit.P, 'aft', { names })) });
+  const plain = $derived({ fwd: svg(engraving(kit.P, 'fwd', { names, titles: false })), aft: svg(engraving(kit.P, 'aft', { names, titles: false })) }), heads = $derived({ fwd: svg(titles(kit.P, 'fwd', width / drawn.w)), aft: svg(titles(kit.P, 'aft', width / drawn.w)) });
   const matrix = $derived(`translate(${(drawn.x - view.x) * px}px, ${(drawn.y - view.y) * px}px) scale(${drawn.w / view.w})`);
   const wrap = (/** @type {{ plate: 'fwd'|'aft' }} */ i) => (i.plate === 'fwd' ? STRIP.fwd : 0);
 
@@ -32,11 +32,16 @@
   /** Shows one plate, or both. @param {'fwd'|'aft'|'all'} [part] */
   export function whole(part = 'fwd') { fitted = part; const h = part === 'all' ? STRIP.h : PLATES[part].h; centre(STRIP.w / 2, (part === 'fwd' ? STRIP.fwd : 0) + h / 2, around(STRIP.w + 12, h + 12)); }
   export function zoom(/** @type {number} */ k, x = width / 2, y = height / 2) { fitted = null; const at = [goal.x + (x / width) * goal.w, goal.y + (y / height) * seen(goal.w)]; goal.w /= k; keep(goal); goal.x = at[0] - (x / width) * goal.w; goal.y = at[1] - (y / height) * seen(goal.w); keep(goal); }
+  /** Brings a module to the middle, but always close enough to read its names (12 px): then around the point given, without leaving the module. */
+  function near(/** @type {any} */ m, /** @type {number} */ x, /** @type {number} */ y, edge = 16) {
+    const w = Math.min(around(m.w + edge, m.h + edge), Math.max(least(), width / 3.9)), h = seen(w), top = stripOf(m.plate, m.y), mid = (/** @type {number} */ at, /** @type {number} */ from, /** @type {number} */ size, /** @type {number} */ see) => (see >= size + edge ? from + size / 2 : Math.min(from + size + edge / 2 - see / 2, Math.max(from - edge / 2 + see / 2, at)));
+    centre(mid(x, m.x, m.w, w), mid(y, top, m.h, h), w);
+  }
   /** Brings the module of an item to the middle. @param {string} id @param {boolean} [always] also when it is already in sight */
   export function find(id, always = false) {
     const i = BY_ID[id], m = MODULES.find((q) => q.id === i.module); if (!m) return; fitted = null;
     const x = i.x, y = stripOf(i.plate, i.y), inside = x > goal.x + 12 && x < goal.x + goal.w - 12 && y > goal.y + 12 && y < goal.y + seen(goal.w) - 12;
-    if (always || !inside || (coarse && (20 * width) / goal.w < 34)) centre(m.x + m.w / 2, stripOf(m.plate, m.y + m.h / 2), around(m.w + 16, m.h + 16)); else return;
+    if (always || !inside || (coarse && (20 * width) / goal.w < 34)) near(m, x, y); else return;
     if (x < goal.x + 12 || x > goal.x + goal.w - 12 || y < goal.y + 12 || y > goal.y + seen(goal.w) - 12) centre(x, y, goal.w);
   }
 
@@ -48,7 +53,7 @@
   const fingers = createGestures({
     tap(x, y) {
       const { i, m, dir } = under(x, y);
-      if (tiny() && m) { fitted = null; centre(m.x + m.w / 2, stripOf(m.plate, m.y + m.h / 2), around(m.w + 12, m.h + 12)); if (!pick) select(i?.id ?? null); return; }
+      if (tiny() && m) { fitted = null; near(m, view.x + x / px, view.y + y / px, 12); if (!pick) select(i?.id ?? null); return; }
       if (pick) { if (i) pick(i.id); return; }
       select(i?.id ?? null); if (i && isControl(i.id)) { desk.tap(i.id, dir); publish(); }
     },
@@ -86,8 +91,8 @@
   <svg viewBox="{drawn.x} {drawn.y} {drawn.w} {seen(drawn.w)}" preserveAspectRatio="none" style:transform={matrix}>
     {#each /** @type {const} */ (['aft', 'fwd']) as plate (plate)}
       <g transform="translate(0 {plate === 'fwd' ? STRIP.fwd : 0})">
-        <g aria-hidden="true">{@html plain[plate]}</g>
-        {#each GAUGES as g (g.id)}{#if g.plate === plate}<g transform="translate({g.x} {g.y})" aria-hidden="true">{@html svg(kit.face(g, shown.now.gauges))}</g>{/if}{/each}
+        <g aria-hidden="true">{@html plain[plate]}{@html heads[plate]}</g>
+        {#each SCREENS as g (g.id)}{#if g.plate === plate}<g transform="translate({g.x} {g.y})" aria-hidden="true">{@html svg(kit.face(g, shown.now.gauges))}</g>{/if}{/each}
         {#each LAMPS as l (l.id)}{#if l.plate === plate && shown.now.lights[l.id] !== 'off'}<g transition:fade={glow} aria-hidden="true"><rect class="glow {l.color}" class:dim={shown.now.lights[l.id] === 'dim'} x={l.x - l.w / 2 - 1.6} y={l.y - l.h / 2 - 1.6} width={l.w + 3.2} height={l.h + 3.2} rx="2" /><g opacity={shown.now.lights[l.id] === 'dim' ? 0.55 : 1}>{@html svg(lampShapes(l, true, l.x, l.y, { names }))}</g></g>{/if}{/each}
         {#each CONTROLS as c (c.id)}{#if c.plate === plate}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -98,7 +103,7 @@
         {/if}{/each}
       </g>
     {/each}
-    {#each [...(frame && ui.item && !pick ? [{ id: ui.item, good: true }] : []), ...marks] as m, n (n)}{@const i = BY_ID[m.id]}{@const w = i.across ? 24 : i.w + 2.4}{@const h = i.across ? 15 : i.h + 2.4}<rect class="mark" class:bad={!m.good} x={i.x - w / 2} y={i.y - h / 2 + wrap(i)} width={w} height={h} rx="1.5" />{/each}
+    {#each [...(frame && ui.item && !pick ? [{ id: ui.item, good: true }] : []), ...marks] as m, n (n)}{@const i = BY_ID[m.id]}{@const [w, h] = frameBox(i)}<rect class="mark" class:bad={!m.good} x={i.x - w / 2} y={i.y - h / 2 + wrap(i)} width={w} height={h} rx={isRound(i) ? w / 2 : 1.5} />{/each}
   </svg>
 </div>
 

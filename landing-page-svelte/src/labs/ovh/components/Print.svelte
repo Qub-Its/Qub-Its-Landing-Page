@@ -6,7 +6,7 @@
   // svelte-ignore state_referenced_locally
   const { label, makeSheets, NUMBERS } = createPrint(kit);
   const p = $derived(t.print), numbers = $derived(o.names === 'numbers'), plates = $derived(/** @type {('fwd'|'aft')[]} */ (o.what === 'both' ? ['fwd', 'aft'] : [o.what]));
-  const job = $derived(makeSheets({ plates, paper: o.paper, ink: o.colour === 'ink', numbers }, { title: t.title, plates: { fwd: p.plates.fwd, aft: p.plates.aft }, notice: `${p.notice} qub-its.com · ${new Date().toLocaleDateString(lang === 'en' ? 'en-GB' : 'es')}`, tile: p.tile }));
+  const job = $derived(makeSheets({ plates, paper: o.paper, ink: o.colour === 'ink', numbers }, { title: p.title, colours: kit.TEXT[lang].colors, key: { say: p.lights, list: p.colourKey }, plates: { fwd: p.plates.fwd, aft: p.plates.aft }, notice: `${p.notice} qub-its.com · ${new Date().toLocaleDateString(lang === 'en' ? 'en-GB' : 'es')}`, tile: p.tile }));
   const list = $derived(NUMBERS.list.filter((q) => plates.includes(q.item.plate)));
   const groups = $derived(/** @type {[string, 'what'|'paper'|'colour'|'names', Record<string, string>][]} */ ([[p.what, 'what', p.plates], [p.paper, 'paper', p.papers], [p.colour, 'colour', p.colours], [p.names, 'names', p.nameses]]));
 </script>

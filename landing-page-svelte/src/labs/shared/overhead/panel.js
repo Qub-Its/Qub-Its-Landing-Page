@@ -9,11 +9,12 @@
 /**
  * @typedef {{ id: string, module: string, plate: PlateId, kind: 'toggle'|'rotary'|'dial'|'button'|'korry'|'light'|'gauge', label: string, x: number, y: number, w: number, h: number,
  *   source: 'S'|'M', text: string, positions?: string[], rest?: Record<string, string>, guard?: string, guardColor?: 'red'|'black', across?: boolean, latch?: boolean, tight?: number, color?: Colour, min?: number, max?: number, step?: number, big?: boolean,
- *   legends?: (Legend|null)[], pops?: boolean, called?: string, still?: boolean }} Item
+ *   legends?: (Legend|null)[], pops?: boolean, called?: string, full?: string, still?: boolean, windows?: [string, number, number, number, number][] }} Item
  *   x, y = centre, on the plate; positions = from top to bottom (toggle) or clockwise (rotary); rest = where each sprung position goes back to;
  *   guard = position under the closed guard; across = the lever moves sideways; latch = the button stays; tight = room for the names of the positions, mm; text = key in content/;
  *   korry = push button with up to two lights in it, `legends` from top to bottom; pops = it comes out when it is pushed, as the FIRE ones; called = key of the word for it, when its kind does not say what it is;
- *   still = never changes: its picture is part of its module's `art`
+ *   full = its name with the system it belongs to, when the label alone is repeated;
+ *   still = its picture is part of its module's `art`, and never changes except in its `windows`: [id, x, y, w, h] from its centre
  */
 /** @typedef {{ id: string, plate: PlateId, x: number, y: number, w: number, h: number, label: string, color?: Colour, of?: string }} Lamp  a light, or a legend `of` a korry */
 /** @typedef {ReturnType<typeof indexPanel>} Panel */
@@ -58,7 +59,9 @@ export function indexPanel(PLATES, MODULES, ITEMS) {
   return {
     PLATES, MODULES, ITEMS,
     BY_ID: /** @type {Record<string, Item>} */ (Object.fromEntries(ITEMS.map((i) => [i.id, i]))),
-    LIGHTS, GAUGES: ITEMS.filter((i) => i.kind === 'gauge'), CONTROLS: ITEMS.filter((i) => i.kind !== 'light' && i.kind !== 'gauge'),
+    LIGHTS, GAUGES: ITEMS.filter((i) => i.kind === 'gauge'),
+    /** Every picture that changes: the gauges, and the windows of the panels that are only drawn. */
+    SCREENS: /** @type {Item[]} */ (ITEMS.flatMap((g) => (g.kind !== 'gauge' ? [] : !g.still ? [g] : (g.windows ?? []).map(([id, x, y, w, h]) => ({ ...g, id, x: g.x + x, y: g.y + y, w, h, still: false }))))), CONTROLS: ITEMS.filter((i) => i.kind !== 'light' && i.kind !== 'gauge'),
     /** Everything that can light up: the lights and the legends. */ LAMPS: /** @type {Lamp[]} */ ([...LIGHTS, ...ITEMS.flatMap(lampsOf)]),
     /** Item under a point of a plate, mm; a small margin makes controls easier to hit. @param {PlateId} plate @param {number} x @param {number} y @param {number} [margin] @returns {Item|null} */
     itemAt(plate, x, y, margin = 3) {

@@ -1,6 +1,6 @@
 // Checks the study page of the A320 overhead without a browser: tours, questions and printed sheets.
 import assert from 'node:assert/strict';
-import { BY_ID, ITEMS, LAMPS } from '../src/labs/shared/overhead320/panel.js';
+import { BY_ID, ITEMS, LAMPS, PLATES } from '../src/labs/shared/overhead320/panel.js';
 import { createDesk } from '../src/labs/shared/overhead320/kit.js';
 import { guard, lights, PRESETS } from '../src/labs/shared/overhead320/systems.js';
 import { TOURS } from '../src/labs/ovh/content/tours-a320.js';
@@ -41,10 +41,11 @@ const words = { title: 'T <1>', plates: { fwd: 'F', aft: 'A' }, notice: 'n', til
 test('sheets: sizes, number of pages and no broken values', () => {
   for (const paper of ['a4', 'a3', 'poster']) for (const plates of [['fwd'], ['aft'], ['fwd', 'aft']]) for (const ink of [false, true]) for (const numbers of [false, true]) {
     const j = makeSheets({ plates, paper, ink, numbers }, words), all = j.defs + j.sheets.map((s) => s.body).join(''); assert.ok(!/NaN|undefined|Infinity|T <1>/.test(all)); for (const s of j.sheets) assert.equal(`${s.w}mm ${s.h}mm`, j.page);
-    const ids = plates.length; assert.equal(j.sheets.length, paper === 'poster' ? { fwd: 6, aft: 6, 'fwd,aft': 12 }[plates.join()] : paper === 'a4' ? ids : 1);
+    const ids = plates.length; assert.equal(j.sheets.length, paper === 'poster' ? { fwd: 8, aft: 6, 'fwd,aft': 12 }[plates.join()] : paper === 'a4' ? ids : 1);
   }
 });
 test('the poster is close to real size and its letters can be read', () => { const j = makeSheets({ plates: ['fwd', 'aft'], paper: 'poster', ink: false, numbers: false }, words); assert.ok(j.scale > 0.8 && j.letter >= 1.4, `${j.scale} ${j.letter}`); });
+test('no control is cut in two by the sheets of the poster', () => { const j = makeSheets({ plates: ['fwd', 'aft'], paper: 'poster', ink: false, numbers: false }, words), off = { aft: 0, fwd: PLATES.aft.h + 10 }; for (const s of j.sheets) { const [x, y, w, h] = s.body.match(/viewBox="([^"]*)"/)[1].split(' ').map(Number); for (const i of ITEMS) { if (i.kind === 'gauge') continue; const [l, r, t, b] = [i.x - i.w / 2, i.x + i.w / 2, i.y - i.h / 2 + off[i.plate], i.y + i.h / 2 + off[i.plate]], some = r > x && l < x + w && b > y && t < y + h; if (some) assert.ok(l >= x && r <= x + w && t >= y && b <= y + h, i.id); } } });
 test('every item has a number in the key', () => { for (const i of ITEMS) assert.ok(NUMBERS.of[i.id]); assert.deepEqual(NUMBERS.list.map((q) => q.n), NUMBERS.list.map((_, n) => n + 1)); });
 test('the page has the same texts in both languages', () => { const keys = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? keys(v, `${at}${k}.`) : [`${at}${k}`])).sort(); assert.deepEqual(keys(UI.es), keys(UI.en)); });
 

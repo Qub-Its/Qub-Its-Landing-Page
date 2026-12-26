@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { BY_ID, CONTROLS, GAUGES, ITEMS, itemAt, LAMPS, PLATES } from '../src/labs/shared/overhead320/panel.js';
+import { isCage } from '../src/labs/shared/overhead/engraving.js';
 import * as O from '../src/labs/shared/overhead320/systems.js';
 import * as V from '../src/labs/shared/overhead320/view.js';
 import { createGestures, TAP } from '../src/labs/shared/overhead/gestures.js';
@@ -41,7 +42,7 @@ check('every position moves its control, the right way', () => {
   for (const c of of('rotary')) { const a = c.positions.map((p) => angleOf(c, p)); for (let k = 1; k < a.length; k++) assert.ok(a[k] > a[k - 1] + 10, c.id); n += a.length; }
   const s = O.createOverhead('flight'), at = (id) => put('caps', of('korry').indexOf(BY_ID[id])), up = (id) => at(id).distanceTo(new THREE.Vector3(...V.point(BY_ID[id].plate, BY_ID[id].x, BY_ID[id].y)));
   show(model, s); const inside = up('bat1'); s.sw.bat1 = 'OFF'; show(model, s); assert.ok(up('bat1') > inside + 0.002, 'a button that is off stands out'); s.sw.bat1 = 'AUTO';
-  const shut = CONTROLS.filter((c) => c.guard).indexOf(BY_ID.fire1), lid = () => put('guards', shut, [0, -17, 12]); show(model, s); const a = lid(), low = up('fire1'); O.guard(s, 'fire1', true); show(model, s); assert.ok(lid().distanceTo(a) > 0.012, 'the guard opens');
+  const shut = CONTROLS.filter(isCage).indexOf(BY_ID.fire1), lid = () => put('cages', shut, [0, -17, 12]); show(model, s); const a = lid(), low = up('fire1'); O.guard(s, 'fire1', true); show(model, s); assert.ok(lid().distanceTo(a) > 0.012, 'the guard opens');
   O.move(s, 'fire1', 'OUT'); show(model, s); assert.ok(up('fire1') > low + 0.006, 'the fire button pops out'); show(model, start); return `${n} positions`;
 });
 check('lit lights are drawn, and only those', () => { const lit = Object.values(O.lights(start)).filter((v) => v !== 'off').length, l = mesh('lamps'); assert.equal(l.geometry.drawRange.count, lit * 6); const s = O.createOverhead('flight'); s.sw.bat1 = s.sw.bat2 = 'OFF'; s.ctx.engines = [false, false]; s.poweredAt = null; show(model, s); assert.equal(mesh('lamps').visible, false); show(model, start); return `${lit} lit for takeoff`; });
@@ -51,7 +52,7 @@ check('controls and lights go to their place little by little, end exactly there
   let last = 0, frames = 0; while (model.tick(1 / 60)) { const d = tip().distanceTo(a); assert.ok(d >= last - 1e-9, 'never back'); if (!frames) assert.ok(d > 1e-4 && d < a.distanceTo(b) * 0.6, `first step ${d}`); last = d; assert.ok(++frames < 90, 'never ends'); }
   assert.ok(tip().distanceTo(b) < 1e-6); show(model, start); return `${frames} frames`;
 });
-check('the parts have normals that point outwards', () => { for (const n of ['levers', 'nuts', 'knobs', 'dials', 'buttons', 'collars', 'guards', 'hinges']) { const q = mesh(n).geometry.attributes, N = q.normal.array, P = q.position.array; let up = 0, down = 0; for (let k = 0; k < N.length; k += 3) { assert.ok(Math.abs(Math.hypot(N[k], N[k + 1], N[k + 2]) - 1) < 1e-3, n); const w = N[k] * P[k] + N[k + 1] * P[k + 1]; if (w > 0.01) up++; else if (w < -0.01) down++; } if (n !== 'guards' && n !== 'hinges') assert.ok(up >= down, `${n}: ${up} out, ${down} in`); } });
+check('the parts have normals that point outwards', () => { for (const n of ['levers', 'nuts', 'knobs', 'dials', 'buttons', 'collars', 'guards', 'cages', 'hinges']) { const q = mesh(n).geometry.attributes, N = q.normal.array, P = q.position.array; let up = 0, down = 0; for (let k = 0; k < N.length; k += 3) { assert.ok(Math.abs(Math.hypot(N[k], N[k + 1], N[k + 2]) - 1) < 1e-3, n); const w = N[k] * P[k] + N[k + 1] * P[k + 1]; if (w > 0.01) up++; else if (w < -0.01) down++; } if (n !== 'guards' && n !== 'hinges') assert.ok(up >= down, `${n}: ${up} out, ${down} in`); } });
 check('every lamp fits in its sheet, with sharp letters, and none on top of another', () => {
   const at = lampSheet(LAMPS), box = LAMPS.map((l) => { const k = lampScale(l), { x, y } = at[l.id]; assert.ok(k > 4.5, l.id); return { id: l.id, x0: x, y0: y, x1: x + (l.w + 0.6) * k + 1, y1: y + (l.h + 0.6) * k + 1 }; });
   for (const a of box) { assert.ok(a.x1 <= 1024 && a.y1 <= 1024, a.id); for (const b of box) if (a !== b) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `${a.id} on ${b.id}`); }

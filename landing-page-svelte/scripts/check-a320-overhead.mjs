@@ -1,7 +1,8 @@
 // Checks for the A320 overhead panel: inventory, layout and the rules of the lights. Run from landing-page-svelte/:
 //   node scripts/check-a320-overhead.mjs
 import assert from 'node:assert/strict';
-import { BY_ID, CONTROLS, GAUGES, itemAt, ITEMS, LAMPS, moduleAt, MODULES, PLATES } from '../src/labs/shared/overhead320/panel.js';
+import { BY_ID, CONTROLS, GAUGES, itemAt, ITEMS, LAMPS, moduleAt, MODULES, PLATES, SCREENS } from '../src/labs/shared/overhead320/panel.js';
+import { gaugeShapes } from '../src/labs/shared/overhead320/faces.js';
 import * as O from '../src/labs/shared/overhead320/systems.js';
 import { isMomentary } from '../src/labs/shared/overhead/panel.js';
 
@@ -125,6 +126,7 @@ check('from cold and dark to flight', () => {
   const s = O.createOverhead('cold'); flow(s, 'bat1=AUTO bat2=AUTO extPwr=ON crewOxy=ON irs1=NAV irs2=NAV irs3=NAV nav=1 strobe=AUTO belts=ON smoke=AUTO emerExit=ARM tkL1=ON tkL2=ON tkC1=ON tkC2=ON tkR1=ON tkR2=ON apuMaster=ON apuStart=in'); wait(s, 9); flow(s, 'apuBleed=ON extPwr=OFF beacon=ON'); s.ctx.groundPower = false;
   s.ctx.engines = [false, true]; wait(s, 0.1); hasNot(s, 'gen2Fault'); has(s, 'gen1Fault'); s.ctx.engines = [true, true]; wait(s, 0.1); flow(s, 'apuBleed=OFF apuMaster=OFF rwyTurn=ON landL=ON landR=ON nose=T.O. strobe=ON'); wait(s, 4); assert.deepEqual(lit(s), []); assert.deepEqual(s.sw, O.PRESETS.flight);
 });
+check('switched off, the voltmeters still read and the other windows are dark', () => { const g = O.gauges(O.createOverhead('cold')), words = Object.fromEntries(SCREENS.map((i) => [i.id, gaugeShapes(i, g).filter((q) => q.t === 'text').map((q) => q.s).join('')])); assert.equal(words.volts1, '26.2V'); for (const id of ['adirsDisplay', 'radioActive', 'radioStby', 'loadScreen']) assert.equal(words[id], '', id); });
 check('displays are finite in every preset', () => { for (const p of Object.keys(O.PRESETS)) { const g = O.gauges(O.createOverhead(p)); for (const v of Object.values(g)) if (typeof v === 'number') assert.ok(Number.isFinite(v)); assert.ok(g.volts1 >= 25 && g.volts1 <= 31); } });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -13,7 +13,7 @@
   function begin() { round = makeRound(Math.floor(Math.random() * 2 ** 31), { plate: scope, names: parts }); right = 0; missed = []; ask(0); }
   function reply(/** @type {string} */ a) {
     if (!q || answer !== null) return; answer = a; pick = null; const ok = isRight(q, a); if (ok) right++; else missed = [...missed, q.text];
-    if (q.type === 'where') { marks = ok ? [{ id: a, good: true }] : [{ id: a, good: false }, { id: q.id, good: true }]; if (!ok) find(q.id); }
+    if (q.type === 'where') { marks = ok ? [{ id: a, good: true }] : [{ id: a, good: false }, { id: q.id, good: true }]; if (!ok) find(q.id, true); }
     live = false; // the names come back with the answer
   }
   export function stop() { round = []; n = 0; answer = null; live = false; marks = []; pick = null; }

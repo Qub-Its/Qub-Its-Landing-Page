@@ -38,14 +38,14 @@
 
 {#if failed || !parts}<p class="state" role="status">{failed ? t.failed : t.loading}</p>{:else}
 <main class="page" class:printing={mode === 'print' && late.print}>
-  <header class="top"><a href={t.backHref}>{t.back}</a><h1>{t.title}</h1><nav aria-label={t.nav}><a class="sim" href={t.simHref}>{t.sim}</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav><button type="button" onclick={toggleSound}>{ui.sound ? t.soundOn : t.soundOff}</button></header>
+  <header class="top"><a href={t.backHref}>{t.back}</a><h1><span class="long">{t.title}</span><span class="short">{t.short}</span></h1><nav aria-label={t.nav}><a class="sim" href={t.simHref}>{t.sim}</a><a href={t.langHref} hreflang={t.langText.toLowerCase()} aria-label={t.langLabel}>{t.langText}</a></nav><button type="button" class="sound" aria-label={ui.sound ? t.soundOn : t.soundOff} onclick={toggleSound}><span>{ui.sound ? t.soundOn : t.soundOff}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />{#if ui.sound}<path class="wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />{:else}<path class="wave" d="m15.5 9.5 5 5m0-5-5 5" />{/if}</svg></button></header>
   <div class="modes" role="group" aria-label={t.modes}>{#each MODES as m (m)}<button type="button" aria-pressed={mode === m} onclick={() => setMode(m)}>{t.mode[m]}</button>{/each}</div>
   <section class="card" aria-label={t.mode[mode]}>
     {#if mode === 'explore'}
       {#if item}<p class="eyebrow">{place} · {words.kinds[item.called ?? item.kind]} <b>{item.label.replace(/\n/g, ' ')}</b></p><ItemCard {kit} {item} {parts} pick={(id) => { select(id); panel?.find(id); }} ui={ui} {lang} {...card} />{:else}<h2>{t.title}</h2><p>{t.intro}</p><p class="note">{t.how}</p>{/if}
       <p class="note">{t.start}:</p><div class="row">{#each Object.entries(t.presets) as [k, name] (k)}<button type="button" onclick={() => reset(/** @type {any} */ (k))}>{name}</button>{/each}</div>
       <p class="row"><a class="note" href={t.simHref}>{t.sim}</a></p>
-    {:else if mode === 'learn' && late.learn}<late.learn {store} tours={late.tours} {t} {lang} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} />
+    {:else if mode === 'learn' && late.learn}<late.learn {store} tours={late.tours} {t} {lang} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} whole={() => panel?.whole('fwd')} />
     {:else if mode === 'quiz' && late.quiz}<late.quiz {store} skip={aircraft.skip} {t} {parts} find={(/** @type {string} */ id, /** @type {boolean} */ a) => panel?.find(id, a)} whole={() => panel?.whole('all')} bind:live={hidden} bind:marks bind:pick />
     {:else if mode === 'print' && late.print}<late.print {kit} {t} {lang} {parts} bind:o={sheet} />
     {:else}<p>{t.loading}</p>{/if}

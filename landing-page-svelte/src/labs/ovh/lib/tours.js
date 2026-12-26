@@ -2,8 +2,8 @@
 // scripts/check-overhead-page.mjs and check-a320-overhead-page.mjs play every step.
 
 /** @typedef {{ es: string, en: string }} L10n */
-/** @typedef {{ show: string, do?: [string, string][], lit?: string[], out?: string[], ctx?: Record<string, any>, say: L10n }} Step
- *   show = item in the middle of the picture; do = moves that it asks for; lit, out = lights that must be on or off afterwards; ctx = what changes around the aircraft as it begins */
+/** @typedef {{ show: string, do?: [string, string][], lit?: string[], out?: string[], ctx?: Record<string, any>, whole?: boolean, say: L10n }} Step
+ *   show = item in the middle of the picture; do = moves that it asks for; lit, out = lights that must be on or off afterwards; ctx = what changes around the aircraft as it begins; whole = the whole forward plate, because it speaks of all of it */
 /** @typedef {{ id: string, name: L10n, about: L10n, from: string, steps: Step[] }} Tour */
 
 export const t = (/** @type {string} */ es, /** @type {string} */ en) => ({ es, en });
