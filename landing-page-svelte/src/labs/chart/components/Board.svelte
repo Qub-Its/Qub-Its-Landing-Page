@@ -141,6 +141,8 @@
       else if ('tone' in x && x.tone === 'note' && x.left && dots.some((d) => d.x < x.x - 30 && d.x > x.x - 60 - x.text.length * 8 && Math.abs(d.y - x.y) < 24)) x.off = 26;
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
+    // Nor under the notes of a flight, at the top left.
+    if (board.show.winds) { const low = 14 + 27 * (board.show.winds.length + (solid ? 1 : 0)); for (const x of rest) if ('tone' in x && x.y + x.off < low + 12 && x.x - (x.left ? 30 + x.text.length * 8 : 0) < 205) x.off = low + 14 - x.y; }
     // Nor do they go under the buttons at the bottom of a phone.
     if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && x.x + 170 > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
     return [...put, ...rest];
