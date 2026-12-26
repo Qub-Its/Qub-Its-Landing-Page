@@ -1,7 +1,7 @@
 export const detectLang = () => (/^\/en(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'es');
 export const UI = {
   es: {
-    back: '← Laboratorio', backHref: '/labs/', title: 'Meteorología para pilotos', langText: 'EN', langLabel: 'Read this page in English', langHref: '/en/labs/weather-course/', nav: 'Otras páginas', modes: 'Partes del curso',
+    back: '← Labs', backHref: '/labs/', title: 'Meteorología para pilotos', langText: 'EN', langLabel: 'Read this page in English', langHref: '/en/labs/weather-course/', nav: 'Otras páginas', modes: 'Partes del curso',
     mode: { learn: 'Curso', practice: 'Práctica', flights: 'Vuelos', words: 'Glosario' }, loading: 'Cargando…', failed: 'No se pudo cargar. Revisa la conexión y vuelve a intentarlo.', picture: 'Dibujo de la lección', exercise: 'Informe de ejercicio', tap: 'Toca un grupo para saber qué dice.',
     intro: 'Del primer METAR a decidir si sales. Ocho módulos que se aprenden moviendo el cielo, para piloto privado y comercial, con el clima de Costa Rica.', start: 'Empezar', resume: 'Seguir donde ibas', again: 'Repasar', done: 'Hecha', helped: 'Hecha con ayuda', of: (/** @type {number} */ a, /** @type {number} */ b) => `${a} de ${b}`, lessons: (/** @type {number} */ a, /** @type {number} */ b) => `${a} de ${b} lecciones`, all: 'Todos los módulos',
     prev: 'Atrás', next: 'Seguir', finish: 'Terminar', nextLesson: 'Siguiente lección', showMe: 'Muéstrame', hint: 'Pista', doIt: 'Hazlo en el dibujo', right: 'Correcto', wrong: 'No es esa. Prueba otra vez.', finished: 'Lección terminada', noPoints: 'Usaste «Muéstrame». Repítela sin ayuda para ganar sus puntos.', points: '+30 puntos en tu bitácora.', repeat: 'Repetir',
