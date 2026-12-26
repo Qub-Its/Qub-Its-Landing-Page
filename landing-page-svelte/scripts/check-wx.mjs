@@ -7,6 +7,7 @@ import { warned } from '../src/labs/wx/lib/warned.js';
 import { KINDS, question } from '../src/labs/wx/lib/practice.js';
 import { loadProgress, saveFlight, saveLesson, saveStreak } from '../src/labs/wx/lib/progress.js';
 import { shuffle } from '../src/labs/wx/lib/shuffle.js';
+import { reloadOnce } from '../src/labs/shared/reload.js';
 import { pressure } from '../src/labs/wx/art/winds.js';
 
 let passed = 0, failed = 0;
@@ -51,6 +52,11 @@ test('progress: "Show me" does not count, a grade never gets worse, damaged data
   let p = saveLesson(loadProgress(s), 'air.layers', false, s); assert.ok(p.done['air.layers'] && !p.own['air.layers']); p = saveLesson(p, 'air.layers', true, s); p = saveLesson(p, 'air.layers', false, s); assert.ok(p.own['air.layers']);
   p = saveFlight(p, 'dawn', 'B', s); p = saveFlight(p, 'dawn', 'D', s); assert.equal(p.best.dawn, 'B'); p = saveFlight(p, 'dawn', 'A', s); p = saveStreak(p, 4, s); p = saveStreak(p, 2, s); assert.deepEqual(loadProgress(s), p); assert.equal(p.streak, 4); assert.equal(p.best.dawn, 'A');
   for (const bad of ['{', '3', 'null', '{"done":5,"best":{"dawn":"Z"}}']) assert.deepEqual(loadProgress(store(bad)), { done: {}, own: {}, best: {}, streak: 0 });
+});
+test('a piece that does not arrive: opens the page again once, never in a loop', () => {
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, went = [], go = (to) => { went.push(to); };
+  assert.equal(reloadOnce('/a', { store, now: 1e6, go }), true); assert.equal(reloadOnce('/a', { store, now: 1e6 + 5000, go }), false); assert.equal(reloadOnce('/b', { store, now: 1e6 + 61000, go }), true); assert.deepEqual(went, ['/a', '/b']);
+  assert.equal(reloadOnce('/a', { store: { getItem() { throw new Error('blocked'); }, setItem() {} }, now: 9e6, go }), false);
 });
 
 console.log(`\n${passed} passed${failed ? `, ${failed} failed` : ''}`); process.exit(failed ? 1 : 0);
