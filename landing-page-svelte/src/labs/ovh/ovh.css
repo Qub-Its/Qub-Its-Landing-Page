@@ -29,6 +29,7 @@ fieldset label { position: relative; cursor: pointer; } fieldset input { positio
 }
 @media (max-width: 620px) { .top { gap: 10px; font-size: 13px; white-space: nowrap; } .top h1 { overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .top nav { gap: 10px; } .top :is(.sim, .long, .sound span), .top .pilot-chip span { display: none; } .top .short { display: inline; } .top .sound { display: grid; place-items: center; min-width: 44px; padding: 0; } .top .sound svg { display: block; } .top .pilot-chip { padding: 14px; } }
 @media (max-width: 359px) { .page .modes { padding-inline: 8px; } .page .modes button { min-width: 0; padding-inline: 2px; font-size: 13px; } }
+@media (max-width: 1280px) and (orientation: landscape) { .page .modes button { min-width: 0; padding-inline: 2px; font-size: 13px; } }
 @media (max-height: 460px) and (orientation: landscape) { .page { grid-template-columns: 290px 1fr; } .top { padding-block: 2px; } .modes { padding-top: 6px; } .page .modes button { font-size: 12.5px; padding-inline: 2px; } .card { padding-top: 8px; } }
 
 /* ---- Sheets: preview on the screen, real size on paper ---- */
