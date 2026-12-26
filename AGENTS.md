@@ -64,6 +64,13 @@ Both trainers have a "Feedback" button that submits to Web3Forms. Shared module 
 - The page loads no trainer and no `three`. The score is downloaded only if the browser has stored progress. English head: `seo.hub`.
 - Check: `node scripts/check-labs-hub.mjs`.
 
+## Search engines and link previews (lab pages)
+
+- `src/seo.js` holds name, title, description and picture text of each page. After changing it run `node scripts/localize-heads.mjs --source`, which writes the Spanish head of `labs/**/index.html`; the build stops if they differ.
+- The build (`scripts/localize-heads.mjs` with `scripts/lib/lab-pages.mjs`) writes both languages: head, structured data and a text that can be read without JavaScript, taken from the lessons, levels and glossaries. `src/labs/shared/boot.js` removes that text when the trainer starts. The English MCDU page is translated there with `STATIC_EN`.
+- A new lab page also needs: its texts in `seo.js` with the id of `catalog.js`, a case in `outline()`, `appRoot()` in its `main.js`, `public/images/labs/<id>.jpg` (1200 × 630, a capture without interface), `Course` in `PAGES` if it is a course, and the date in `public/sitemap.xml`.
+- Check: `node scripts/check-seo.mjs`.
+
 ## MCDU Trainer
 
 `/labs/mcdu-trainer/` is a vanilla-JS Vite entry (`labs/mcdu-trainer/index.html` → `src/labs/mcdu/`). Plan of the training content: `docs/superpowers/plans/2026-12-25-mcdu-training.md`.
