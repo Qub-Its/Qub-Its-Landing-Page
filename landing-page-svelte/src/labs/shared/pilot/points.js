@@ -52,6 +52,9 @@ function pointsOf(p, lab, kind, id) {
     case 'tko.departure': return GRADE[p.sid[id]] ?? 0;
     case 'ovh.lesson': case 'ovh320.lesson': return p[/** @type {'ovh'|'ovh320'} */ (lab)].own[id] ? LESSON : 0;
     case 'ovh.grade': case 'ovh320.grade': { const n = p[/** @type {'ovh'|'ovh320'} */ (lab)].best[id]; return n ? GRADE[letterOf(n * 10)] : 0; }
+    case 'wx.lesson': return p.wx.own[id] ? LESSON : 0;
+    case 'wx.grade': return GRADE[p.wx.best[id]] ?? 0;
+    case 'chart.lesson': return p.chart.own[id] ? LESSON : 0;
     case 'e6b.task': return p.e6b.done[id] ? TASK : 0;
     default: return 0;
   }

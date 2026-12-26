@@ -2,8 +2,9 @@
   // View through the windshield in plain SVG: horizon, hills, ground and the runway in perspective.
   import { C, WINDSHIELD as W } from '../../lib/layout.js';
   import { sceneFor } from '../../lib/outside.js';
+  import { scenery } from '../../lib/flight.svelte.js';
   let { s } = $props();
-  const v = $derived(sceneFor(s));
+  const v = $derived((void scenery.n, sceneFor(s)));
   const n = (/** @type {number} */ x) => x.toFixed(1);
   const poly = (/** @type {[number, number][]|null} */ p) => (p ? `M${p.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}Z` : '');
   const lines = $derived(v.grid.map(([a, b, c, d]) => `M${n(a)} ${n(b)}L${n(c)} ${n(d)}`).join(''));

@@ -18,6 +18,8 @@
   import Maneuvers from './components/Maneuvers.svelte';
   import ManeuverBar from './components/ManeuverBar.svelte';
   import Glossary from './components/Glossary.svelte';
+  import CrNotice from '../shared/world/CrNotice.svelte';
+  import { AIRPORT_LIST, knownAirport } from './lib/world.js';
   import { bands, endManeuver, mv, startManeuver } from './lib/maneuver.svelte.js';
   import { PARTS } from './content/parts.js';
   import { createRunner, LESSONS, loadProgress, newCtx, saveProgress, setupLesson, tasksOf } from './content/lessons.js';
@@ -201,6 +203,9 @@
   function chooseScenario(/** @type {string} */ id) { if (mv.id) endManeuver(); leaveLesson(); loadScenario(id); }
   /** The wind is chosen for free flight: it starts the situation again. */
   function chooseWind(/** @type {string} */ id) { settings.wind = id; saveSettings(); chooseScenario(flight.scenario); }
+  /** So is the airport. */
+  function chooseAirport(/** @type {string} */ id) { settings.airport = knownAirport(id); saveSettings(); chooseScenario(flight.scenario); }
+  const place = $derived(flight.airport === 'SQ01' ? '' : AIRPORT_LIST.find((a) => a.id === flight.airport)?.name[lang] ?? '');
   const pedals = $derived(!!(mv.id ? maneuverById(mv.id)?.pedals : task?.pedals));
   function again() {
     if (mv.id) startManeuver(mv.id, mv.mode);
@@ -223,7 +228,8 @@
   onMount(() => {
     start(input);
     const first = asked.get('scenario');
-    if (first) loadScenario(first);
+    if (asked.has('airport')) settings.airport = knownAirport(asked.get('airport')); // for this visit only
+    if (first || settings.airport !== flight.airport) loadScenario(first ?? flight.scenario);
     const offTick = onTick(evaluate);
     const offPress = onPress((ids) => {
       if (ids.includes('viewCycle') && cockpit.open) cockpit.view = VIEW_IDS[(VIEW_IDS.indexOf(cockpit.view) + 1) % VIEW_IDS.length];
@@ -251,7 +257,7 @@
     <ManeuverBar {lang} onstart={flyManeuver} onclose={endManeuver} onlist={() => { endManeuver(); leaveToPanel('man'); }} />
   {:else if !cockpit.open || status !== 'free'}
     <TaskBar {lang} {status} {level} {index} count={levelTasks.length} {task} {hintOpen} {whyOpen} {held} need={task?.hold ?? 0} {picked} {wrong} {explain} {spoiled}
-      onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => leaveToPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
+      {place} onhint={() => (hintOpen = !hintOpen)} onwhy={() => (whyOpen = !whyOpen)} onopen={() => leaveToPanel('lessons')} onnext={next} onskip={skip} onretry={again} onanswer={answer} />
   {/if}
 {/snippet}
 {#snippet over()}
@@ -263,10 +269,10 @@
     <div class="over small" role="status"><b>{t.landed[landed.kind]}</b><p>{t.landedAt(landed.vs, landed.along)}{#if Math.abs(landed.drift) > 5} · {t.rudderCrooked(Math.abs(landed.drift))}{/if}</p></div>
   {/if}
 {/snippet}
-{#snippet hands()}<Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} {pedals} onwind={chooseWind} onscenario={chooseScenario} onreset={again} />{/snippet}
+{#snippet hands()}<Controls {lang} pointer={input.pointerState} {explain} {highlight} {onpart} {pedals} onwind={chooseWind} onairport={chooseAirport} onscenario={chooseScenario} onreset={again} />{/snippet}
 
 {#if cockpit.open}
-  <Cockpit3d {lang} view={cockpit.view} {alarm} onview={(id) => (cockpit.view = id)} onscenario={chooseScenario} onclose={closeCockpit} onreset={again} onfail={() => { closeCockpit(); cockpit.failed = true; }} {strip} {over} controls={hands}>
+  <Cockpit3d {lang} view={cockpit.view} {alarm} onview={(id) => (cockpit.view = id)} onscenario={chooseScenario} onclose={closeCockpit} onreset={again} {place} onfail={() => { closeCockpit(); cockpit.failed = true; }} {strip} {over} controls={hands}>
     {#snippet figures()}{#if settings.readouts || media('(max-width: 980px)')}<Readouts s={displayed} {t} {lang} />{/if}{/snippet}
   </Cockpit3d>
 {/if}
@@ -314,6 +320,7 @@
     </div>
 
     <div class="below">
+      {#if flight.airport !== 'SQ01'}<CrNotice {lang} />{/if}
       {#if explain}<div class="mobile-explain"><ExplainCard {lang} {part} {explain} onclear={() => (part = null)} /></div>{/if}
       <p class="kbd-note portrait-only">{t.rotate}</p>
       <p class="kbd-note">{t.kbdNote}</p>

@@ -11,6 +11,8 @@ export const LAB = {
   tko: { es: 'Despegue del 737 MAX', en: '737 MAX takeoff', path: 'takeoff-trainer' },
   ovh: { es: 'Panel superior del 737', en: '737 overhead panel', path: '737-overhead' },
   ovh320: { es: 'Panel superior del A320', en: 'A320 overhead panel', path: 'a320-overhead' },
+  wx: { es: 'Meteorología', en: 'Weather', path: 'weather-course' },
+  chart: { es: 'Cartas de navegación', en: 'Navigation charts', path: 'chart-trainer' },
   e6b: { es: 'Computadora E6B', en: 'E6B computer', path: 'e6b-trainer' },
 };
 

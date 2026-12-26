@@ -59,10 +59,18 @@ export const CATALOG = [
     name: { es: 'Panel superior del A320', en: 'A320 overhead panel' }, short: { es: 'Panel A320', en: 'A320 panel' },
     about: { es: 'Entiende la cabina a oscuras de Airbus: pulsa cada botón, mira qué se enciende e imprime el panel.', en: 'Understand the Airbus dark cockpit: push every button, see what lights up and print the panel.' },
     tags: { es: ['Recorridos', 'Preguntas', 'Para imprimir'], en: ['Tours', 'Quiz', 'Printable'] } },
+  { id: 'chart', path: 'chart-trainer', group: 'desk', phase: 'plan', craft: { es: 'Para cualquier avión', en: 'For any aircraft' },
+    name: { es: 'Cartas de navegación', en: 'Navigation charts' }, short: { es: 'Cartas', en: 'Charts' },
+    about: { es: 'Aprende a leer una carta real de San Diego levantada en 3D: relieve, aeropuertos y espacio aéreo.', en: 'Learn to read a real chart of San Diego raised in 3D: terrain, airports and airspace.' },
+    tags: { es: ['Lecciones', 'Carta en 3D', 'Juegos'], en: ['Lessons', '3D chart', 'Games'] } },
   { id: 'e6b', path: 'e6b-trainer', group: 'desk', phase: 'plan', craft: { es: 'Para cualquier avión', en: 'For any aircraft' },
     name: { es: 'Computadora de vuelo E6B', en: 'E6B flight computer' }, short: { es: 'E6B', en: 'E6B' },
     about: { es: 'Calcula tiempo, combustible y viento con la regla circular que los pilotos usan desde hace décadas.', en: 'Work out time, fuel and wind with the circular slide rule pilots have used for decades.' },
     tags: { es: ['Ejercicios', 'Práctica sin fin'], en: ['Exercises', 'Endless practice'] } },
+  { id: 'wx', path: 'weather-course', group: 'desk', phase: 'plan', craft: { es: 'Para cualquier avión', en: 'For any aircraft' },
+    name: { es: 'Meteorología para pilotos', en: 'Weather for pilots' }, short: { es: 'Meteorología', en: 'Weather' },
+    about: { es: 'Mueve el cielo, lee METAR y TAF, y decide si sales, con el clima de Costa Rica.', en: 'Move the sky, read METAR and TAF, and decide whether you go, with the climate of Costa Rica.' },
+    tags: { es: ['25 lecciones', 'Práctica sin fin', 'Vuelos con nota'], en: ['25 lessons', 'Endless practice', 'Graded flights'] } },
 ];
 /** The pilot logbook keeps the score of the others: it is not a trainer. */
 export const LOGBOOK = { id: 'logbook', path: 'logbook', phase: 'after', short: { es: 'Bitácora', en: 'Logbook' } };

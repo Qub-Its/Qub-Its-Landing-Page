@@ -5,9 +5,10 @@ const DEG = 180 / Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 /** @typedef {{ id: string, hdg: number, lengthM: number, widthM: number, aimM: number, elevFt: number, gpDeg: number,
- *   ils?: {ident: string, freq: string, course: number}, magVar?: number, displacedM?: number, farDisplacedM?: number, lat?: number, lon?: number }} Runway
+ *   ils?: {ident: string, freq: string, course: number}, magVar?: number, displacedM?: number, farDisplacedM?: number, lat?: number, lon?: number, papi?: boolean, approachLights?: boolean }} Runway
  * hdg is the TRUE course; magVar (+ east) gives the magnetic one that pilots read. lengthM goes from the landing threshold to the far end; displacedM is the
- * paved part before the threshold, where nobody lands, and farDisplacedM the same at the other end. lat, lon: the threshold. */
+ * paved part before the threshold, where nobody lands, and farDisplacedM the same at the other end. lat, lon: the threshold.
+ * papi, approachLights: false where there are none. */
 
 /** Magnetic heading for the displays, 0…360. @param {number} hdg true @param {Runway} [rw] */
 export const magnetic = (hdg, rw) => (hdg - (rw?.magVar ?? 0) + 720) % 360;
@@ -82,9 +83,11 @@ function runwayLights(rw) {
   const across = Math.round(rw.widthM / 3) + 1;
   row(l.threshold, across, half, 0, 'green'); row(l.end, across, half, len, 'red');
 
-  const reach = full ? 900 : 420;
-  for (let d = 30; d <= reach; d += 30) row(l.approach, full ? 5 : 3, full ? 2 : 1.5, -d, 'white');
-  row(l.approach, 12, 15, -300, 'white'); // crossbar
+  if (rw.approachLights !== false) {
+    const reach = full ? 900 : 420;
+    for (let d = 30; d <= reach; d += 30) row(l.approach, full ? 5 : 3, full ? 2 : 1.5, -d, 'white');
+    row(l.approach, 12, 15, -300, 'white'); // crossbar
+  }
 
   if (full) {
     for (let i = 1; i * 15 < len; i++) {
@@ -112,7 +115,7 @@ export function runwayLayout(rw) {
     tdzLen: 22.5, tdzWidth: 3 * k,
     side: { width: 0.9 }, rubber: { from: rw.aimM - 150, to: rw.aimM + 400 },
     /** Unit 0 is the nearest to the runway and has the highest angle, so it is the first to turn red. */
-    papi: [0, 1, 2, 3].map((i) => ({ along: rw.aimM, cross: -(rw.widthM / 2 + 15 + 9 * i) })),
+    papi: rw.papi === false ? [] : [0, 1, 2, 3].map((i) => ({ along: rw.aimM, cross: -(rw.widthM / 2 + 15 + 9 * i) })),
     lights: runwayLights(rw),
   };
 }

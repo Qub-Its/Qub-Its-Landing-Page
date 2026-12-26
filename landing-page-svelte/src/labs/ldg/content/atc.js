@@ -30,7 +30,11 @@ function clearance(rw, [from, kt, gust]) {
 }
 const unique = (/** @type {Line[]} */ lines) => [...new Map(lines.map((l) => [l.id, l])).values()];
 
+/** Altitude after a go-around, ft: some 3,000 ft above the runway, in round thousands. @param {{ elevFt?: number }} rw */
+export const aroundFt = (rw) => Math.round(((rw.elevFt ?? 0) + 3000) / 1000) * 1000;
 const AROUND = /** @type {Line} */ ({ id: 'around', by: 'tower', say: 'Qubit three two zero, roger, fly runway heading, climb three thousand feet.', es: 'Qubit 320, recibido, mantenga rumbo de pista y suba a 3.000 pies', en: 'Qubit 320, roger, fly runway heading, climb 3,000 feet' });
+/** San José is almost 3,000 ft high. */
+const AROUND_6000 = /** @type {Line} */ ({ id: 'around-6000', by: 'tower', say: 'Qubit three two zero, roger, fly runway heading, climb six thousand feet.', es: 'Qubit 320, recibido, mantenga rumbo de pista y suba a 6.000 pies', en: 'Qubit 320, roger, fly runway heading, climb 6,000 feet' });
 const VACATE = /** @type {Line} */ ({ id: 'vacate', by: 'tower', say: 'Qubit three two zero, vacate next right, contact ground, one two one decimal seven.', es: 'Qubit 320, salga por la próxima a la derecha y contacte con rodadura en 121,7', en: 'Qubit 320, vacate next right, contact ground 121.7' });
 /** At the real airports no exit side and no frequency are given: neither would be the real one. */
 const EXIT = /** @type {Line} */ ({ id: 'exit', by: 'tower', say: 'Qubit three two zero, exit when able, contact ground.', es: 'Qubit 320, salga de la pista cuando pueda y contacte con rodadura', en: 'Qubit 320, exit when able, contact ground' });
@@ -73,11 +77,12 @@ const REAL = [
 
 /** Everything that can be heard on the approach to a runway. @param {Runway} rw */
 export function frequency(rw) {
-  const practice = rw.id === AIRPORTS[0].runway.id, say = sayRunway(rw.id);
+  // Not by its number: San José has a runway 07 too.
+  const practice = rw.lat === undefined, say = sayRunway(rw.id);
   return {
     clearances: unique(WINDS.map((w) => clearance(rw, w))),
     readback: /** @type {Line} */ ({ id: `${rw.id}-readback`, by: 'copilot', say: `Cleared to land, runway ${say}, Qubit three two zero.`, es: `Autorizados a aterrizar, pista ${rw.id}, Qubit 320`, en: `Cleared to land, runway ${rw.id}, Qubit 320` }),
-    around: AROUND, leave: practice ? VACATE : EXIT,
+    around: aroundFt(rw) === 6000 ? AROUND_6000 : AROUND, leave: practice ? VACATE : EXIT,
     chatter: [...COMMON, ...local(rw), ...(practice ? PRACTICE : REAL)],
   };
 }

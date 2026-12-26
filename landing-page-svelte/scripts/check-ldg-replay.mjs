@@ -207,5 +207,11 @@ check('director: chase, side from 100 ft, wheels at the touchdown, chase again; 
   assert.ok(directorSpeed(td, e) < 1 && directorSpeed(td - 3, e) === 1 && directorSpeed(td + 3, e) === 1 && directorSpeed(5, []) === 1);
 });
 
+const THREE = await import('three'), { buildA320, setControls } = await import('../src/labs/shared/three/aircraft.js'), { bakeStatic } = await import('../src/labs/ldg/view3d/replay-scene.js');
+check('the model of the replay, its fixed parts joined, still moves every control', () => {
+  const m = bakeStatic(THREE, buildA320(THREE)), door = m.userData.surfaces.reverserL0; setControls(m, { reverse: 1, spoilers: 1, flaps: 35, gear: true });
+  assert.ok(door.rotation.x > 0.5 && door.geometry.attributes.position.count > 0); let root = door; while (root.parent) root = root.parent; assert.equal(root, m);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

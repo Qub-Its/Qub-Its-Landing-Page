@@ -123,13 +123,15 @@ Both trainers play a short 3D fly-in on first visit (`localStorage` `qubits.labs
 
 ## Real airports (landing simulator)
 
-- Free flight in `src/labs/ldg/` can be flown at the fictional SQ07 or at real runways: KSFO 28R, KJFK 31L, KSAN 27. Lessons always use SQ07. Test URL: `?airport=KSFO` (with `?scenario=`, `?autopilot=1`, `?debug`).
+- Free flight in `src/labs/ldg/` can be flown at the fictional SQ07 or at real runways: KSFO 28R, KJFK 31L, KSAN 27, MROC 07. Lessons always use SQ07. Test URL: `?airport=KSFO` (with `?scenario=`, `?autopilot=1`, `?debug`).
 - `src/labs/shared/world/airports.js` is the catalogue. Its numbers are in `airports.data.js`, written by `scripts/import-airports.mjs` from the FAA CIFP file (28-day cycles); do not edit them by hand. `Runway.hdg` is the true course; displays show `magnetic(hdg, runway)`.
 - `src/labs/shared/world/terrain/*.png` (sea near, sea far, height) come from `scripts/build-airport-terrain.mjs`; `terrain.js` reads them. One picture is loaded, only when its airport is chosen.
 - `src/labs/shared/three/site.js` draws sea, hills, city and the other runways; `outdoor.js` `place(runway, layout, airport)` swaps airports. Houses, terminal and towers are approximate.
 - `RUNWAY` in `ldg/lib/sim.js` keeps its identity; change it with `setRunway()`. Scenario winds are written for course 070 and turned with the runway; touchdown bands move with `aimM`. Best results use the key `KSFO:final3`; SQ07 keeps the plain scenario id.
 - Radio altitude is the height above the runway, also over hills.
 - The page's legal note must keep the FAA date, the USGS credit and "not for navigation".
+- Costa Rica (MROC here; MRPV 10 in the C172, `LIGHT_AIRPORTS`): numbers are typed by hand in `airports-cr.data.js` from the Costa Rican AIP (`AIP_AMENDMENT`, `AIP_EFFECTIVE`; index https://www.cocesna.org/aipca/history.html). To renew, compare runway names, thresholds, elevations and frequencies, then change the amendment. No reuse terms were found: restate facts, never copy charts or text. `CrNotice.svelte` (text in `cr-notice.js`) must be visible wherever one of these airports is chosen; this is the owner's condition.
+- Airports with `RELIEF` in `terrain.js` store signed heights around the runway and draw all the land from them (valleys below the runway). `rural`, `taxi`, `grass`, `clear`, `hangars` and `hall` in `airports.js` shape the surroundings. The runway itself is level; the MROC text says so.
 - Check: `node scripts/check-airports.mjs`.
 
 ## Published Departures (737 MAX takeoff)
@@ -147,6 +149,7 @@ The takeoff page can fly three FAA departures instead of the straight climb: KSF
 `/labs/c172-trainer/` is a Svelte 5 page (Vite entry `labs/c172-trainer/index.html` → `src/labs/c172/`): a hand-flown Cessna 172S with the analogue panel, lessons and graded manoeuvres. Docs: spec `docs/superpowers/specs/2026-12-24-c172-simulator-design.md`, plan `docs/superpowers/plans/2026-12-24-c172-simulator.md`.
 
 - Model (pure JS, `lib/`): `aircraft.js` holds every number; `sim.js` (`step` at 1/60 s, setters, `trimFor`), `world.js` (fictional SQ01, runway 09), `scenarios.js`, `instructor.js` (flies the demos through the same setters as the visitor), `maneuvers.js`, `outside.js` (windshield projection), `layout.js` (panel geometry and scales), `input-profile.js`. A state with `crashed` set stops time.
+- Airport: free flight can use MRPV (`settings.airport`, `?airport=MRPV`); lessons and manoeuvres always go back to SQ01 (`setUp`). `AIRPORT`, `RUNWAY` and `PATTERN` in `world.js` keep their identity, change them with `setAirport()`. The simulation always flies in SQ01's frame (runway 09): `toTrue`, `asSeen` and `compass` turn it to the real one for maps and dials. `groundFt` gives the relief; hitting it is the crash `'hill'`. Check: `check-c172-airport.mjs`.
 - Store: `lib/flight.svelte.js` steps a plain object and mirrors it to `flight` (reactive) once per frame; views draw `displayed` (render-interpolated). Never write to the mirror: use the exported functions. `onTick` passes the simulation object itself. `lib/maneuver.svelte.js` is the manoeuvre session on top of the shared run engine `src/labs/shared/maneuvers/run.js`.
 - Input: keyboard, controllers and the on-screen pad all go through `src/labs/shared/input/` (`C172_PROFILE` changes the defaults; airliner actions are unbound). The yoke gets lighter with speed and reaches full travel when held.
 - Panel: `components/panel/` are pure SVG views in one 960 × 640 drawing; clickable parts carry `data-part` (text in `content/parts.js`), outlines in `layout.js` `outlineOf`.
@@ -185,6 +188,28 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 - A320: CFM56 engines, neo differences on the cards. Its buttons are of kind `korry`, with up to two legends, whose ids are the button's plus the word (`bleed1Off`). Whether the engines run is not decided on the panel: it comes in `ctx.engines`. MCAS is named only in SPEED TRIM FAIL of the 737.
 - Study page, `src/labs/ovh/`, without `three`: one entry for each aircraft (`main.js`, `main-a320.js`, `aircraft/*.js`, `content/tours-*.js`); questions in `lib/quiz.js`, printed sheets in `lib/print.js` (SVG in mm of paper; the cuts of the poster look for the place where they cross least, and a check makes sure that no control of the A320 is cut). After changing the print styles, print to PDF and look at every page. Test URLs: `?mode=learn|quiz|print`, `?debug` (`window.__ovh`).
 - Checks: `check-overhead{,-content,-3d,-page}.mjs` and `check-a320-overhead{,-content,-3d,-page}.mjs`; `-page` plays every tour: run it after changing the rules of the lights. After changing the engine, run all eight.
+
+## Weather course
+
+`labs/weather-course/` (`src/labs/wx/`): aviation weather for private and commercial level, eight modules, 25 lessons, practice, eight graded flights and a glossary. Published on 2026-12-26. Spec and status: `docs/superpowers/specs/2026-12-25-weather-course-design.md`.
+- No `three`: each picture is a canvas 2D scene in `art/`, listed in `art/scenes.js` and loaded when needed: `{ id, draw(g, W, H, state, t, env), labels(state, lang, W, H), controls, ready?, report? }`. `components/Stage.svelte` glides the numbers, places the labels as HTML inside the picture and off each other, and stops drawing out of sight. With reduced motion a scene must still teach its idea as a fixed picture.
+- Text drawn on the canvas is 12 px or more. Give shorter labels when `W < 420`, and look at 320 px wide and at 844x390.
+- The rules are pure files in `lib/` (`metar.js` reads METAR and TAF, `air.js` the standard atmosphere, `fuel.js`, `warned.js` the SIGMET, `case.js` the grade of a flight). Pictures, practice and grade use the same functions, so a drawing cannot disagree with its text.
+- Lessons in `content/m1.js` to `m8.js`; a task has its goal, its hint and a solution that "Muéstrame" sets. Reports are invented for training and say so. Rain figures: `content/climate.js` (IMN averages). Nothing is copied from Jeppesen; sources in `content/sources.js`.
+- Relief maps `img/{cr,region}.webp` come from `scripts/build-weather-maps.py`; their limits must match `lib/map.js`.
+- `localStorage`: `qubits.wx.progress.v1`. Address options: `?lesson=<id>`, `?mode=practice|flights|words`, `?debug` (`window.__wx.set({ id, ...values }, keys)`).
+- Checks: `check-wx.mjs` (reports, air, fuel, practice, grade), `check-wx-content.mjs` (every task solved by its solution, both languages, flights). After changing a scene, look at it with the visual reviewer.
+
+## Navigation Chart Course
+
+`labs/chart-trainer/` (`src/labs/chart/`), plan `docs/superpowers/plans/2026-12-25-chart-course.md`. Stages 1 and 2 of 3: eight lessons, free look and a route measurer. Stage 3 (graded flights, badges) waits for Edwin's opinion.
+- The board is flat metres east/north of KSAN (`lib/geo.js`), the frame of the real airports, so chart, terrain (`shared/world/terrain`) and airspace lie on each other. Heights are drawn ×3 (`RAISE`), and the page says so.
+- Data: `data/*.webp` is the FAA San Diego terminal chart (public domain) resampled by `scripts/import-chart.py`; `data/airspace.js` comes from the FAA CIFP by `scripts/import-airspace.mjs`. The chart expires (`EDITION` in `geo.js`): a new edition means both imports, `EDITION`, the dates in `i18n.js` `legal`, a look at the positions in `content/places.js`, and the numbers quoted in the lesson texts. Never retouch the chart; keep the credit and "not for navigation".
+- `view3d/board3d.js` is the only module with `three`, loaded by `Board.svelte`; it draws on demand. Each airspace class is depth first and then tint, so volumes do not pile up; the aeroplane and its route go in a second pass over everything. `Flat.svelte` shows the same in SVG and is the fallback without WebGL. Both read only `lib/store.svelte.js` (`board`).
+- A step of `content/lessons.js` asks one thing (`tap`, `pick`, `alt`, `dial`, `clock` or `round`); in `pick` the first option is the right one and the page shuffles. "Muéstrame" finishes a lesson without points (`own`). After adding a lesson: `node scripts/build-pilot-items.mjs`.
+- Lessons 5–8 are in `content/navigation.js`; their figures come from `lib/plotter.js` (`navlog`, `drift`, `arrowsOf`, `planeOf`; wind from the E6B's `solveWind`), and the check compares the texts with them, also the class B floors over the practice route. What a step draws is data in `Show` (`route`, `rose`, `wind`, `trip`, `lines`, `labels`); `then` adds to it once solved and `fit` frames it on any screen. A new kind of line needs its colour in `board3d.js` and `Flat.svelte`. Spanish terms as in the E6B trainer: derrota = course, rumbo = heading.
+- `Cut.svelte` is the side view of the flat chart (on a phone, inside the card). `Board.svelte` places every name over the drawing: they avoid each other, the marks and the buttons, so look at 320 and 390 px after touching a view. A route counts a mast (`withMast`, 500 ft over its tip) because the relief is smoothed. Reviewed with `revisor-visual` (3 rounds).
+- Checks: `check-chart.mjs`, `check-chart-content.mjs`. Test URLs: `?mode=explore`, `?lesson=scale|terrain|airports|airspace|course|wind|pilotage|lost`, `?view=flat`, `?debug` (`window.__chart`), `?debug3d` (`window.__chart3d`), `?debug3d=nowebgl`.
 
 ## Points, ranks and badges (all trainers)
 

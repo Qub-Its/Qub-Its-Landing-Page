@@ -203,6 +203,26 @@ export const seo = {
       imageAlt: 'Qub-its logo'
     }
   },
+  chart: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/chart-trainer/`,
+      title: 'Cartas de navegación | Qub-its Labs',
+      description: 'Aprende a leer una carta de navegación visual real en 3D: escala, relieve, aeropuertos y espacio aéreo, con lecciones cortas y juegos.',
+      ogDescription: 'Una carta de navegación real levantada en 3D: aprende a leerla jugando.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/chart-trainer/`,
+      title: 'Navigation Charts | Qub-its Labs',
+      description: 'Learn to read a real visual navigation chart in 3D: scale, terrain, airports and airspace, with short lessons and games.',
+      ogDescription: 'A real navigation chart raised in 3D: learn to read it by playing.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
   ovh: {
     es: {
       lang: 'es',
@@ -240,6 +260,26 @@ export const seo = {
       title: 'A320 Overhead Panel | Qub-its Labs',
       description: 'The whole Airbus A320 overhead panel to study: press every button, see which lights respond, follow guided tours, test yourself and print it on A4, A3 or as a wall poster.',
       ogDescription: 'Move every control of the A320 overhead panel, learn what it does and print it for your wall.',
+      imageAlt: 'Qub-its logo'
+    }
+  },
+  wx: {
+    es: {
+      lang: 'es',
+      ogLocale: 'es_ES',
+      url: `${siteUrl}/labs/weather-course/`,
+      title: 'Meteorología para pilotos | Qub-its Labs',
+      description: 'Curso de meteorología para piloto privado y comercial: aprende a leer METAR, TAF, nubes, frentes y tormentas moviendo el cielo, y decide vuelos con el clima de Costa Rica.',
+      ogDescription: 'Mueve el cielo, lee METAR y TAF y decide si sales. Curso para piloto privado y comercial con el clima de Costa Rica.',
+      imageAlt: 'Logo de Qub-its'
+    },
+    en: {
+      lang: 'en',
+      ogLocale: 'en_US',
+      url: `${siteUrl}/en/labs/weather-course/`,
+      title: 'Weather for Pilots | Qub-its Labs',
+      description: 'Weather course for private and commercial pilots: learn to read METAR, TAF, clouds, fronts and storms by moving the sky, and decide flights with the climate of Costa Rica.',
+      ogDescription: 'Move the sky, read METAR and TAF and decide whether you go. A course for private and commercial pilots with the climate of Costa Rica.',
       imageAlt: 'Qub-its logo'
     }
   }

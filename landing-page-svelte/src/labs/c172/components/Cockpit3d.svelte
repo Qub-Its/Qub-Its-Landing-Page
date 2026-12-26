@@ -7,10 +7,12 @@
   import { toggleSound } from '../lib/sound.svelte.js';
   import { VIEW_IDS } from '../lib/deck-pose.js';
   import { UI } from '../i18n.js';
+  import { CR_NOTICE } from '../../shared/world/cr-notice.js';
+  import { scenarioName } from '../lib/scenarios.js';
 
-  /** @type {{ lang: 'es'|'en', view: keyof typeof import('../lib/deck-pose.js').VIEWS, alarm: string, onview: (id: any) => void, onscenario: (id: string) => void, onclose: () => void, onreset: () => void, onfail: () => void,
+  /** @type {{ lang: 'es'|'en', view: keyof typeof import('../lib/deck-pose.js').VIEWS, alarm: string, onview: (id: any) => void, onscenario: (id: string) => void, onclose: () => void, onreset: () => void, onfail: () => void, place?: string,
    *   strip: import('svelte').Snippet, over: import('svelte').Snippet, figures: import('svelte').Snippet, controls: import('svelte').Snippet }} */
-  let { lang, view, alarm, onview, onscenario, onclose, onreset, onfail, strip, over, figures, controls } = $props();
+  let { lang, view, alarm, onview, onscenario, onclose, onreset, onfail, place = '', strip, over, figures, controls } = $props();
   const t = $derived(UI[lang]);
   const coarse = matchMedia('(pointer: coarse)').matches, small = coarse && matchMedia('(max-width: 980px)').matches;
   let status = $state(/** @type {'loading'|'ready'} */ ('loading'));
@@ -64,13 +66,14 @@
         {#each VIEW_IDS as id}<button type="button" class="btn" data-view={id} aria-pressed={view === id} onclick={() => onview(id)}>{t.cockpitView[id]}</button>{/each}
       </div>
       <select class="btn" aria-label={t.scenario} value={flight.scenario} onchange={(e) => { onscenario(e.currentTarget.value); e.currentTarget.blur(); }}>
-        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{sc.name[lang]}</option>{/each}
+        {#each SCENARIOS as sc (sc.id)}<option value={sc.id}>{scenarioName(sc, lang, flight.airport)}</option>{/each}
       </select>
       <button type="button" class="btn" data-hands aria-pressed={hands} onclick={() => (hands = !hands)}>{t.controls}</button>
       <button type="button" class="btn" data-sound aria-pressed={settings.sound} title={t.soundTitle} onclick={toggleSound}>{settings.sound ? t.soundOn : t.soundOff}</button>
       <button type="button" class="btn" aria-pressed={flight.paused && status === 'ready'} onclick={togglePause}>{t.pause}</button>
       <button type="button" class="btn" onclick={onreset}>{t.reset}</button>
       <button type="button" class="btn primary" data-cockpit-exit onclick={onclose}>{t.cockpitExit}</button>
+      {#if place}<p class="ck-place"><b>{place}</b> · {CR_NOTICE[lang].short}</p>{/if}
     </div>
   </div>
   {#if status === 'loading'}<p class="ck-msg" role="status">{t.cockpitLoading}</p>{:else}{@render over()}{/if}

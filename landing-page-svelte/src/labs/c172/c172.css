@@ -112,6 +112,7 @@ details code, .inspector code{font-family:var(--f-mono);color:var(--cyan);font-s
 .taskbar .why{margin-top:2px;font-size:13px;border-left:2px solid var(--cyan);padding-left:8px}
 .complete{border:1px solid var(--green);color:var(--green);border-radius:6px;padding:10px 12px;font-size:14px;display:flex;gap:12px;justify-content:space-between;align-items:center}
 .note{color:var(--muted);font-size:12px}
+.note.place{margin-top:6px;border-left:3px solid #e8a33d;padding-left:8px}
 
 /* Glossary terms + tooltip */
 .term{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:help;text-decoration:underline dotted var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
@@ -390,6 +391,7 @@ html:has(.ck){overflow:hidden}
 .ck .over{top:26%}
 .ck-bar select.btn{color:var(--fg);max-width:210px;text-transform:none;letter-spacing:0}
 .ck-msg{position:absolute;inset:0;margin:0;display:grid;place-items:center;pointer-events:none}
+.ck-place{margin:0 0 0 auto;max-width:100%;background:#0f151ad9;border-left:4px solid #e8a33d;border-radius:4px;padding:4px 10px;font-size:12px;line-height:1.35;pointer-events:none}
 .ck-alarm{position:absolute;left:50%;top:18%;transform:translateX(-50%);margin:0;background:var(--danger);color:#1a0503;font-family:var(--f-ui);font-weight:700;font-size:14px;padding:6px 14px;border-radius:4px;white-space:nowrap;pointer-events:none}
 .ck .readouts{position:absolute;left:50%;bottom:var(--low);transform:translateX(-50%);width:min(520px,calc(100% - 20px));pointer-events:none}
 .ck .readouts div{background:#1d252cd0}
@@ -431,3 +433,21 @@ html:has(.ck){overflow:hidden}
   .ck.hands:has(.pedals) .readouts{bottom:calc(var(--low) + 216px)}
   .ck .c-aux{width:auto;flex:1 1 0;min-width:0}
 }
+
+/* The narrowest phones: one trim button over the other, the flaps in two rows, and the figures in 3 + 2 so their names can be read. */
+@media (max-width: 350px){
+  .ck .c-aux{gap:5px;padding:6px}
+  .ck .c-aux .segbtn{min-height:36px}
+  .ck .c-aux [data-part="trimWheel"] .seg{display:grid}
+  .ck .c-aux [data-part="flapLever"] .seg{display:grid;grid-template-columns:1fr 1fr}
+  .ck .readouts{grid-template-columns:repeat(6,1fr);gap:4px}
+  .ck .readouts > div{grid-column:span 2;padding:2px}
+  .ck .readouts > div:nth-child(n+4){grid-column:span 3}
+  .ck .c-aux .segbtn .mark{display:none}
+  .ck .c-aux .segbtn{white-space:nowrap}
+  .ck .c-power .lbl{letter-spacing:0;font-size:12px}
+  .ck.hands .readouts{bottom:calc(var(--low) + 214px)}
+  .ck .readouts :is(dt,small){font-size:12px;letter-spacing:0}
+  .ck .readouts small{display:inline;margin-left:3px}
+}
+@media (min-width: 351px) and (max-width: 980px){ .readouts :is(dt,small){font-size:11px} }
