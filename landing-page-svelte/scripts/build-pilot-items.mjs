@@ -19,6 +19,7 @@ import { TOURS as TOURS_A320 } from '../src/labs/ovh/content/tours-a320.js';
 import { UI as OVH } from '../src/labs/ovh/i18n.js';
 import { FLIGHT_NAMES, MODULES as WX } from '../src/labs/wx/content/modules.js';
 import { LESSONS as CHART } from '../src/labs/chart/content/lessons.js';
+import { FLIGHTS as CHART_FLIGHTS } from '../src/labs/chart/content/flights.js';
 import { AIRPORTS } from '../src/labs/shared/world/airports.js';
 import { DEPARTURES } from '../src/labs/shared/world/departures.js';
 import { LEVELS as MCDU, count } from '../src/labs/mcdu/levels.js';
@@ -53,7 +54,7 @@ export const CONTENT = {
   ovh: overhead(TOURS),
   ovh320: overhead(TOURS_A320),
   wx: { lesson: WX.flatMap((m) => m.lessons), grade: FLIGHT_NAMES },
-  chart: { lesson: list(CHART) },
+  chart: { lesson: list(CHART), grade: list(CHART_FLIGHTS) },
   e6b: { task: list(E6B, (e) => e.task) },
 };
 const map = (f) => Object.fromEntries(Object.entries(CONTENT).map(([lab, kinds]) => [lab, Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, f(l)]))]));

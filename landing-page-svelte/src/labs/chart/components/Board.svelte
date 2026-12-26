@@ -23,7 +23,7 @@
   // ---- Moving ----
   let trip = 0;
   const stop = () => { cancelAnimationFrame(trip); trip = 0; };
-  const move = (/** @type {typeof view} */ v) => { stop(); used = true; view = v; };
+  const move = (/** @type {typeof view} */ v, keep = false) => { stop(); used = true; if (!keep) board.follow = false; view = v; };
   function go(/** @type {typeof view} */ to, ms = 1100) {
     stop(); const from = view; if (calm) { view = to; return; }
     const start = performance.now(), step = (/** @type {number} */ now) => { const k = Math.min(1, Math.max(0, (now - start) / ms)); view = between(from, to, k); trip = k < 1 ? requestAnimationFrame(step) : 0; };
@@ -47,12 +47,13 @@
     if (!w || !h) { waiting = () => frame(points); return; }
     // On the smallest board the triangle of the wind matters more than the whole circle.
     if (w <= 350 && board.show.wind) points = arrowsOf(board.show, board.dial).flatMap((x) => [x.a, x.b]);
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && (board.show.rose || h < 300) ? 14 : 0) : 34, low = bar ? 64 : 16;
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = (solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && (board.show.rose || h < 300) ? 14 : 0) : 34) + (board.show.winds ? 24 : 0) + (board.me && solid ? 26 : 0), low = bar ? (h < 300 && board.me ? 84 : 64) : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
   /** Zoom that keeps the place under the pointer. */
   function near(/** @type {number} */ k, /** @type {number} */ x, /** @type {number} */ y) {
+    if (board.follow) { move(zoom(view, k), true); return; }
     const at = pick(x, y), v = zoom(view, k), s = 1 - v.dist / view.dist;
     move(at && inside(at) ? limit({ ...v, e: v.e + (at[0] - view.e) * s, n: v.n + (at[1] - view.n) * s }) : v);
   }
@@ -69,7 +70,7 @@
   function key(/** @type {KeyboardEvent} */ e) {
     const s = e.shiftKey && solid, act = /** @type {Record<string, () => void>} */ ({
       ArrowLeft: () => move(s ? turn(view, -10, 0) : pan(shownNow(), 60, 0, h)), ArrowRight: () => move(s ? turn(view, 10, 0) : pan(shownNow(), -60, 0, h)), ArrowUp: () => move(s ? turn(view, 0, 6) : pan(shownNow(), 0, 60, h)), ArrowDown: () => move(s ? turn(view, 0, -6) : pan(shownNow(), 0, -60, h)),
-      '+': () => move(zoom(view, 1.3)), '=': () => move(zoom(view, 1.3)), '-': () => move(zoom(view, 1 / 1.3)), Enter: () => tap(w / 2, h / 2), ' ': () => tap(w / 2, h / 2),
+      '+': () => move(zoom(view, 1.3), true), '=': () => move(zoom(view, 1.3), true), '-': () => move(zoom(view, 1 / 1.3), true), Enter: () => tap(w / 2, h / 2), ' ': () => tap(w / 2, h / 2),
     })[e.key];
     if (act) { e.preventDefault(); act(); }
   }
@@ -97,18 +98,23 @@
   $effect(() => { model?.run(solid && !document.hidden); });
   $effect(() => { if (w && h) model?.resize(w, h); });
   $effect(() => { model?.look(view); });
-  $effect(() => { model?.set({ show: board.show, alt: board.alt, dial: board.dial, clock: board.clock, marks: board.marks, to: board.to }, board.low, calm); });
+  $effect(() => { model?.set({ show: board.show, alt: board.alt, dial: board.dial, clock: board.clock, marks: board.marks, to: board.to, me: board.me, track: board.track, near: board.follow }, board.low, calm); });
 
   // On a flight seen from behind, the view goes with the aeroplane.
   $effect(() => { const { trip } = board.show, at = trip?.chase && solid && board.clock > 0 ? planeOf(board.show, 0, board.clock)?.at : null; if (at) untrack(() => { stop(); view = limit({ ...view, e: at[0], n: at[1] }); }); });
 
+  // On a graded flight it also turns with it, softly; on the flat chart north stays up.
+  $effect(() => { const { me, follow } = board; if (me && follow) untrack(() => { if (trip) return; const d = ((me.hdg - view.yaw + 540) % 360) - 180; view = limit({ ...view, e: me.at[0], n: me.at[1], yaw: view.yaw + d * 0.06 }); }); });
+  /** To the aeroplane and with it, or the whole route from above. */
+  export function chase(on = true) { const { me } = board; board.follow = on; if (on && me) go(limit({ e: me.at[0], n: me.at[1], dist: fit(17000), yaw: me.hdg, pitch: 44 }), 900); else frame([...(board.show.rings ?? []), ...(me ? [me.at] : [])]); }
+
   /** How to move, until the first touch. On a phone it gives way to the names of the lines. */
-  const hint = $derived(solid && status === 'ready' && !used && !((w <= 620 || h <= 420) && (board.marks.length || board.show.lines || board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip)));
+  const hint = $derived(solid && status === 'ready' && !used && !((w <= 620 || h <= 420) && (board.marks.length || board.show.lines || board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip || board.me)));
 
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
   const heights = $derived.by(() => {
-    const { plane, leg, zones, mast, route, bare } = board.show, at = plane ?? leg?.[0]; if (!at || route || bare) return [];
+    const { plane, leg, zones, mast, route, bare } = board.show, at = plane ?? leg?.[0]; if (board.me) return [...(zones ? zonesOver(board.me.at).filter((z) => z.cls === 'B').slice(0, 1).map((z) => ({ at: /** @type {Metres} */ (board.me?.at), ft: solid ? z.floor : NaN, text: `B ${t.from} ${feet(z.floor)[lang]}`, tone: 'B' })) : []), { at: board.me.at, ft: solid ? board.alt : NaN, text: feet(Math.round(board.alt / 10) * 10)[lang], tone: 'me' }]; if (!at || route || bare) return [];
     const runs = /** @type {{ at: Metres, ft: number, text: string, tone: string }[]} */ ([]);
     if (leg) {
       const all = legOf(...leg, board.alt, mast ? withMast(terrain?.height ?? null, mast) : terrain?.height ?? null, 48);
@@ -122,7 +128,7 @@
   const arrowNames = $derived(w <= 620 ? [] : arrowsOf(board.show, board.dial).filter((x) => ['heading', 'wind', 'track'].includes(x.kind) && !!board.show.wind).map(({ a, b, kind }) => ({ at: kind === 'wind' ? /** @type {Metres} */ ([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : b, ft: NaN, tone: kind, text: kind === 'wind' ? `${t.arrows.wind} ${board.show.wind?.dir}°/${board.show.wind?.kt} kt` : kind === 'heading' ? `${t.arrows.heading} ${deg3(board.dial)}` : t.arrows.track })));
   const words = $derived([...(board.to && board.show.from ? [{ at: /** @type {Metres} */ ([(board.to[0] + board.show.from[0]) / 2, (board.to[1] + board.show.from[1]) / 2]), text: `${milesBetween(board.to, board.show.from).toLocaleString(lang === 'es' ? 'es' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} NM`, big: true }] : []), ...heights, ...arrowNames, ...(board.show.labels ?? []).map((x) => ({ at: x.at, ft: NaN, tone: 'note', text: x.text[lang], to: x.left }))]);
   const tags = $derived.by(() => {
-    void beat; const m = metresPerPx(shown, h), spot = (/** @type {Metres} */ at, /** @type {number} */ ft = NaN) => (solid ? model?.where(at, Number.isNaN(ft) ? undefined : ft) ?? { x: 0, y: 0, seen: false } : { x: w / 2 + (at[0] - view.e) / m, y: h / 2 - (at[1] - view.n) / m, seen: true });
+    void beat; const m = metresPerPx(shown, h), spot = (/** @type {Metres} */ at, /** @type {number} */ ft = NaN) => (solid ? model?.where(at, Number.isNaN(ft) ? undefined : ft) ?? { x: 0, y: 0, seen: false } : { x: w / 2 + (at[0] - view.e) / m, y: h / 2 - (at[1] - view.n) / m, seen: Math.abs(at[0] - view.e) < (w / 2) * m && Math.abs(at[1] - view.n) < (h / 2) * m });
     // The name of a line goes on its first stretch that is clear of the edges, the notes and the buttons.
     const bar = w <= 620 || h <= 420, clear = (/** @type {{ x: number, y: number, seen: boolean }} */ p) => p.seen && p.x > 42 && p.x < w - 46 && p.y > 14 && p.y < h - 14 && !(p.y < 48 && p.x < 240) && !(hint && p.y < 78 && p.x < (touch ? 335 : 550)) && !(p.y < 70 && p.x > w - 100) && !(bar ? p.y > h - 68 && p.x > w - 300 : p.x > w - 112 && p.y > h - 300);
     const dots = [...board.marks.map((k) => spot(k.at)), ...(board.show.rings ?? []).map((k) => spot(k))], put = /** @type {{ at: Metres, text: string, x: number, y: number, seen: boolean }[]} */ ([]);
@@ -135,9 +141,17 @@
       else if ('tone' in x && x.tone === 'note' && x.left && dots.some((d) => d.x < x.x - 30 && d.x > x.x - 60 - x.text.length * 8 && Math.abs(d.y - x.y) < 24)) x.off = 26;
     // Names beside each other never cover one another: from top to bottom, each one makes room for the next.
     for (const side of [true, false]) { const all = rest.filter((x) => 'tone' in x && x.left === side).sort((a, b) => a.y + a.off - b.y - b.off); all.forEach((x, i) => { const q = all[i - 1]; if (q && Math.abs(q.x - x.x) < 170) x.off = Math.max(x.off, q.y + q.off + 25 - x.y); }); }
+    // Nor under the notes of a flight, at the top left.
+    if (board.show.winds) { const low = 14 + 27 * (board.show.winds.length + (solid ? 1 : 0)); for (const x of rest) if ('tone' in x && x.y + x.off < low + 12 && x.x - (x.left ? 30 + x.text.length * 8 : 0) < 205) x.off = low + 14 - x.y; }
     // Nor do they go under the buttons at the bottom of a phone.
-    if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && x.x + 170 > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
-    return [...put, ...rest];
+    if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && (x.left ? x.x - 30 : x.x + 170) > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
+    // On a flight: from the bottom up they make room again, and none goes under the button that follows the aeroplane.
+    if (bar && board.show.winds) {
+      const names = rest.filter((x) => 'tone' in x && !x.left).sort((a, b) => b.y + b.off - a.y - a.off); names.forEach((x, i) => { const q = names[i - 1]; if (q && Math.abs(q.x - x.x) < 70 && q.y + q.off - x.y - x.off < 24) x.off = q.y + q.off - 24 - x.y; });
+      if (board.me) for (const x of rest) { const y = x.y + x.off, wide = x.text.length * 7.6 + 16; if ('tone' in x && !x.left && y > 48 && y < 120 && x.x + 14 + wide > w - 58) { if (x.x - 30 - wide > 4 && x.tone !== 'B') x.left = true; else x.off = 122 - x.y; } }
+    }
+    // A name far from its place would name another one: better none.
+    return [...put, ...(board.show.winds ? rest.filter((x) => !('tone' in x && x.tone === 'note' && Math.abs(x.off) > 36)) : rest)];
   });
 </script>
 
@@ -145,13 +159,14 @@
 <div class="table" bind:this={host} role="application" aria-label={t.board} tabindex="0" onpointerdown={down} onpointermove={moved} onpointerup={up} onpointercancel={() => { spin = null; fingers.cancel(); }} oncontextmenu={(e) => e.preventDefault()} onkeydown={key} onfocus={() => { focused = !!host?.matches(':focus-visible'); }} onblur={() => { focused = false; }}>
   <canvas bind:this={canvas} class:off={!solid || status !== 'ready'}></canvas>
   {#if !solid && w && h}<Flat view={shown} {w} {h} {terrain} />{/if}
-  {#each tags as x (x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:left={'left' in x && x.left} class:big={'big' in x} style:transform="translate({x.x}px, {x.y + ('off' in x ? x.off : 0)}px) translate({'tone' in x ? ('left' in x && x.left ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
+  {#each tags as x ('tone' in x && x.tone === 'me' ? 'me' : x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:left={'left' in x && x.left} class:big={'big' in x} style:transform="translate({x.x}px, {x.y + ('off' in x ? x.off : 0)}px) translate({'tone' in x ? ('left' in x && x.left ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
   {#if focused}<i class="cross" aria-hidden="true"></i>{/if}
   {#if solid && status === 'loading'}<p class="wait" role="status">{t.loading3d}</p>{/if}
 </div>
 {#if !solid && w > 620}<Cut {t} {lang} {terrain} />{/if}
-<div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#if hint}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
+<div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#each board.show.winds ?? [] as x (x.name)}<p class="wind"><svg viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true" style:transform="rotate({x.dir + 180 - shown.yaw}deg)"><path d="M0-11L7-1H2.2V11H-2.2V-1H-7Z" /></svg>{t.winds[x.name]} {deg3(x.dir)}/{x.kt} kt</p>{/each}{#if hint}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
 {#if solid && status === 'ready'}<button type="button" class="north" onclick={() => go({ ...view, yaw: 0 }, 600)} aria-label={t.north} title={t.north}><svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true" style:transform="rotate({-view.yaw}deg)"><path d="M0-15L6 2H-6Z" fill="#ff6a5a" /><path d="M0 15L6 2H-6Z" fill="#dfe8ee" /></svg></button>{/if}
+{#if board.me}<button type="button" class="with" aria-pressed={board.follow} onclick={() => chase(!board.follow)} aria-label={t.follow} title={t.follow}><svg viewBox="-16 -15 32 30" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" /></svg></button>{/if}
 <div class="tools" role="group" aria-label={t.tools}>
   <button type="button" onclick={() => onflat(!flat)} disabled={status === 'none'} aria-pressed={!flat && status !== 'none'}>3D</button>
   {#if solid}<button type="button" onclick={() => go(turn(view, 45, 0), 500)} aria-label={t.turn} title={t.turn}>↻</button><button type="button" onclick={() => go({ ...view, pitch: view.pitch > 65 ? 45 : view.pitch > 35 ? 24 : 88 }, 500)} aria-label={t.tilt} title={t.tilt}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 17L8 11H21L16 17ZM12 3V7M9.5 5L12 2.5L14.5 5" /></svg></button>{/if}
@@ -165,8 +180,10 @@
   .tag.at::before { content: ''; position: absolute; top: 50%; width: 12px; border-top: 2px solid currentColor; } .tag.B, .tag.D { border-left: 3px solid; } .tag.at::before { right: 100%; } .tag.left::before { right: auto; left: 100%; width: 27px; } .tag.B { color: #8cc8ff; } .tag.D { color: #8fe6ff; } .tag.me { background: #fff; color: #10202c; font-weight: 700; } .tag.mast { color: #ffd0a6; } .tag.bad { background: #c3170c; color: #fff; font-weight: 600; } .tag.me::before { border-color: #fff; } .tag.note { border-left: 3px solid; color: #fff; } .tag.heading { color: #9cc2ff; } .tag.wind { color: #ffb469; } .tag.track { color: #7fe3a9; }
   .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #0008; pointer-events: none; }
   .notes { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 74px); display: grid; justify-items: start; gap: 4px; pointer-events: none; } .notes p { margin: 0; padding: 3px 9px; border-radius: 7px; background: #0b0f12d9; font-size: 13px; }
+  .notes .wind { display: flex; align-items: center; gap: 5px; padding-left: 5px; color: #ffb469; } .wind svg { fill: #f07800; stroke: #fff; stroke-width: 1.2; }
   .wait { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 14px; pointer-events: none; } .wait { bottom: 50%; }
   .north { position: absolute; right: 10px; top: 10px; width: 44px; padding: 0 !important; display: grid; place-items: center; background: #0b0f12d9 !important; border-radius: 50% !important; }
+  .with { position: absolute; right: 10px; top: 62px; width: 44px; padding: 0 !important; display: grid; place-items: center; } .with:not([aria-pressed='true']) { background: #0b0f12e0 !important; }
   .tools { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; } .tools button { width: 44px; padding: 0; font-size: 17px; } .tools button:not([aria-pressed='true']) { background: #0b0f12e0; }
   @media (max-width: 620px) and (orientation: portrait), (max-height: 460px) { .tools { flex-direction: row; } .notes p { font-size: 12px; } }
   @media (max-width: 350px) { .notes p + p { display: none; } }

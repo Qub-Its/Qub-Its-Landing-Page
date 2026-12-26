@@ -12,8 +12,8 @@
   import Dial from './Dial.svelte';
   import Log from './Log.svelte';
   /** @typedef {import('../lib/geo.js').Metres} Metres */
-  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void, flat: boolean, terrain: any, side: boolean, ask?: string|null }} */
-  let { t, lang, fly, find, frame, flat, terrain, side, ask = null } = $props();
+  /** @type {{ t: any, lang: 'es'|'en', fly: (v: number[]) => void, find: (at: Metres, dist?: number) => void, frame: (points: Metres[]) => void, flat: boolean, terrain: any, side: boolean, ask?: string|null, onflights: () => void }} */
+  let { t, lang, fly, find, frame, flat, terrain, side, ask = null, onflights } = $props();
   let lesson = $state.raw(/** @type {import('../content/lessons.js').Lesson|null} */ (null)), n = $state(0), passed = $state(false), over = $state(false), helped = $state(false), note = $state(''), wrong = $state.raw(/** @type {number[]} */ ([])), order = $state.raw(/** @type {number[]} */ ([]));
   let round = $state.raw(/** @type {import('../lib/rounds.js').Question[]|null} */ (null)), q = $state(0), right = $state(0), answer = $state.raw(/** @type {number|Metres|null} */ (null)), left = $state(0), ended = $state(/** @type {''|'pass'|'fail'|'time'} */ ('')), clock = 0;
   let title = $state(/** @type {HTMLElement|undefined} */ (undefined));
@@ -74,10 +74,10 @@
 {#if !lesson}
   <h2>{t.lessons}</h2>
   <ol>{#each LESSONS as l, i (l.id)}<li><button type="button" class="lesson" onclick={() => begin(l)}><b><i class="num" class:got={done.own[l.id]}>{done.done[l.id] ? '✓' : i + 1}</i>{l.name[lang]}</b><span>{l.about[lang]}</span>{#if done.done[l.id]}<em>{done.own[l.id] ? t.done : t.doneHelped}</em>{/if}</button></li>{/each}</ol>
-  <p class="note">{t.soon}</p>
+  <p class="note">{t.soon}</p><div class="row"><button type="button" onclick={onflights}>{t.toFlights}</button></div>
 {:else if over}
   <h2>{t.finished}</h2><p>{lesson.name[lang]}</p>{#if !done.own[lesson.id]}<p class="note">{t.helped}</p>{/if}
-  <div class="row">{#if next}<button type="button" class="main" onclick={() => begin(next)}>{t.nextLesson}: {next.name[lang]}</button>{/if}<button type="button" onclick={() => lesson && begin(lesson)}>{t.again}</button><button type="button" onclick={leave}>{t.leave}</button></div>
+  <div class="row">{#if next}<button type="button" class="main" onclick={() => begin(next)}>{t.nextLesson}: {next.name[lang]}</button>{:else}<button type="button" class="main" onclick={onflights}>{t.toFlights}</button>{/if}<button type="button" onclick={() => lesson && begin(lesson)}>{t.again}</button><button type="button" onclick={leave}>{t.leave}</button></div>
 {:else if step}
   <p class="note head" bind:this={title} tabindex="-1">{lesson.name[lang]} · {t.step(n + 1, lesson.steps.length)}</p>
   <div class="bar" aria-hidden="true">{#each lesson.steps as _, i (i)}<i class:on={i < n || (i === n && !pending)} class:here={i === n}></i>{/each}</div>

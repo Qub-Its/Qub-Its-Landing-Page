@@ -31,7 +31,7 @@ const full = () => new Memory({
   [key('ovh')]: { tours: flags(ids('ovh', 'lesson')), own: flags(ids('ovh', 'lesson')), best: all(ids('ovh', 'grade'), 10) },
   [key('ovh320')]: { tours: flags(ids('ovh320', 'lesson')), own: flags(ids('ovh320', 'lesson')), best: all(ids('ovh320', 'grade'), 10) },
   [key('wx')]: { done: flags(ids('wx', 'lesson')), own: flags(ids('wx', 'lesson')), best: all(ids('wx', 'grade'), 'A'), streak: 12 },
-  [key('chart')]: { done: flags(ids('chart', 'lesson')), own: flags(ids('chart', 'lesson')) },
+  [key('chart')]: { done: flags(ids('chart', 'lesson')), own: flags(ids('chart', 'lesson')), flights: all(ids('chart', 'grade'), 'A') },
   [key('e6b')]: { done: flags(ids('e6b', 'task')) }, [key('practice')]: { streak: 0, best: 12 },
 });
 

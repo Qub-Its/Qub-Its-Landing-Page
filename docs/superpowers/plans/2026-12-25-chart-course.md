@@ -1,7 +1,7 @@
 # Navigation chart course (VFR), /labs/chart-trainer/
 
 Date: 2026-12-25
-Status: Edwin approved stage 1 on 2026-12-25 and liked it ("me gusta"). Stages 1 and 2 are BUILT on this branch, not merged. Stage 3 waits for his opinion.
+Status: Edwin liked stage 1 ("me gusta"); stages 1 and 2 are on main since 2026-12-26 (PR 18). He approved stage 3 that day ("si hazlo"): BUILT on its branch, not merged; publishing it has not been asked.
 
 ## Goal
 
@@ -35,13 +35,13 @@ Not in this version: instrument charts, Costa Rica (its 1:500,000 chart has no r
 - `scripts/import-chart.mjs`: chart pieces and airspace. Load 1024 px first, sharp pieces only where the view is close.
 - Reuse: `shared/three/c172.js`, `shared/world/terrain.js`, `shared/three/{outdoor,site}.js`, `e6b/lib/wind.js`, `shared/pilot/`.
 - Grade: PA.VI.A of the FAA ACS (3 NM of the route, 5 min of the ETA, ±200 ft, ±15°), one letter less for each fault.
-- Points: 8 lessons × 30 + 4 flights × 100 = 640; two badges. Steps for a new trainer: AGENTS.md, "Points" and "Aviation Lab Index".
+- Points: 8 lessons × 30 + 4 flights × 100 = 640; three badges. Steps for a new trainer: AGENTS.md, "Points" and "Aviation Lab Index".
 
 ## Stages
 
 1. Page, 3D chart, lessons 1-4 (chart and scale, terrain and obstacles, airports, airspace), points. Edwin tries it.
 2. Lessons 5-8 (course and distance, wind and navlog, pilotage and dead reckoning, lost and diversion).
-3. Four flights (KRNM to KSEE, 13.1 NM, true course 193°; the same area with wind; where am I; diversion), landmarks, badges.
+3. Four flights, as built: `first` (KRNM to KSEE, wind as forecast), `gust` (KSEE to KRNM by Lake Jennings below class B, stronger wind than forecast), `where` (the aeroplane is not drawn; two position fixes), `plans` (KSDM to KRNM, diversion to KSEE). Limits: 1.5 NM, 200 ft, 2 min, 2 NM for a fix. Three badges: `chartwork`, `fix`, `navigator`.
 
 Checks: `check-chart.mjs` (projection against known airports, airspace, navlog, score), `check-chart-content.mjs`
 (lessons solved by their demo, texts in both languages), then the build and every other `check-*.mjs`.

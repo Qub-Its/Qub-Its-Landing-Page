@@ -89,15 +89,17 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
   const LINES_MAX = 7, flat = (/** @type {any} */ more = {}) => new MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, ...more }), halo = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), ink = new InstancedMesh(leg.geometry, flat(), steps * LINES_MAX), tip = new ConeGeometry(1, 2.4, 3), tips = Array.from({ length: LINES_MAX }, () => [new Mesh(tip, flat()), new Mesh(tip, flat())]);
   halo.frustumCulled = ink.frustumCulled = false; halo.renderOrder = 15; ink.renderOrder = 16; scene.add(halo, ink); for (const [a, b] of tips) { a.renderOrder = 15; b.renderOrder = 16; scene.add(a, b); }
   const rose = new Mesh(new PlaneGeometry(ROSE * 2 * KM, ROSE * 2 * KM), flat()), roses = /** @type {Record<string, any>} */ ({}); rose.rotation.x = -Math.PI / 2; rose.renderOrder = 14; rose.visible = false; const figures = new Mesh(rose.geometry, flat()); figures.rotation.x = rose.rotation.x; figures.renderOrder = 17; figures.visible = false; scene.add(rose, figures);
+  // Where a graded flight has been: pieces on the ground, from one mark to the next.
+  const TRACK_MAX = 420, trail = [16.2, 16.4].map((order, i) => { const m = new InstancedMesh(leg.geometry, flat({ color: i ? LINES.track : 0xffffff }), TRACK_MAX); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return m; });
   const SIDE = new Vector3(1, 0, 0), LEAN = new Quaternion();
   /** The tip of a cone, laid down and looking forward. */
   const FORWARD = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
   // The lines of the plotter go in a pass over the chart, and the aeroplane and its route in the last one, over everything: neither the tinted glass nor a mountain hides the answer.
-  for (const o of [plane, drop, post, mast, leg]) o.traverse((q) => q.layers.set(1)); for (const o of [halo, ink, rose, figures, ...tips.flat()]) o.layers.set(2); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
+  for (const o of [plane, drop, post, mast, leg]) o.traverse((q) => q.layers.set(1)); for (const o of [halo, ink, ...trail, rose, figures, ...tips.flat()]) o.layers.set(2); scene.traverse((/** @type {any} */ o) => { if (o.isLight) o.layers.enable(1); });
 
   const count = { calls: 0, triangles: 0 };
   let zones = '', view = /** @type {View} */ ({ e: 0, n: 0, dist: 90000, yaw: 0, pitch: 60 }), rise = 1, want = 1, grow = 1, alt = 0, w = 1, h = 1, dirty = true, raf = 0, last = 0, dead = false, showing = true, frames = 0;
-  let now = /** @type {{ show: import('../content/lessons.js').Show, alt: number, dial: number, clock: number, marks: { at: Metres, good: boolean|null }[], to: Metres|null }} */ ({ show: {}, alt: 0, dial: 0, clock: 0, marks: [], to: null });
+  let now = /** @type {{ show: import('../content/lessons.js').Show, alt: number, dial: number, clock: number, marks: { at: Metres, good: boolean|null }[], to: Metres|null, me?: { at: Metres, hdg: number, bank?: number }|null, track?: Metres[], near?: boolean }} */ ({ show: {}, alt: 0, dial: 0, clock: 0, marks: [], to: null });
   const up = (/** @type {number} */ ft) => ft * FT * KM * RAISE, free = (/** @type {any} */ root) => root.traverse((/** @type {any} */ o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) m.dispose(); });
   const ground = (/** @type {Metres} */ [e, n]) => high(e, n) * rise;
 
@@ -159,6 +161,14 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     rose.position.set(at[0] * KM, ground(at) + size * 0.05, -at[1] * KM);
     figures.visible = few; if (!few) return; if (!roses.figures) { const t = new CanvasTexture(paintFigures()); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; roses.figures = figures.material.map = t; figures.material.needsUpdate = true; } figures.position.copy(rose.position); figures.scale.copy(rose.scale);
   }
+  function placeTrack(/** @type {number} */ size) {
+    const all = [...(now.track ?? []), ...(now.me ? [now.me.at] : [])].slice(-TRACK_MAX - 1), px = metresPerPx(view, h) * KM, thin = Math.max(size * 0.36, px * 4), up3 = (/** @type {Metres} */ p) => new Vector3(p[0] * KM, ground(p) + size * 0.12, -p[1] * KM), n = Math.max(0, all.length - 1);
+    for (let i = 0; i < n; i++) {
+      const a = up3(all[i]), b = up3(all[i + 1]), run = Math.hypot(b.x - a.x, b.z - a.z); Q.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(a.x - b.x, a.z - b.z)); const lean = Q.clone().multiply(LEAN.setFromAxisAngle(SIDE, Math.atan2(b.y - a.y, run))), mid = a.clone().add(b).multiplyScalar(0.5), long = a.distanceTo(b) + thin * 0.5;
+      trail.forEach((m, j) => m.setMatrixAt(i, M.compose(mid, lean, new Vector3(j ? thin : thin + px * 3.4, thin * 0.1, long))));
+    }
+    for (const m of trail) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+  }
   function sharpen() {
     const px = h * ratio, close = patches.map((p) => {
       // Nearest point of the piece to the eye.
@@ -184,7 +194,7 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     const at = /** @type {Metres} */ ([view.e, view.n]), y = ground(at), [x, u, z] = eye(view), size = view.dist * KM * 0.011;
     model.scale.y = Math.max(0.004, rise); extra.scale.y = Math.max(0.004, rise * (1 - (1 - grow) ** 3));
     // Half way up to an aeroplane near the middle, so that it stays in the picture when it climbs.
-    const me = planeOf(now.show, now.dial, now.clock), over = me?.low ? undefined : me?.at, pull = over && view.pitch < 80 ? Math.max(0, 1 - Math.hypot(over[0] - view.e, over[1] - view.n) / (view.dist * 0.4)) * 0.5 : 0, aim = y + Math.max(0, up(alt) * rise - y) * pull;
+    const me = /** @type {ReturnType<typeof planeOf>} */ (now.me ?? planeOf(now.show, now.dial, now.clock)), over = me?.low ? undefined : me?.at, pull = over && view.pitch < 80 ? Math.max(0, 1 - Math.hypot(over[0] - view.e, over[1] - view.n) / (view.dist * 0.4)) * 0.5 : 0, aim = y + Math.max(0, up(alt) * rise - y) * pull;
     cam.position.set(view.e * KM + x * KM, aim + u * KM, -view.n * KM - z * KM);
     // Never inside a mountain.
     cam.position.y = Math.max(cam.position.y, ground([cam.position.x / KM, -cam.position.z / KM]) + 0.6);
@@ -194,17 +204,17 @@ export async function createBoard(canvas, terrain, { onframe, onlost, debugFail 
     sheet.visible = !!now.show.slice && alt >= 100; sheet.position.y = level; cut.value = now.show.slice ? up(alt) : -1;
     const on = me?.at; plane.visible = !!on; drop.visible = !!over;
     if (me && on) {
-      const s = view.dist * KM * (now.show.trip?.chase ? 0.0125 : me.low || now.show.lines ? 0.006 : 0.0085), low = ground(on), tall = Math.max(0.01, Math.abs(level - low));
-      plane.position.set(on[0] * KM, me.low ? low + size : level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.y = (-me.hdg * Math.PI) / 180;
+      const s = view.dist * KM * (now.show.trip?.chase || (now.me && now.near) ? 0.0125 : me.low || (now.show.lines && !now.me) ? 0.006 : 0.0085), low = ground(on), tall = Math.max(0.01, Math.abs(level - low));
+      plane.position.set(on[0] * KM, me.low ? low + size : level, -on[1] * KM); plane.scale.setScalar(s); plane.rotation.set(0, (-me.hdg * Math.PI) / 180, (-(now.me?.bank ?? 0) * Math.PI) / 180, 'YXZ');
       drop.position.set(on[0] * KM, (level + low) / 2, -on[1] * KM); drop.scale.set(size * 0.07, tall, size * 0.07);
     }
     const floor = on && Array.isArray(now.show.zones) ? Math.max(0, ...zonesOver(on).filter((q) => q.cls === 'B').map((q) => q.floor)) : 0; post.visible = floor > 0; mast.visible = !!now.show.mast;
     if (on && floor) { const low = ground(on), t = up(floor) * rise - low; post.position.set(on[0] * KM, low + t / 2, -on[1] * KM); post.scale.set(size * 0.05, Math.max(0.01, t), size * 0.05); }
     if (now.show.mast) { const { at: p, ft = 0 } = now.show.mast, low = ground(p), t = Math.max(0.01, up(ft) * rise - low); mast.position.set(p[0] * KM, low + t / 2, -p[1] * KM); mast.scale.set(size * 0.22, t, size * 0.22); }
-    placeLeg(size); placeLines(size);
+    placeLeg(size); placeLines(size); placeTrack(size);
     for (const r of rings.children) { const p = /** @type {Metres} */ (r.userData.at); r.position.set(p[0] * KM, ground(p) + size * 0.15, -p[1] * KM); r.scale.setScalar(Math.max(size * 1.35, metresPerPx(view, h) * KM * 9)); }
     cam.layers.set(0); renderer.autoClear = true; renderer.render(scene, cam); const { calls, triangles } = renderer.info.render; count.calls = calls; count.triangles = triangles;
-    renderer.autoClear = false; for (const [layer, on] of /** @type {const} */ ([[2, halo.visible || rose.visible || rings.children.length > 0], [1, plane.visible || leg.visible]])) if (on) { cam.layers.set(layer); renderer.clearDepth(); renderer.render(scene, cam); count.calls += renderer.info.render.calls; count.triangles += renderer.info.render.triangles; }
+    renderer.autoClear = false; for (const [layer, on] of /** @type {const} */ ([[2, halo.visible || trail[0].visible || rose.visible || rings.children.length > 0], [1, plane.visible || leg.visible]])) if (on) { cam.layers.set(layer); renderer.clearDepth(); renderer.render(scene, cam); count.calls += renderer.info.render.calls; count.triangles += renderer.info.render.triangles; }
     sharpen(); onframe();
     if (rise !== want || grow < 1 || alt !== now.alt) ask();
   }
