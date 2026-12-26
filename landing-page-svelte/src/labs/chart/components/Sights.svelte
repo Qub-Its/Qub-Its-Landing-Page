@@ -3,6 +3,8 @@
   /** @type {{ t: any, list: { id: string, kind: 'airport'|'peak'|'lake', nm: number, side: number }[], far: number }} */
   let { t, list, far } = $props();
   const R = 84, HALF = far / 2, spots = $derived(list.map((p) => { const a = (p.side * Math.PI) / 180, r = (p.nm / far) * R; return { ...p, x: Math.sin(a) * r, y: -Math.cos(a) * r }; }));
+  /** The figure of the inner circle goes on the first diagonal without a sign beside it. */
+  const half = $derived.by(() => { const all = [135, 225, 45, 315].map((a) => ({ x: Math.sin((a * Math.PI) / 180) * R * 0.5, y: -Math.cos((a * Math.PI) / 180) * R * 0.5 })); return all.find((q) => spots.every((p) => Math.hypot(p.x - q.x, p.y - q.y) > 17)) ?? all[0]; });
   const kinds = /** @type {const} */ (['airport', 'peak', 'lake']);
 </script>
 
@@ -14,7 +16,7 @@
     <path d="M0-20V-78" stroke="#ffffff50" stroke-dasharray="2 5" />
     <path d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" fill="#fff" stroke="#10202c" />
     {#each spots as p (p.id)}<g transform="translate({p.x} {p.y})">{@render sign(p.kind)}</g>{/each}
-    <text x={R * 0.36} y={R * 0.36 + 9}>{HALF}</text><text x={R * 0.71 + 3} y={R * 0.71 + 13}>{far} NM</text>
+    <text x={half.x} y={half.y + 5} text-anchor="middle">{HALF}</text><text x={R * 0.71 + 3} y={R * 0.71 + 13}>{far} NM</text>
   </svg>
   <figcaption><b>{t.sights}</b>{#each kinds as k (k)}<span><svg viewBox="-9 -9 18 18" width="18" height="18" aria-hidden="true">{@render sign(k)}</svg>{t.kinds[k]}</span>{/each}<small>{t.named}</small></figcaption>
 </figure>

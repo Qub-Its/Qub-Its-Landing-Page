@@ -61,10 +61,10 @@
     raf = requestAnimationFrame(step);
   }
   /** The aeroplane on the board, without building the rest again. */
-  function show() { if (!s || !flight) return; beat++; board.alt = s.alt; if (flight.hidden) return; bank += (Math.max(-22, Math.min(22, turnTo(s.hdg, s.want.hdg + VAR))) - bank) * 0.18; board.me = { at: s.at, hdg: s.hdg, bank }; if (board.track.length !== s.track.length) board.track = [...s.track]; }
+  function show() { if (!s || !flight) return; beat++; board.alt = s.alt; if (flight.hidden) return; bank += (Math.max(-22, Math.min(22, turnTo(s.hdg, s.want.hdg + VAR))) - bank) * 0.18; board.me = { at: s.at, hdg: s.hdg, bank }; if (board.track.length !== s.track.length) board.track = [...s.track]; if (space) { const now = blocks(); if (String(now.zones) !== String(board.show.zones)) board.show = { ...board.show, ...now }; } }
   function stopFor() {
     stop(); if (!flight || !s) return; event = flight.events[s.fired]; reply = null; answer = -1; quiz = event.make?.(s) ?? null; if (quiz) order = mix(quiz.pick.length); board.marks = [];
-    board.tap = event.kind === 'pick' ? null : tapped; if (event.kind === 'divert') { board.follow = false; board.show = { ...board.show, rings: CIVIL.map((a) => a.at), labels: CIVIL.map((a) => ({ at: a.at, text: { es: a.code, en: a.code } })) }; frame([...CIVIL.map((a) => a.at)]); } top();
+    board.tap = event.kind === 'pick' ? null : tapped; if (event.kind === 'divert') { board.follow = false; board.show = { ...board.show, rings: CIVIL.map((a) => a.at), labels: CIVIL.map((a) => ({ at: a.at, text: { es: a.code, en: a.code }, left: a.at[0] < 12000 })) }; frame([...CIVIL.map((a) => a.at)]); } top();
   }
   function tapped(/** @type {Metres} */ at) {
     if (!event || !s || !flight) return; board.tap = null;
@@ -73,7 +73,7 @@
       // From a known position the course is drawn again, with the rose on it.
       const to = s.legs[1], [e, k] = s.at; course = s.at; draw(); const rose = far(s.at, to); frame([at, to, s.at, ...(rose ? /** @type {Metres[]} */ ([[e - ROSE, k - ROSE], [e + ROSE, k + ROSE]]) : /** @type {Metres[]} */ ([[to[0] - 7000, to[1] - 7000], [to[0] + 7000, to[1] + 7000]]))]); if (s.fixes.length === 1) s.eta = s.t + navlog({ from: s.at, to, tas: flight.tas, wdir: flight.real.dir, wspd: flight.real.kt, gph: 1 }).min + PATTERN; reply = { ok, text: `${ok ? f.fixGood(one(nm)) : f.fixBad(one(nm))} ${rose ? '' : f.tcIs(deg3(bearing(s.at, to)))}` };
     } else if (event.to) {
-      const near = CIVIL.reduce((a, b) => (milesBetween(a.at, at) < milesBetween(b.at, at) ? a : b)), ok = near === event.to && milesBetween(near.at, at) < 3; if (!ok) s.faults.divert = 1; divert(s, event.to.at); names = event.names ?? names; draw();
+      const near = CIVIL.reduce((a, b) => (milesBetween(a.at, at) < milesBetween(b.at, at) ? a : b)), ok = near === event.to && milesBetween(near.at, at) < 3; if (!ok) s.faults.divert = 1; divert(s, event.to.at); names = event.names ?? names; log = log.filter((r) => ['wind', 'tas', 'var', 'alt'].includes(r.key)); draw();
       board.marks = ok ? [{ at: event.to.at, good: true }] : [{ at, good: false }, { at: event.to.at, good: true }]; reply = { ok, text: `${ok ? '' : `${f.divertBad} `}${event.why?.[lang] ?? ''}` };
     }
     beat++; top();
@@ -84,7 +84,7 @@
   function climb(/** @type {number} */ d) { if (!s) return; s.want.alt = Math.min(9500, Math.max(500, s.want.alt + d)); beat++; if (space) board.show = { ...board.show, ...blocks() }; }
   function finish() {
     if (!flight || !s) return; stop(); phase = 'end'; event = quiz = null; space = false; board.follow = false; const grade = gradeOf(flight, s); result = { grade, rows: review(flight, s), end: s.end }; study.progress = saveFlight($state.snapshot(study.progress), flight.id, grade);
-    draw(); board.marks = [...s.fixes.map((x) => ({ at: x.at, good: x.nm <= 2 })), ...(s.end === 'ground' ? [{ at: s.at, good: false }] : [])]; frame([...(flight.hidden ? [s.legs[1]] : s.legs), ...s.track, ...s.fixes.map((x) => x.at)]); top();
+    draw(); board.marks = [...s.fixes.map((x) => ({ at: x.at, good: x.nm <= 2 })), ...(s.end === 'ground' ? [{ at: s.at, good: false }] : [])]; frame([...(flight.hidden ? [s.legs[1]] : s.legs), ...names.map((x) => x.at), ...s.track, ...s.fixes.map((x) => x.at)]); top();
   }
   export function leave() { stop(); flight = null; s = null; event = quiz = null; board.tap = null; lay(); fly([4, 5, 92, 0, 52]); }
   onDestroy(() => { stop(); board.tap = null; lay(); });

@@ -47,7 +47,7 @@
     if (!w || !h) { waiting = () => frame(points); return; }
     // On the smallest board the triangle of the wind matters more than the whole circle.
     if (w <= 350 && board.show.wind) points = arrowsOf(board.show, board.dial).flatMap((x) => [x.a, x.b]);
-    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = (solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && (board.show.rose || h < 300) ? 14 : 0) : 34) + (board.show.winds ? 24 : 0) + (board.me && solid ? 26 : 0), low = bar ? 64 : 16;
+    const es = points.map((p) => p[0]), ns = points.map((p) => p[1]), [w0, e0, s0, n0] = [Math.min(...es), Math.max(...es), Math.min(...ns), Math.max(...ns)], bar = w <= 620 || h <= 420, cut = !solid && w > 620 && (board.show.leg || (board.show.plane && !board.show.route && !board.show.bare)), left = cut ? Math.min(340, w - 176) + 24 : 14, right = bar ? 62 : 66, top = (solid ? (bar ? (hint ? 74 : 42) : 62) + (bar && (board.show.rose || h < 300) ? 14 : 0) : 34) + (board.show.winds ? 24 : 0) + (board.me && solid ? 26 : 0), low = bar ? (h < 300 && board.me ? 84 : 64) : 16;
     const m = Math.max((e0 - w0) / (w - left - right), (n0 - s0) / Math.max(60, h - top - low), 9) * 1.08, dx = (left - right) / 2, dy = (top - low) / 2;
     go(limit({ e: (w0 + e0) / 2 - dx * m, n: (s0 + n0) / 2 + dy * m, dist: (m * h) / (2 * Math.tan((FOV * Math.PI) / 360)), yaw: 0, pitch: 84 }));
   }
@@ -144,8 +144,14 @@
     // Nor under the notes of a flight, at the top left.
     if (board.show.winds) { const low = 14 + 27 * (board.show.winds.length + (solid ? 1 : 0)); for (const x of rest) if ('tone' in x && x.y + x.off < low + 12 && x.x - (x.left ? 30 + x.text.length * 8 : 0) < 205) x.off = low + 14 - x.y; }
     // Nor do they go under the buttons at the bottom of a phone.
-    if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && x.x + 170 > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
-    return [...put, ...rest];
+    if (bar) for (const x of rest) if ('tone' in x && x.y + x.off > h - 80 && (x.left ? x.x - 30 : x.x + 170) > w - (solid ? 262 : 160)) x.off = h - 82 - x.y;
+    // On a flight: from the bottom up they make room again, and none goes under the button that follows the aeroplane.
+    if (bar && board.show.winds) {
+      const names = rest.filter((x) => 'tone' in x && !x.left).sort((a, b) => b.y + b.off - a.y - a.off); names.forEach((x, i) => { const q = names[i - 1]; if (q && Math.abs(q.x - x.x) < 70 && q.y + q.off - x.y - x.off < 24) x.off = q.y + q.off - 24 - x.y; });
+      if (board.me) for (const x of rest) { const y = x.y + x.off, wide = x.text.length * 7.6 + 16; if ('tone' in x && !x.left && y > 48 && y < 120 && x.x + 14 + wide > w - 58) { if (x.x - 30 - wide > 4 && x.tone !== 'B') x.left = true; else x.off = 122 - x.y; } }
+    }
+    // A name far from its place would name another one: better none.
+    return [...put, ...(board.show.winds ? rest.filter((x) => !('tone' in x && x.tone === 'note' && Math.abs(x.off) > 36)) : rest)];
   });
 </script>
 
