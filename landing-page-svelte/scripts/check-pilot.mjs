@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { CONTENT, DIR, FILES } from './build-pilot-items.mjs';
 import { ALL, itemOf, LABS, maxOf, measure, nextStep, rankOf, RANKS, totalOf } from '../src/labs/shared/pilot/points.js';
 import { BADGES } from '../src/labs/shared/pilot/badges.js';
+import { ART, medal } from '../src/labs/shared/pilot/medals.js';
 import { NAMES } from '../src/labs/shared/pilot/names.js';
 import { readProgress, SOURCES } from '../src/labs/shared/pilot/sources.js';
 import { clean, forget, KEY, sync } from '../src/labs/shared/pilot/store.js';
@@ -85,6 +86,7 @@ await check('ranks', () => { assert.equal(rankOf(0), 0); assert.equal(rankOf(499
 await check('next step: a weak grade first, then what is nearest its end', () => { assert.equal(nextStep({ 'c172.grade.turn': 10, 'c172.grade.climb': 40 }).key, 'c172.grade.turn'); assert.equal(nextStep({ 'e6b.task.know-faces': 10, 'e6b.task.know-speed-index': 10 }).key, 'e6b.task.know-decimal'); });
 
 console.log('badges and stamps');
+await check('every badge has its own drawing, that needs no fonts or files', () => { assert.equal(new Set(Object.values(ART).map((a) => a[2])).size, Object.keys(ART).length); for (const b of BADGES) assert.ok(ART[b.id], `${b.id} has no drawing in medals.js`); for (const b of BADGES) { const s = medal(b.id); assert.ok(!/NaN|undefined|<text|<image|href/.test(s), b.id); } });
 await check('a go-around is not a landing', () => { const r = sync(new Memory({ [key('ldg')]: { 'KSFO:final15': { grade: 'A', score: 100, sink: null, n: 1 } } }), DAY); assert.deepEqual(r.badges, ['goaround']); assert.deepEqual(r.stamps, []); });
 await check('stamps: landings and departures with grade C or better, never the practice runway', () => { const r = sync(new Memory({ [key('ldg')]: { final15: { grade: 'A', score: 95, sink: 90, n: 1 }, 'KSFO:final3': { grade: 'C', score: 60, sink: 400, n: 1 }, 'KJFK:final3': { grade: 'D', score: 20, sink: 900, n: 1 } }, [key('sid')]: { KSAN: 'B' } }), DAY); assert.deepEqual(r.stamps.sort(), ['KSAN', 'KSFO']); assert.ok(r.badges.includes('silk') && r.badges.includes('departure') && !r.badges.includes('passport')); });
 await check('a badge keeps its date', () => { const m = full(); sync(m, DAY); assert.equal(sync(m, '2027-01-01').pilot.badges.silk, DAY); });

@@ -1,10 +1,11 @@
 <script>
   // Pilot logbook: rank, progress by trainer, badges, passport, backup and picture to share. It only reads what the
   // trainers store (shared/pilot/), and it loads none of them.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { seo } from '../../seo.js';
   import { ALL, GRADE, LABS, maxOf, nextStep, RANKS, totalOf } from '../shared/pilot/points.js';
   import { BADGES } from '../shared/pilot/badges.js';
+  import { medal } from '../shared/pilot/medals.js';
   import { AIRPORT_NAMES, NAMES } from '../shared/pilot/names.js';
   import { forget, sync } from '../shared/pilot/store.js';
   import { readProgress } from '../shared/pilot/sources.js';
@@ -71,18 +72,36 @@
     el.value = '';
   }
   // Drawn before the click: a phone opens its share sheet only right after the touch.
-  /** @type {Promise<Blob>|null} */
-  let drawn = null;
-  const draw = () => (drawn ??= import('./share.js').then((m) => m.picture({ title: t.title, rank: RANKS[now.rank][lang], total: `${int(now.total)} ${t.of(int(all))}`, badges: t.badges(won.length, BADGES.length), earned: won.map((b) => b.id), share: now.total / all })));
-  $effect(() => { void now; drawn = null; });
-  async function share() {
-    message = '';
-    try {
-      const blob = await draw(), file = new File([blob], 'qub-its.png', { type: 'image/png' }), data = { files: [file], text: t.shareText(RANKS[now.rank][lang], int(now.total)) };
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.(data)) { try { await navigator.share(data); return; } catch (e) { if (/** @type {any} */ (e)?.name === 'AbortError') return; } }
-      save(blob, 'qub-its.png'); message = t.shareDone;
-    } catch { drawn = null; message = t.shareFail; }
+  /** @type {Map<string, Promise<Blob>>} the rank under '', and each badge under its id */
+  const drawn = new Map();
+  const badgeOf = (/** @type {string} */ id) => won.find((b) => b.id === id);
+  function draw(id = '') {
+    let p = drawn.get(id);
+    if (!p) {
+      const b = badgeOf(id);
+      p = import('./share.js').then((m) => (b ? m.badgePicture({ id, title: t.picture, name: b.name, text: b.text, date: t.earned(day(b.date)) })
+        : m.picture({ title: t.picture, rank: RANKS[now.rank][lang], total: `${int(now.total)} ${t.of(int(all))}`, badges: t.badges(won.length, BADGES.length), earned: won.map((x) => x.id), next: [...badges].sort((x, y) => y.n / y.of - x.n / x.of)[0].id, share: now.total / all })));
+      p.catch(() => drawn.delete(id)); drawn.set(id, p);
+    }
+    return p;
   }
+  $effect(() => { void now; drawn.clear(); });
+  const fileName = (/** @type {string} */ id) => `qub-its${id && `-${id}`}.png`;
+  const canShare = matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [new File([''], 'a.png', { type: 'image/png' })] });
+  async function savePicture(id = '') {
+    message = '';
+    try { save(await draw(id), fileName(id)); message = t.shareDone; } catch { message = t.shareFail; }
+  }
+  async function share(id = '') {
+    message = '';
+    try { await navigator.share({ files: [new File([await draw(id)], fileName(id), { type: 'image/png' })], text: id ? t.shareBadge(badgeOf(id)?.name) : t.shareText(RANKS[now.rank][lang], int(now.total)) }); }
+    catch (e) { if (/** @type {any} */ (e)?.name !== 'AbortError') message = t.shareFail; }
+  }
+  /** @type {HTMLDialogElement|undefined} */
+  let dialog = $state();
+  let open = $state('');
+  const seen = $derived(badgeOf(open));
+  async function look(/** @type {string} */ id) { open = id; message = ''; await tick(); dialog?.showModal(); draw(id).catch(() => {}); }
   function erase() { forget(); asking = false; refresh(); message = t.erased; }
 
   onMount(() => {
@@ -94,6 +113,10 @@
 
 {#snippet bar(/** @type {number} */ n, /** @type {number} */ of, /** @type {string} */ label)}
   <div class="bar" role="progressbar" aria-label={label} aria-valuemin="0" aria-valuemax={of} aria-valuenow={n}><i style:width="{(n / of) * 100}%"></i></div>
+{/snippet}
+
+{#snippet picture(/** @type {string} */ id, /** @type {string} */ label, off = false)}
+  <button class="btn primary" type="button" onclick={() => savePicture(id)} onpointerenter={() => draw(id).catch(() => {})} disabled={off}>{label}</button>{#if canShare}<button class="btn" type="button" onclick={() => share(id)} disabled={off}>{t.shareIt}</button>{/if}
 {/snippet}
 
 <header class="top">
@@ -130,9 +153,14 @@
   </ul>
 
   <h2>{t.badges(won.length, BADGES.length)}</h2>
+  <p class="k hint">{won.length ? t.hint : ''} {t.hintOff}</p>
   <ul class="badges">
     {#each badges as b (b.id)}
-      <li class="card" class:off={!b.date}><span class="medal" aria-hidden="true">{b.icon}</span><b>{b.name}</b><span class="k">{b.text}</span><span class="k when">{b.date ? t.earned(day(b.date)) : `${b.n} / ${b.of}`}</span></li>
+      <li class="card" class:off={!b.date}>
+        <span class="medal">{@html medal(b.id)}</span><b>{b.name}</b><span class="k">{b.text}</span>
+        {#if b.date}<span class="k when">{t.earned(day(b.date))}</span><button class="see" type="button" aria-label={t.see(b.name)} onclick={() => look(b.id)}></button>
+        {:else}<span class="when">{@render bar(b.n, b.of, b.name)}<span class="k">{b.n} / {b.of}</span></span>{#if b.lab}<a class="see" href="{t.base}{LAB[b.lab].path}/" aria-label="{t.go}: {b.name}"></a>{/if}{/if}
+      </li>
     {/each}
   </ul>
 
@@ -147,7 +175,8 @@
 
   <h2>{t.keep}</h2>
   <div class="card keep">
-    <p><button class="btn primary" type="button" onclick={share} onpointerenter={() => draw().catch(() => { drawn = null; })} disabled={!now.total}>{t.share}</button></p>
+    <p class="k">{t.saveNote}</p>
+    <p class="btns">{@render picture('', t.saveRank, !now.total)}</p>
     <h3>{t.copyTitle}</h3>
     <p class="k">{t.copyNote} {t.safari}</p>
     <p class="btns"><button class="btn" type="button" onclick={copy} disabled={!now.total}>{t.copy}</button><button class="btn" type="button" onclick={download} disabled={!now.total}>{t.download}</button></p>
@@ -161,3 +190,15 @@
     {:else}<p><button class="link" type="button" onclick={() => (asking = true)}>{t.erase}</button></p>{/if}
   </div>
 </main>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog class="card" aria-labelledby="badge" bind:this={dialog} onclose={() => (open = '')} onclick={(e) => { if (e.target === dialog) dialog?.close(); }}>
+  {#if seen}
+    <div class="in">
+      <span class="medal">{@html medal(seen.id, 'big', 240)}</span>
+      <h2 id="badge">{seen.name}</h2><p>{seen.text}</p><p class="when">{t.earned(day(seen.date))}</p>
+      <p class="btns">{@render picture(seen.id, t.saveBadge)}<button class="btn" type="button" onclick={() => dialog?.close()}>{t.close}</button></p>
+      <p class="message" role="status">{message}</p>
+    </div>
+  {/if}
+</dialog>
