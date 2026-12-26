@@ -34,6 +34,7 @@ export const BADGES = [
   { id: 'dispatch', icon: '80', lab: 'mcdu', es: ['Listo para volar', 'Prepara un vuelo completo en el MCDU con 80 puntos o más'], en: ['Ready to fly', 'Prepare a whole flight on the MCDU with 80 points or more'], at: ({ p }) => yes(ITEMS.mcdu.grade.some((id) => p.mcdu[id]?.grade >= 80)) },
   { id: 'avionics', icon: 'G', lab: 'g1000', es: ['Cabina de cristal', 'Termina el curso G1000'], en: ['Glass cockpit', 'Finish the G1000 course'], at: (c) => all(c, 'g1000', 'task') },
   { id: 'streak', icon: '10', lab: 'e6b', es: ['Diez seguidos', 'Resuelve diez problemas seguidos del E6B'], en: ['Ten in a row', 'Solve ten E6B problems in a row'], at: ({ p }) => [Math.min(10, p.practice.best), 10] },
+  { id: 'weather', icon: '☁\uFE0E', lab: 'wx', es: ['Ojo al cielo', 'Consigue nota A o B en los ocho vuelos del curso de meteorología'], en: ['Eye on the sky', 'Get grade A or B in the eight flights of the weather course'], at: ({ p }) => [ITEMS.wx.grade.filter((id) => pass(p.wx.best[id])).length, ITEMS.wx.grade.length] },
   { id: 'allround', icon: '◎', lab: null, es: ['Piloto completo', 'Gana puntos en todos los simuladores'], en: ['All-round pilot', 'Earn points in every simulator'], at: ({ best }) => [LABS.filter((lab) => Object.keys(best).some((k) => k.startsWith(`${lab}.`))).length, LABS.length] },
 ];
 /** @param {Ctx} c @returns {string[]} */

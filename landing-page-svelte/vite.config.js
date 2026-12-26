@@ -23,6 +23,7 @@ export default defineConfig({
         tko: resolve(import.meta.dirname, 'labs/takeoff-trainer/index.html'),
         ovh: resolve(import.meta.dirname, 'labs/737-overhead/index.html'),
         ovh320: resolve(import.meta.dirname, 'labs/a320-overhead/index.html'),
+        wx: resolve(import.meta.dirname, 'labs/weather-course/index.html'),
       },
     },
   },

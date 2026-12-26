@@ -189,6 +189,17 @@ One engine, two aircraft. Specs and plans: `docs/superpowers/*/2026-12-25-{737,a
 - Study page, `src/labs/ovh/`, without `three`: one entry for each aircraft (`main.js`, `main-a320.js`, `aircraft/*.js`, `content/tours-*.js`); questions in `lib/quiz.js`, printed sheets in `lib/print.js` (SVG in mm of paper; the cuts of the poster look for the place where they cross least, and a check makes sure that no control of the A320 is cut). After changing the print styles, print to PDF and look at every page. Test URLs: `?mode=learn|quiz|print`, `?debug` (`window.__ovh`).
 - Checks: `check-overhead{,-content,-3d,-page}.mjs` and `check-a320-overhead{,-content,-3d,-page}.mjs`; `-page` plays every tour: run it after changing the rules of the lights. After changing the engine, run all eight.
 
+## Weather course
+
+`labs/weather-course/` (`src/labs/wx/`): aviation weather for private and commercial level, eight modules, 25 lessons, practice, eight graded flights and a glossary. Built on 2026-12-25 on a branch. Spec and status: `docs/superpowers/specs/2026-12-25-weather-course-design.md`.
+- No `three`: each picture is a canvas 2D scene in `art/`, listed in `art/scenes.js` and loaded when needed: `{ id, draw(g, W, H, state, t, env), labels(state, lang, W, H), controls, ready?, report? }`. `components/Stage.svelte` glides the numbers, places the labels as HTML inside the picture and off each other, and stops drawing out of sight. With reduced motion a scene must still teach its idea as a fixed picture.
+- Text drawn on the canvas is 12 px or more. Give shorter labels when `W < 420`, and look at 320 px wide and at 844x390.
+- The rules are pure files in `lib/` (`metar.js` reads METAR and TAF, `air.js` the standard atmosphere, `fuel.js`, `warned.js` the SIGMET, `case.js` the grade of a flight). Pictures, practice and grade use the same functions, so a drawing cannot disagree with its text.
+- Lessons in `content/m1.js` to `m8.js`; a task has its goal, its hint and a solution that "Muéstrame" sets. Reports are invented for training and say so. Rain figures: `content/climate.js` (IMN averages). Nothing is copied from Jeppesen; sources in `content/sources.js`.
+- Relief maps `img/{cr,region}.webp` come from `scripts/build-weather-maps.py`; their limits must match `lib/map.js`.
+- `localStorage`: `qubits.wx.progress.v1`. Address options: `?lesson=<id>`, `?mode=practice|flights|words`, `?debug` (`window.__wx.set({ id, ...values }, keys)`).
+- Checks: `check-wx.mjs` (reports, air, fuel, practice, grade), `check-wx-content.mjs` (every task solved by its solution, both languages, flights). After changing a scene, look at it with the visual reviewer.
+
 ## Points, ranks and badges (all trainers)
 
 `src/labs/shared/pilot/` and the page `/labs/logbook/` (`src/labs/logbook/`). Plan and rules: `docs/superpowers/plans/2026-12-25-points-and-badges.md`.
