@@ -3,11 +3,12 @@
 // Run by hand when an airport is added; the build does not use it. Needs network access.
 //   node scripts/build-airport-terrain.mjs [ICAO…]
 // Channels, north up, centred on the airport: red = water within NEAR_M, green = water within FAR_M, blue = height within
-// FAR_M, as 255·√(metres above the airport / TOP_M).
+// FAR_M, as 255·√(metres above the airport / TOP_M), or with the scale of RELIEF where the ground also falls below the airport.
+// Outside the United States the tiles hold SRTM and GMTED2010 (credit "U.S. Geological Survey").
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync, inflateSync } from 'node:zlib';
-import { AIRPORTS, offset } from '../src/labs/shared/world/airports.js';
-import { FAR_M, NEAR_M, SIZE, TOP_M } from '../src/labs/shared/world/terrain.js';
+import { AIRPORTS, LIGHT_AIRPORTS, offset } from '../src/labs/shared/world/airports.js';
+import { FAR_M, NEAR_M, RELIEF, SIZE, TOP_M, zeroOf } from '../src/labs/shared/world/terrain.js';
 
 const FT = 0.3048, RAD = Math.PI / 180, R = 6371008.8;
 /** Sheltered water keeps the level it had on the day of the survey: up to this height it is water. */
@@ -67,7 +68,7 @@ const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a
 
 mkdirSync(new URL('../src/labs/shared/world/terrain/', import.meta.url), { recursive: true });
 const only = process.argv.slice(2);
-for (const a of AIRPORTS) {
+for (const a of [...AIRPORTS, ...LIGHT_AIRPORTS]) {
   if (!a.site || (only.length && !only.includes(a.id))) continue;
   const { ref } = a.site;
   // Every runway as a line, in metres east and north of the centre of the picture.
@@ -81,7 +82,12 @@ for (const a of AIRPORTS) {
       for (let v = 0; v < K; v++) for (let u = 0; u < K; u++) { const h = e[(j * K + v) * SIZE * K + i * K + u]; if (h <= WATER_M) wet++; high += h / (K * K); }
       const x = (((i + 0.5) / SIZE) * 2 - 1) * half, y = -(((j + 0.5) / SIZE) * 2 - 1) * half, d = toRunway(x, y), o = (j * SIZE + i) * 3;
       rgb[o + channel] = d < 90 ? 0 : Math.round((255 * wet) / (K * K));
-      if (channel === 1) rgb[o + 2] = Math.round(255 * Math.sqrt(Math.min(1, (Math.max(0, high - a.runway.elevFt * FT - 2) * smooth(300, 900, d)) / TOP_M)));
+      const r = RELIEF[a.id], level = a.runway.elevFt * FT;
+      if (channel === 1 && r) {
+        // The slope of the runway itself is left out: it is level in the simulators.
+        const v = (high - level) * smooth(300, 900, d), zero = zeroOf(r);
+        rgb[o + 2] = Math.round(v < 0 ? zero * (1 - Math.sqrt(Math.min(1, -v / r.low))) : zero + (255 - zero) * Math.sqrt(Math.min(1, v / r.top)));
+      } else if (channel === 1) rgb[o + 2] = Math.round(255 * Math.sqrt(Math.min(1, (Math.max(0, high - a.runway.elevFt * FT - 2) * smooth(300, 900, d)) / TOP_M)));
     }
     tiles.clear();
   }

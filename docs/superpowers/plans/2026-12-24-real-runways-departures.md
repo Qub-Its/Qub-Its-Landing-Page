@@ -36,7 +36,7 @@ Sibling plan: `docs/superpowers/plans/2026-12-24-takeoff-simulators.md` (737 MAX
 | FAA CIFP (ARINC 424 text) and d-TPP charts, 28-day cycles | Runways, fixes, legs | FAA FAQ: digital products are public domain, no release or credit needed |
 | FAA form 8260-15B per procedure | Cross-check of fixes and legs | same |
 | OurAirports CSV | Starting point for runways elsewhere | Public domain, no guarantee of accuracy |
-| AIP Costa Rica (COCESNA / DGAC) | MROC, MRPV runway data and departure text | **No reuse terms found.** Restate facts only after the owner decides; never copy the charts. Contact in the AIP: aiscr@dgac.go.cr |
+| AIP Costa Rica (COCESNA / DGAC) | MROC, MRPV runway data and departure text | **No reuse terms found, neither permission nor prohibition.** Owner's decision (2026-12-25): use the airport data with a disclaimer. Restate facts only; never copy the charts. Contact in the AIP: aiscr@dgac.go.cr |
 | USGS 3DEP | Terrain, United States | Public domain, credit requested |
 | Copernicus DEM GLO-30 | Terrain, Costa Rica | Free licence, notice required (licence art. 6) |
 | Navigraph / Jeppesen | **Not used** | Simulation software only; chart-like renderings forbidden |
@@ -58,7 +58,7 @@ Traps found while researching:
 | San Francisco KSFO | 28R | TRUKN TWO | heading 284° to 520 ft, at or below 210 kt; right turn direct TRUKN; top FL190 | jet | [chart 2612](https://aeronav.faa.gov/d-tpp/2612/00375TRUKN.PDF), [form](https://www.faa.gov/aero_docs/acifp/NDBR/2015030324839902002-SFO-NDBR/SID_CA_SFO_TRUKN%20(RNAV)_TWO.pdf) |
 | New York KJFK | 31L | SKORR SIX, YNKEE transition | heading 314° to 520 ft; left turn direct SKORR, at or above 2500 ft and at or below 210 kt; CESID at or above 2500 ft (V), at or below 250 kt (V); YNKEE; top 5000 ft | jet | [chart 2613](https://www.faa.gov/aero_docs/dtpp/2613/00610SKORR.PDF), [form](https://www.faa.gov/aero_docs/acifp/NDBR/2BF4B0C244AA4B6B8275D27D6F838E37-JFK-NDBR/NY_KJFK_SID_SKORR_SIX_RNAV.pdf) |
 | San Diego KSAN | 27 | ZZOOO FOUR, CENZA transition | direct JETTI; left turn direct ZZOOO, 6000 ft to FL230, at or below 230 kt; CENZA | jet | [chart 2612](https://aeronav.faa.gov/d-tpp/2612/00373ZZOOO.PDF), [form](https://www.faa.gov/aero_docs/acifp/NDBR/393CC99B444D4FB39FE6A683E1F63774-SAN-NDBR/CA_KSAN_SID_ZZOOO_FOUR_RNAV.pdf) |
-| San José MROC (rights pending) | 07 | Published noise-abatement departure | runway heading at best climb to 4 DME and 5500 ft, then right turn towards VOR TIO, not beyond radial 113 | jet | [AIP copy, amendment 62/26](https://aerocartas.com/costa-rica/aeropuertos/mroc/aip/), [AIP 2022](https://sub.dgac.go.cr/wp-content/uploads/2022/05/PARTE-3-AD-AIRAC-28-19MAY22.pdf) |
+| San José MROC | 07 | Published noise-abatement departure | runway heading at best climb to 4 DME and 5500 ft, then right turn towards VOR TIO, not beyond radial 113 | jet | [AIP copy, amendment 62/26](https://aerocartas.com/costa-rica/aeropuertos/mroc/aip/), [AIP 2022](https://sub.dgac.go.cr/wp-content/uploads/2022/05/PARTE-3-AD-AIRAC-28-19MAY22.pdf) |
 | Tobías Bolaños MRPV (rights pending) | 09 | Visual departure north | left turn passing 4000 ft or abeam Hospital México, towards SANAT, maintain 4500 ft | Cessna | [AIP 2021](https://sub.dgac.go.cr/wp-content/uploads/2022/03/AIP-MRPV-06DEC21.pdf); compare with the current AIP |
 
 Coordinates read from the FAA forms (degrees, minutes, seconds):
@@ -157,6 +157,7 @@ for the owner. No merge to `main` without the owner's request.
    - [x] The three FAA departures; map; next instruction; debrief; texts in ES and EN.
    - [x] `scripts/check-departures.mjs`: the instructor flies every departure within its limits and within 1 NM.
 3. **Costa Rica and relief.** MROC and MRPV after the owner decides on rights.
+   Status 2026-12-25: MROC 07 (A320 landing) and MRPV 10 (C172 free flight) built with full relief and a notice. Pavas is runway 10/28 in amendment 62/26, no longer 09/27. Not done: runway slope (the text says the real one climbs), the MROC departure (the station of the "4 DME" is not verified) and the MRPV visual departure.
    - [ ] Relief for the Central Valley and the US airports as a small height grid per airport, loaded only with it.
    - [ ] Runway slope in ground contact, height and PAPI (needed by MROC).
    - [ ] C172 with any runway direction, and the MRPV visual departure.

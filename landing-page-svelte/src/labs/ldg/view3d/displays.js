@@ -1,6 +1,7 @@
 // Cockpit displays drawn with canvas 2D: PFD, ND, engine page, wheel page and FCU read-outs. They become textures of the
 // 3D panel (world3d.js). No three.js here. Every draw function paints a whole frame from the state it receives.
 import { C } from '../../pfd/lib/layout.js';
+import { aroundFt } from '../content/atc.js';
 import { magnetic } from '../../shared/world/runway.js';
 
 const RAD = Math.PI / 180, FONT = "'B612 Mono', ui-monospace, Menlo, Consolas, monospace";
@@ -191,5 +192,5 @@ export function drawWheels(g, s) {
 export function drawFcu(g, s, runway) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0a0c0b'; g.fillRect(0, 0, 512, 64);
   const col = '#f4c98a';
-  for (const [label, v, x] of [['SPD', pad(s.athr.target, 3), 60], ['HDG', pad(magnetic(runway.hdg, runway), 3), 186], ['ALT', '03000', 316], ['V/S', '-----', 446]]) { text(g, String(label), Number(x), 12, 15, col, 'center'); text(g, String(v), Number(x), 41, 34, col, 'center', 700); }
+  for (const [label, v, x] of [['SPD', pad(s.athr.target, 3), 60], ['HDG', pad(magnetic(runway.hdg, runway), 3), 186], ['ALT', pad(aroundFt(runway), 5), 316], ['V/S', '-----', 446]]) { text(g, String(label), Number(x), 12, 15, col, 'center'); text(g, String(v), Number(x), 41, 34, col, 'center', 700); }
 }

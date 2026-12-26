@@ -28,6 +28,8 @@ uniform sampler2D uMask;
 uniform vec4 uStrip[${STRIPS}];    // runways: start (east, north) and direction
 uniform float uLen[${STRIPS}];
 uniform vec3 uApron;               // terminal: east, north, radius
+uniform vec4 uField;               // taxiway: distance and side; half width of the grass; 1 = steep or low ground is green
+uniform vec2 uWild;                // heights between which the town gives way to the hills
 varying vec3 vWorld, vNormal2;
 varying float vHigh;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -59,27 +61,36 @@ void main() {
   town = mix(town, vec3(0.115, 0.118, 0.122), (1.0 - smoothstep(5.0, 6.0 + px, street)) * mid * 0.85);
   vec3 green = mix(vec3(0.085, 0.135, 0.050), vec3(0.150, 0.170, 0.075), noise(p / 160.0));
   float parks = smoothstep(0.60, 0.72, noise(p / 900.0 + 3.0) * 0.8 + noise(p / 260.0) * 0.2);
+  if (uField.w > 0.0) {
+    // A green valley: red roofs among trees and coffee, ravines, and further down only scattered villages.
+    float steep = smoothstep(0.975, 0.92, normalize(vNormal2).y), down = smoothstep(-15.0, -130.0, vHigh + 70.0 * (noise(p / 1500.0) - 0.5)), patch_ = noise(p / 620.0 + 3.0) * 0.65 + noise(p / 190.0) * 0.35;
+    town = mix(town, town * vec3(1.22, 0.96, 0.80), 0.8);
+    parks = max(max(smoothstep(0.50, 0.60, patch_), steep), down * smoothstep(0.30, 0.42, patch_));
+    green = mix(mix(green, vec3(0.105, 0.165, 0.050), noise(p / 340.0 + 21.0)), vec3(0.062, 0.110, 0.036), max(steep * 0.7, 0.6 * smoothstep(0.55, 0.75, noise(p / 240.0 + 5.0))));
+  }
   col = mix(town, green, parks);
   // Hills are bare or wooded.
   if (vHigh > 30.0) {
     vec3 wild = mix(uHill, vec3(0.070, 0.105, 0.045), smoothstep(0.42, 0.68, noise(p / 620.0) * 0.6 + noise(p / 170.0) * 0.4));
-    col = mix(col, wild, smoothstep(70.0, 170.0, vHigh + 60.0 * (noise(p / 1300.0) - 0.5)));
+    col = mix(col, wild, smoothstep(uWild.x, uWild.y, vHigh + (uWild.y - uWild.x) * 0.6 * (noise(p / 1300.0) - 0.5)));
   }
   // Marsh and beach along the coast.
   col = mix(col, vec3(0.24, 0.21, 0.13), smoothstep(0.10, 0.42, wet));
 
   // Airport: grass around the runways with a taxiway on each side, concrete by the terminal.
-  float strip = 1e6, taxi = 0.0;
+  float strip = 1e6, taxi = 0.0, side = 0.0;
   for (int i = 0; i < ${STRIPS}; i++) {
     if (uLen[i] < 1.0) continue;
-    vec2 v = p - uStrip[i].xy; float a = dot(v, uStrip[i].zw), x = abs(v.x * uStrip[i].w - v.y * uStrip[i].z), out_ = max(0.0, max(-a, a - uLen[i]));
+    vec2 v = p - uStrip[i].xy; float a = dot(v, uStrip[i].zw), cross_ = v.x * uStrip[i].w - v.y * uStrip[i].z, x = abs(cross_), out_ = max(0.0, max(-a, a - uLen[i]));
     strip = min(strip, length(vec2(x, out_)));
-    taxi = max(taxi, (1.0 - smoothstep(11.0, 12.0 + px, abs(x - 185.0))) * step(out_, 0.5));
+    side = max(side, uField.y == 0.0 ? 1.0 : step(0.0, cross_ * uField.y));
+    taxi = max(taxi, (1.0 - smoothstep(uField.x < 60.0 ? 5.0 : 11.0, (uField.x < 60.0 ? 6.0 : 12.0) + px, abs((uField.y == 0.0 ? x : cross_ * uField.y) - uField.x))) * step(out_, 0.5) * min(1.0, 12.0 / max(px, 0.01)));   // thinner than a pixel: it fades, it does not spread
   }
   float apron = 1.0 - smoothstep(uApron.z, uApron.z + 40.0, length(p - uApron.xy));
   vec3 grass = mix(vec3(0.150, 0.190, 0.080), vec3(0.215, 0.200, 0.105), noise(p / 90.0));
-  col = mix(col, grass, 1.0 - smoothstep(420.0, 520.0, strip));
-  col = mix(col, vec3(0.215, 0.215, 0.205) * (0.94 + 0.12 * hash(floor(p / 15.0)) * near_), max(apron * step(110.0, strip), taxi));
+  if (uField.w > 0.0) grass = mix(vec3(0.120, 0.205, 0.055), vec3(0.165, 0.215, 0.080), noise(p / 90.0));
+  col = mix(col, grass, 1.0 - smoothstep(uField.z, uField.z * 1.24, strip));
+  col = mix(col, vec3(0.215, 0.215, 0.205) * (0.94 + 0.12 * hash(floor(p / 15.0)) * near_), max(side * apron * step(min(110.0, uField.x), strip), taxi));
 
   float grain = 0.0;
   if (px < 60.0) grain += (noise(p / 60.0) - 0.5) * 0.22 * (1.0 - smoothstep(25.0, 60.0, px));
@@ -105,7 +116,7 @@ void main() {
 const N = 121;
 const spread = (/** @type {number} */ i) => { const u = (2 * i) / (N - 1) - 1; return FAR_M * 0.98 * (0.29 * u + 0.71 * u ** 3); };
 
-/** Hills only: level ground and sea are the plane. @param {any} THREE @param {ReturnType<typeof createTerrain>} terrain @param {number} ox @param {number} oy threshold, from the centre of the picture */
+/** Hills only: level ground and sea are the plane. Where the ground also falls below the runway, all of it. @param {any} THREE @param {ReturnType<typeof createTerrain>} terrain @param {number} ox @param {number} oy threshold, from the centre of the picture */
 export function reliefGeometry(THREE, terrain, ox, oy) {
   const pos = new Float32Array(N * N * 3), normal = new Float32Array(N * N * 3), high = new Float32Array(N * N), index = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -115,8 +126,8 @@ export function reliefGeometry(THREE, terrain, ox, oy) {
   }
   for (let j = 0; j + 1 < N; j++) for (let i = 0; i + 1 < N; i++) {
     const a = j * N + i, b = a + 1, c = a + N, d = c + 1;
-    if (Math.max(high[a], high[b], high[d]) > 3) index.push(a, b, d);
-    if (Math.max(high[a], high[d], high[c]) > 3) index.push(a, d, c);
+    if (terrain.below || Math.max(high[a], high[b], high[d]) > 3) index.push(a, b, d);
+    if (terrain.below || Math.max(high[a], high[d], high[c]) > 3) index.push(a, d, c);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3)); geo.setIndex(index);
@@ -139,6 +150,8 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
     for (let i = 0; i < 4; i++) { const [a, b] = ring[i], [e, f] = ring[(i + 1) % 4]; face([p(a, b, base), p(e, f, base), p(e, f, top), p(a, b, top)], c, [0.8, 0.62, 0.6, 1][i]); }
     face(ring.map(([a, b]) => p(a, b, top)), roof, 1.05);
   };
+  /** Houses, to hide those in the way: x, y, half diagonal, first and last vertex. */
+  const footprints = /** @type {number[][]} */ ([]);
   const strips = [start, ...airport.others].map((r) => ({ r, at: offset(start, r), o: { along: 0, cross: 0 } }));
   /** Metres from the nearest runway. */
   const clear = (/** @type {number} */ x, /** @type {number} */ y) => { let m = Infinity; for (const { r, at, o } of strips) { runwayFrame(r, x - at[0], y - at[1], o); m = Math.min(m, Math.hypot(o.cross, Math.max(0, -o.along - (r.displacedM ?? 0), o.along - r.lengthM))); } return m; };
@@ -154,11 +167,11 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
       // Most of them where the approach passes, the rest around the airport.
       fromRunway(rw, -5200 + rnd() * (rw.lengthM + 7600), (rnd() < 0.5 ? -1 : 1) * 2600 * rnd() ** 1.5, p);
       const x = p.x, y = p.y, X = x + ox, Y = y + oy;
-      if (clear(x, y) < 540 || Math.hypot(x - terminal[0], y - terminal[1]) < 700 || terrain.water(X, Y) || terrain.water(X + 45, Y) || terrain.water(X - 45, Y) || terrain.water(X, Y + 45) || terrain.water(X, Y - 45)) continue;
+      if (clear(x, y) < (site.clear ?? 540) || Math.hypot(x - terminal[0], y - terminal[1]) < (site.hangars ? 420 : site.hall ? 480 : 700) || terrain.water(X, Y) || terrain.water(X + 45, Y) || terrain.water(X - 45, Y) || terrain.water(X, Y + 45) || terrain.water(X, Y - 45)) continue;
       const h = terrain.height(X, Y);
       if (made++ < houses) {
         const big = rnd() < 0.12, w = big ? 35 + 50 * rnd() : 11 + 9 * rnd(), top = h + (big ? 8 + 10 * rnd() : 5 + 6 * rnd());
-        if (underPath(x, y, top)) box(x, y, w, big ? 30 + 40 * rnd() : 10 + 8 * rnd(), h - 5, top, 110, walls[Math.floor(rnd() * 5)], roofs[Math.floor(rnd() * 4)]);
+        if (underPath(x, y, top)) { const d = big ? 30 + 40 * rnd() : 10 + 8 * rnd(), first = pos.length / 3; box(x, y, w, d, h - 5, top, 110, walls[Math.floor(rnd() * 5)], roofs[Math.floor(rnd() * 4)]); footprints.push([x, y, Math.hypot(w, d) / 2, first, pos.length / 3]); }
       } else {
         const size = 7 + 7 * rnd(), g = linear([0x35502a, 0x2c4826, 0x43592f][Math.floor(rnd() * 3)]);
         if (underPath(x, y, h + size)) for (let i = 0; i < 5; i++) { const q = (k) => { const t = (k / 5) * 2 * Math.PI; return [x + Math.cos(t) * size * 0.36, h + size * 0.2, -(y + Math.sin(t) * size * 0.36)]; }; face([q(i), q(i + 1), [x, h + size, -y]], g, 0.75 - 0.35 * Math.cos(((i + 0.5) / 5) * 2 * Math.PI)); }
@@ -167,9 +180,22 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
   }
   // Terminal: a main hall, four piers and the control tower.
   const glass = linear(0x8d9aa3), white = linear(0xcfd2d0), s = Math.sin(course * RAD), k = Math.cos(course * RAD), put = (a, c) => [terminal[0] + a * s + c * k, terminal[1] + a * k - c * s];
-  box(...put(0, 0), 90, 460, 0, 20, course, glass, white);
-  for (const [a, c] of [[-190, 120], [-65, 120], [65, 120], [190, 120]]) box(...put(a, c), 170, 28, 0, 12, course, glass, white);
-  box(...put(40, -80), 11, 11, 0, 62, course, white); box(...put(40, -80), 19, 19, 62, 70, course, glass, white);
+  const at = (/** @type {number} */ a, /** @type {number} */ c) => { const p = fromRunway(rw, a, c, { x: 0, y: 0 }); return /** @type {[number, number]} */ ([p.x, p.y]); };
+  if (site.hangars) {
+    // Rows of small hangars with coloured roofs, and a low tower at the end of the first.
+    const { from, to, rows } = site.hangars, tints = [0xd9d9d4, 0xb4513c, 0xc9ccd0, 0x9a4a38, 0x7f8f9c].map(linear);
+    rows.forEach((c, n) => { for (let a = from + 20, i = n; a < to; a += 44, i++) box(...at(a, c), 40, 36, 0, 8 + (i % 3), course, white, tints[(i * 3 + n) % 5]); });
+    box(...at(to + 60, rows[0]), 8, 8, 0, 17, course, white); box(...at(to + 60, rows[0]), 12, 12, 17, 21, course, glass, white);
+  } else if (site.hall) {
+    const { along, cross, length, depth } = site.hall, away = Math.sign(cross), red = linear(0xa8432f);
+    box(...at(along, cross), depth, length, 0, 17, course, glass, red); box(...at(along - length * 0.85, cross + away * 40), depth * 1.4, length * 0.5, 0, 15, course, white);
+    box(...at(along - length * 1.6, cross + away * 40), depth * 1.4, length * 0.6, 0, 18, course, white);
+    box(...at(along - length * 0.5, cross + away * 75), 10, 10, 0, 44, course, white); box(...at(along - length * 0.5, cross + away * 75), 17, 17, 44, 51, course, glass, white);
+  } else {
+    box(...put(0, 0), 90, 460, 0, 20, course, glass, white);
+    for (const [a, c] of [[-190, 120], [-65, 120], [65, 120], [190, 120]]) box(...put(a, c), 170, 28, 0, 12, course, glass, white);
+    box(...put(40, -80), 11, 11, 0, 62, course, white); box(...put(40, -80), 19, 19, 62, 70, course, glass, white);
+  }
   // The centre of the city: tall in the middle, lower around.
   const tones = [0x8797a3, 0xa9a69d, 0x71808c, 0x9b8f84, 0xb7bcbd].map(linear);
   for (const t of site.towers) {
@@ -184,6 +210,14 @@ export function buildCity(THREE, airport, terrain, { houses = 1500, trees = 500,
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3));
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.name = 'city'; m.frustumCulled = false;
+  /** Hides the houses less than r metres from a point; r = 0 brings them back. */
+  const whole = pos, points = geo.attributes.position; let hidden = false;
+  m.userData.clear = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => {
+    if (!r && !hidden) return;
+    points.array.set(whole); hidden = r > 0;
+    if (hidden) for (const [a, b, half, first, last] of footprints) if (Math.hypot(a - x, b - y) < r + half) points.array.fill(0, first * 3, last * 3);
+    points.needsUpdate = true;
+  };
   return m;
 }
 
@@ -200,7 +234,8 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
   const uniforms = {
     uFog: { value: new THREE.Color(fog) }, uSky: { value: new THREE.Color(sky) }, uSun: { value: sun }, uHill: { value: new THREE.Color(site.hill) }, uEye: { value: new THREE.Vector2() },
     uFogNear: { value: SITE_FOG.fogNear }, uFogFar: { value: SITE_FOG.fogFar }, uNear: { value: NEAR_M }, uFar: { value: FAR_M }, uMask: { value: blank }, uBase: { value: 0 },
-    uStrip: { value: strips.map((x) => x.v) }, uLen: { value: strips.map((x) => x.len) }, uApron: { value: new THREE.Vector3(tx, ty, 420) },
+    uStrip: { value: strips.map((x) => x.v) }, uLen: { value: strips.map((x) => x.len) }, uApron: { value: new THREE.Vector3(tx, ty, site.hangars ? 150 : site.hall ? 260 : 420) },
+    uField: { value: new THREE.Vector4(...(site.taxi ?? [185, 0]), site.grass ?? 420, site.rural ?? 0) }, uWild: { value: new THREE.Vector2(...(site.wild ?? [70, 170])) },
   };
   const material = (/** @type {any} */ o) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, ...o });
   const plane = new THREE.BufferGeometry(), E = 60000;
@@ -213,7 +248,7 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
     // Runways that cross lie in the same plane: the one in use is drawn last, over the others.
     m.name = `runway-${r.id}`; m.material.depthWrite = false; m.renderOrder = -0.5; m.rotation.y = -r.hdg * RAD; m.position.set(x, 0, -y); group.add(m);
   }
-  let city = buildCity(THREE, airport, null), gone = false; group.add(city);
+  let city = buildCity(THREE, airport, null), gone = false, high = /** @type {ArrayLike<number>|null} */ (null); group.add(city);
   return {
     group, ground,
     async load() {
@@ -224,12 +259,24 @@ export function createSite(THREE, airport, { fog, sky, sun }) {
       if (gone) return false;
       const mask = new THREE.Texture(picture.img); mask.anisotropy = 4; mask.needsUpdate = true; uniforms.uMask.value = mask;
       // Some private browsing modes change the pixels a page reads. The runway is level: if it is not, the hills are left out.
-      const terrain = createTerrain(picture.px), honest = [0, 0.25, 0.5, 0.75, 1].every((k) => { const p = fromRunway(start, k * start.lengthM, 0, { x: 0, y: 0 }); return terrain.height(ox + p.x, oy + p.y) < 2; });
+      const terrain = createTerrain(picture.px, 4, airport.icao), honest = [0, 0.25, 0.5, 0.75, 1].every((k) => { const p = fromRunway(start, k * start.lengthM, 0, { x: 0, y: 0 }); return Math.abs(terrain.height(ox + p.x, oy + p.y)) < 2; });
       if (!honest) return true;
-      const hills = new THREE.Mesh(reliefGeometry(THREE, terrain, ox, oy), material({})); hills.name = 'hills'; hills.renderOrder = -1.5; hills.frustumCulled = false; group.add(hills);
+      // With ground below the runway the relief is all the land, level parts too: a little behind the runway, which lies in the same plane.
+      const hills = new THREE.Mesh(reliefGeometry(THREE, terrain, ox, oy), material(terrain.below ? { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 } : {}));
+      if (terrain.below) high = hills.geometry.attributes.position.array;
+      ground.visible = !terrain.below; hills.name = 'hills'; hills.renderOrder = -1.5; hills.frustumCulled = false; group.add(hills);
       group.remove(city); city.geometry.dispose(); city.material.dispose(); city = buildCity(THREE, airport, terrain); group.add(city);
       return true;
     },
+    /** Height of the ground as it is drawn, m above the runway; null without a relief that covers all the land. @param {number} x @param {number} y from the threshold @returns {number|null} */
+    surface(x, y) {
+      if (!high) return null;
+      const cell = (/** @type {number} */ v) => { let i = 0; while (i < N - 2 && spread(i + 1) <= v) i++; return [i, Math.min(1, Math.max(0, (v - spread(i)) / (spread(i + 1) - spread(i))))]; };
+      const [i, u] = cell(x + ox), [j, v] = cell(y + oy), h = (/** @type {number} */ a, /** @type {number} */ b) => /** @type {ArrayLike<number>} */ (high)[((j + b) * N + i + a) * 3 + 1];
+      return u >= v ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(1, 1) - h(1, 0)) : h(0, 0) + v * (h(0, 1) - h(0, 0)) + u * (h(1, 1) - h(0, 1));
+    },
+    /** Hides the houses less than r metres from a point; r = 0 brings them back. @param {number} x @param {number} y @param {number} r */
+    clearHouses(x, y, r) { city.userData.clear(x, y, r); },
     /** Every frame. @param {number} x eye, metres east of the threshold @param {number} y north @param {number} h up */
     look(x, y, h) { ground.position.y = -h; uniforms.uBase.value = -h; uniforms.uEye.value.set(x + ox, y + oy); },
     dispose() {

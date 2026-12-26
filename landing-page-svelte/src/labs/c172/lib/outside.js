@@ -3,7 +3,7 @@
 import { EYE_HEIGHT_M, FT, GEAR_M } from './aircraft.js';
 import { WINDSHIELD } from './layout.js';
 import { sockVector, WINDSOCK } from '../../shared/world/windsock.js';
-import { papi, RUNWAY } from './world.js';
+import { AIRPORT, papi, RUNWAY } from './world.js';
 
 const RAD = Math.PI / 180, NEAR = 1, NEAR_LINE = 10;
 /** @typedef {{ x: number, y: number, z: number, pitch: number, bank: number, hdg: number }} Eye */
@@ -11,7 +11,7 @@ const RAD = Math.PI / 180, NEAR = 1, NEAR_LINE = 10;
 /** @typedef {[number, number, number]} P3 */
 
 /** @returns {Eye} */
-export function eyeOf(s) { return { x: s.x, y: s.y, z: s.agl * FT + GEAR_M + EYE_HEIGHT_M, pitch: s.pitch, bank: s.bank, hdg: s.hdg }; }
+export function eyeOf(s) { return { x: s.x, y: s.y, z: (AIRPORT.ground ? Math.max(10, s.alt - AIRPORT.elevFt) : s.agl) * FT + GEAR_M + EYE_HEIGHT_M, pitch: s.pitch, bank: s.bank, hdg: s.hdg }; }
 
 /** Camera axes in the world: [right, up, forward]. @param {Eye} e @returns {[P3, P3, P3]} */
 function axes(e) {
@@ -45,15 +45,21 @@ function camera(/** @type {Eye} */ e, box) {
 /** World point → pixels of the windshield, or null when it is behind the eye. @param {P3} p @param {Eye} eye @returns {P2|null} */
 export function project(p, eye, box = WINDSHIELD) { const c = camera(eye, box), q = c.see(p); return q[2] < NEAR ? null : c.flat(q); }
 
-const W = RUNWAY.widthM / 2, L = RUNWAY.lengthM;
 /** Rectangle on the runway: along from a to b, across from c to d (right of the centre line = south = −y). @returns {P3[]} */
 const rect = (a, b, c, d) => [[a, -c, 0], [b, -c, 0], [b, -d, 0], [a, -d, 0]];
-const PAINT = [
+const paintOf = () => [
   ...[-1, 1].flatMap((side) => [0, 1, 2, 3].map((i) => rect(6, 36, side * (1.6 + i * 3.2), side * (3.6 + i * 3.2)))), // threshold bars
   ...[-1, 1].map((side) => rect(RUNWAY.aimM, RUNWAY.aimM + 40, side * 4.5, side * 9.5)), // aiming point
 ];
 /** Height of the hills on the horizon, in degrees, by azimuth. */
 const hill = (/** @type {number} */ az) => { const a = az * RAD; return Math.max(0.15, 0.9 + 0.55 * Math.sin(3 * a + 1) + 0.4 * Math.sin(7 * a + 2.2) + 0.25 * Math.sin(17 * a)); };
+
+/** The same over real ground: the highest line of sight in that direction. @param {Eye} e @param {number} az @param {(x: number, y: number) => number} ground */
+function skyline(e, az, ground) {
+  const s = Math.sin(az * RAD), c = Math.cos(az * RAD); let top = 0.15;
+  for (const d of [1500, 3000, 5000, 8000, 12000, 17000, 24000, 33000]) top = Math.max(top, Math.atan((ground(e.x + s * d, e.y + c * d) - e.z) / d) / RAD);
+  return top;
+}
 
 /**
  * Everything the windshield draws, in its pixels.
@@ -63,7 +69,7 @@ const hill = (/** @type {number} */ az) => { const a = az * RAD; return Math.max
  *   lights: glidepath aid left of the aiming point; white = 0 (low) … 2 (on the path) … 4 (high), gap = pixels between lights
  */
 export function sceneFor(s, box = WINDSHIELD) {
-  const e = eyeOf(s), c = camera(e, box);
+  const e = eyeOf(s), c = camera(e, box), W = RUNWAY.widthM / 2, L = RUNWAY.lengthM, ground_ = AIRPORT.ground;
   // The horizon is where the vertical has no component: a line in camera space, so it never breaks at steep angles.
   const a = c.r[2], b = c.u[2], d = c.f[2], n2 = Math.max(1e-6, a * a + b * b), n = Math.sqrt(n2);
   const mx = c.cx - (c.k * d * a) / n2, my = c.cy + (c.k * d * b) / n2, ex = (b / n) * 1500, ey = (a / n) * 1500, dx = (-a / n) * 3000, dy = (b / n) * 3000;
@@ -72,7 +78,7 @@ export function sceneFor(s, box = WINDSHIELD) {
 
   const hills = /** @type {P2[]} */ ([]), from = Math.floor((e.hdg - 56) / 4) * 4;
   for (let az = from; az <= from + 116; az += 4) {
-    const h = az * RAD, v = Math.tan(hill(((az % 360) + 360) % 360) * RAD), p = c.see([e.x + Math.sin(h) * 1e4, e.y + Math.cos(h) * 1e4, e.z + v * 1e4]);
+    const h = az * RAD, v = Math.tan((ground_ ? skyline(e, az, ground_) : hill(((az % 360) + 360) % 360)) * RAD), p = c.see([e.x + Math.sin(h) * 1e4, e.y + Math.cos(h) * 1e4, e.z + v * 1e4]);
     if (p[2] > 500) hills.push(c.flat(p));
   }
   if (hills.length) hills.push([horizon[2], horizon[3]], [horizon[0], horizon[1]]);
@@ -82,7 +88,7 @@ export function sceneFor(s, box = WINDSHIELD) {
   // Paint only where it can be seen: from 3 km, the stripes are thinner than a pixel.
   if (runway && e.x > -3000 && e.x < L && Math.abs(e.y) < 2000) {
     for (let at = 60; at < L - 60; at += 50) if (at > e.x - 40 && at < e.x + 900 + Math.max(0, -e.x)) { const q = c.polygon(rect(at, at + 30, -0.45, 0.45)); if (q) dashes.push(q); }
-    if (e.x < RUNWAY.aimM + 40) for (const r of PAINT) { const q = c.polygon(r); if (q) paint.push(q); }
+    if (e.x < RUNWAY.aimM + 40) for (const r of paintOf()) { const q = c.polygon(r); if (q) paint.push(q); }
   }
 
   const grid = /** @type {[number, number, number, number][]} */ ([]), gx = Math.round(e.x / 500) * 500, gy = Math.round(e.y / 500) * 500;
@@ -92,7 +98,7 @@ export function sceneFor(s, box = WINDSHIELD) {
   }
 
   let lights = null;
-  if (e.x < RUNWAY.aimM - 20 && e.x > -9000) {
+  if (RUNWAY.papi !== false && e.x < RUNWAY.aimM - 20 && e.x > -9000) {
     const at = c.see([RUNWAY.aimM, W + 28, 0.5]);
     if (at[2] > 20) { const [x, y] = c.flat(at); lights = { x, y, white: papi(s), gap: Math.max(6, (c.k * 9) / at[2]) }; }
   }

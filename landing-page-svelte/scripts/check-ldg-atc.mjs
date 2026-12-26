@@ -2,7 +2,7 @@
 // Run from landing-page-svelte/:  node scripts/check-ldg-atc.mjs
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { clearanceId, frequency, LINES, sayRunway } from '../src/labs/ldg/content/atc.js';
+import { aroundFt, clearanceId, frequency, LINES, sayRunway } from '../src/labs/ldg/content/atc.js';
 import { AIRPORTS } from '../src/labs/shared/world/airports.js';
 import { LESSONS } from '../src/labs/ldg/content/lessons.js';
 import { createRadio, QUIET_FT, secondsOf } from '../src/labs/ldg/lib/radio.js';
@@ -93,6 +93,14 @@ check('the traffic changes from one flight to the next, and nothing repeats unti
 check('going around, the tower answers with the climb', () => {
   const l = LESSONS.find((x) => x.id === 'goAround'), { heard } = listen(l.scenario, { change: l.start, pilot: l.pilot, goAroundFt: l.goAroundFt });
   assert.ok(heard.some((h) => h.id === 'around'), heard.map((h) => h.id).join(' '));
+});
+check('from the practice runway to San José, both 07: no made-up frequency, and a climb above the field', () => {
+  const mroc = AIRPORTS.find((a) => a.id === 'MROC').runway, out = [], r = createRadio((l) => out.push(l?.id ?? null)), base = { ...createInitialState(), radioAlt: 900, vs: -700 };
+  r.begin(HOME); r.tick(base, 0.1); r.begin(mroc);
+  for (let i = 0; i < 200; i++) r.tick({ ...base, touchdown: {}, onGround: true, gs: 60 }, 0.1);
+  assert.ok(out.includes('exit') && !out.includes('vacate'), out.join(' '));
+  r.begin(mroc); for (let i = 0; i < 100; i++) r.tick({ ...base, lever: 1, vs: 1500 }, 0.1);
+  assert.ok(out.includes('around-6000'), out.join(' ')); for (const { runway } of AIRPORTS) assert.ok(aroundFt(runway) - (runway.elevFt ?? 0) >= 2500);
 });
 check('after a pause the interrupted message is said again; a new flight starts clean', () => {
   const out = [], r = createRadio((l) => out.push(l?.id ?? null)), s = { ...createInitialState(), radioAlt: 900, vs: -700 };

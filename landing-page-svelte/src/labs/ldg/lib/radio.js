@@ -38,7 +38,8 @@ export function createRadio(emit, prepare = () => {}, random = Math.random) {
   return {
     /** A new flight. @param {import('../../shared/world/runway.js').Runway} rw runway in use */
     begin(rw) {
-      if (runway?.id !== rw.id) { bag = []; next = null; air = frequency(rw); }
+      if (runway?.id !== rw.id || runway?.lat !== rw.lat) { // San José and the practice runway are both 07
+        bag = []; next = null; air = frequency(rw); }
       runway = { ...rw }; queue = []; current = null; left = 0; wait = 0; opened = around = vacated = false;
     },
     /** After a pause, the interrupted message is said again. */

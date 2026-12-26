@@ -21,7 +21,9 @@
  * @property {number} aoa          angle of attack, deg
  * @property {number} pitch        deg, + nose up
  * @property {number} bank         deg, + right wing down
- * @property {number} hdg          deg
+ * @property {number} hdg          deg; at every airport the runway in use is 90 (see world.js)
+ * @property {number} compass      deg to add to hdg for what the dials show
+ * @property {string} airport      where the flight is
  * @property {number} track        deg
  * @property {number} vs           ft/min, true
  * @property {number} vsiShown     ft/min as the instrument shows it, about 4 s late
@@ -46,14 +48,14 @@
  * @property {boolean} overspeed
  * @property {boolean} flapOverspeed
  * @property {Touchdown|null} touchdown   the latest one; cleared at lift-off and by scenarios
- * @property {null|'hard'|'nose'|'off'|'stallGround'} crashed   the flight is over
+ * @property {null|'hard'|'nose'|'off'|'hill'|'stallGround'} crashed   the flight is over
  */
 
 /** Level at 3,000 ft and 100 kt, heading 090 (scenarios.js trims it). @returns {C172State} */
 export function createInitialState() {
   return {
     t: 0, paused: false, scenario: 'cruise', x: 0, y: 0, alt: 3000, agl: 2955, ias: 100, tas: 104.5, gs: 104.5, fpa: 0, aoa: 2, pitch: 2, bank: 0,
-    hdg: 90, track: 90, vs: 0, vsiShown: 0, turnRate: 0, slip: 0, g: 1, onGround: false, throttle: 0.6, rpm: 2250, flapSel: 0, flaps: 0, trim: -0.5,
+    airport: 'SQ01', compass: 0, hdg: 90, track: 90, vs: 0, vsiShown: 0, turnRate: 0, slip: 0, g: 1, onGround: false, throttle: 0.6, rpm: 2250, flapSel: 0, flaps: 0, trim: -0.5,
     yoke: { pitch: 0, roll: 0 }, rudder: 0, autoRudder: true, brake: 0, wind: { dir: 90, kt: 0 }, baro: 29.92, hdgBug: 90,
     stallWarn: false, stalled: false, overspeed: false, flapOverspeed: false, touchdown: null, crashed: null,
   };

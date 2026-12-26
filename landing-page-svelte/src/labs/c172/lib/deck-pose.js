@@ -31,7 +31,7 @@ export function deckPose(s, out) {
   const a = altAngles(s.alt);
   out.asi = asiAngle(s.ias); out.altHundreds = a.hundreds; out.altThousands = a.thousands; out.altTenThousands = a.tenThousands;
   out.vsi = vsiAngle(s.vsiShown); out.tach = tachAngle(s.rpm);
-  out.horizonPitch = clamp(s.pitch, -28, 28); out.horizonBank = -s.bank; out.card = -s.hdg; out.bug = s.hdgBug - s.hdg;
+  out.horizonPitch = clamp(s.pitch, -28, 28); out.horizonBank = -s.bank; out.card = -s.hdg - (s.compass ?? 0); out.bug = s.hdgBug - s.hdg;
   out.turn = clamp((s.turnRate * 20) / 3, -42, 42); out.ball = clamp(s.slip, -1, 1);
   out.yokePitch = s.yoke.pitch; out.yokeRoll = s.yoke.roll; out.throttle = s.throttle; out.flapLever = s.flapSel; out.flapNeedle = s.flaps; out.trim = s.trim;
   out.rudder = s.rudder; out.rpm = s.rpm;
@@ -42,6 +42,6 @@ export function deckPose(s, out) {
 
 /** Position and attitude of the aeroplane for the camera; h = centre of gravity above the ground, m. */
 export function sampleOf(/** @type {any} */ s, out = { x: 0, y: 0, h: 0, pitch: 0, bank: 0, hdg: 0 }) {
-  out.x = s.x; out.y = s.y; out.h = s.agl * FT + GEAR_M; out.pitch = s.pitch; out.bank = s.bank; out.hdg = s.hdg;
+  out.x = s.x; out.y = s.y; out.h = (s.level ?? s.agl) * FT + GEAR_M; out.pitch = s.pitch; out.bank = s.bank; out.hdg = s.hdg;
   return out;
 }

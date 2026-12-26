@@ -46,6 +46,6 @@
   button[aria-pressed='true'] { background: var(--cyan); color: #06222a; }
   button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   @media (max-width: 760px) and (orientation: portrait) { .tools { top: calc(max(12px, env(safe-area-inset-top)) + 84px); left: 12px; right: 12px; flex-direction: row; justify-content: space-between; } .caption { top: 160px; } .message { max-width: calc(100vw - 24px); padding: 4px 10px; font-size: 13px; } }
-  @media (max-width: 460px) { .help-open span { display: none; } .help-open { min-width: 36px; } .tools .pair { gap: 5px; } }
+  @media (max-width: 460px) { .help-open span { display: none; } .help-open { min-width: 36px; } .tools .pair { gap: 5px; } .tools { flex-wrap: wrap; } .caption { top: 188px; } }
   @media (max-height: 460px) { button { min-height: 34px; padding: 4px 10px; } .caption { top: 60px; } }
 </style>
