@@ -19,7 +19,7 @@
   const leg = $derived(show.leg ? legOf(...show.leg, alt, show.mast ? withMast(terrain?.height ?? null, show.mast) : terrain?.height ?? null, 48).map((p, i, all) => { const [a, b] = /** @type {any} */ (show.leg), n = all.length, q = (/** @type {number} */ k) => [a[0] + ((b[0] - a[0]) * k) / n, -(a[1] + ((b[1] - a[1]) * k) / n)]; return { a: q(i + 0.1), b: q(i + 0.9), ok: p.meets === 'none' }; }) : []);
   /** The lower the floor of a class B, the deeper its blue: as in the relief model. */
   const tint = (/** @type {typeof ZONES[number]} */ z) => { const k = Math.max(0, 1 - z.floor / 6800); return z.cls === 'D' ? undefined : `fill-opacity:${(0.1 + 0.36 * k).toFixed(2)}`; };
-  const me = $derived(planeOf(show, board.dial, board.clock)), plane = $derived(me?.at), holds = $derived(plane && show.holds ? zoneAt(plane, alt)?.id : ''), heading = $derived(me?.hdg ?? 0);
+  const me = $derived(board.me ?? planeOf(show, board.dial, board.clock)), plane = $derived(me?.at), holds = $derived(plane && show.holds ? zoneAt(plane, alt)?.id : ''), heading = $derived(me?.hdg ?? 0);
   /** Lines of the plotter: body, and the triangle of its tip. */
   const lines = $derived(arrowsOf(show, board.dial, board.clock).map(({ a, b, kind }) => { const x = b[0] - a[0], y = a[1] - b[1], d = Math.hypot(x, y) || 1, [u, v] = [x / d, y / d], k = PLAIN.includes(kind) ? 0 : Math.min(17 * m, d * 0.5), q = [b[0] - u * k, -b[1] - v * k], s = Math.min(8 * m, k * 0.5); return { kind, d: `M${a[0]} ${-a[1]}L${q[0]} ${q[1]}`, tip: k ? `M${b[0]} ${-b[1]}L${q[0] - v * s} ${q[1] + u * s}L${q[0] + v * s} ${q[1] - u * s}Z` : '' }; }));
   const size = $derived(Math.max(ROSE, ROSE_PX * m)), few = $derived(size / m < FEW_PX), rose = $derived(show.rose ? paintRose(!!show.mag, few).toDataURL() : '');
@@ -44,6 +44,7 @@
   {#each [...(show.rings ?? []), ...(show.from ? [show.from] : [])] as at (String(at))}<circle class="ring" cx={at[0]} cy={-at[1]} r={(w < 350 ? 9 : 13) * m} />{/each}
   {#if rose && show.rose}<image href={rose} x={show.rose[0] - size} y={-show.rose[1] - size} width={size * 2} height={size * 2} />{/if}
   {#each lines as l, i (i)}<path class="halo" d={l.d} />{#if l.tip}<path class="halo" d={l.tip} />{/if}<path class="line {l.kind}" class:under={l.kind === 'route' && show.wind} d={l.d} />{#if l.tip}<path class="tip {l.kind}" d={l.tip} />{/if}{/each}
+  {#if board.track.length > 1}{@const d = `M${[...board.track, ...(board.me ? [board.me.at] : [])].map(([e, n]) => `${e} ${-n}`).join('L')}`}<path class="halo" {d} /><path class="line track" {d} />{/if}
   {#if rose && few && show.rose}<image href={paintFigures().toDataURL()} x={show.rose[0] - size} y={-show.rose[1] - size} width={size * 2} height={size * 2} />{/if}
   {#each leg as p, i (i)}<path class="leg" class:bad={!p.ok} d="M{p.a.join(' ')}L{p.b.join(' ')}" />{/each}
   {#if to && show.from}<path class="ruler" d="M{show.from[0]} {-show.from[1]}L{to[0]} {-to[1]}" />{/if}

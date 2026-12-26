@@ -55,6 +55,7 @@ function pointsOf(p, lab, kind, id) {
     case 'wx.lesson': return p.wx.own[id] ? LESSON : 0;
     case 'wx.grade': return GRADE[p.wx.best[id]] ?? 0;
     case 'chart.lesson': return p.chart.own[id] ? LESSON : 0;
+    case 'chart.grade': return GRADE[p.chart.flights[id]] ?? 0;
     case 'e6b.task': return p.e6b.done[id] ? TASK : 0;
     default: return 0;
   }

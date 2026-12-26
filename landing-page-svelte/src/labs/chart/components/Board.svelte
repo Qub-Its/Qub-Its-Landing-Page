@@ -23,7 +23,7 @@
   // ---- Moving ----
   let trip = 0;
   const stop = () => { cancelAnimationFrame(trip); trip = 0; };
-  const move = (/** @type {typeof view} */ v) => { stop(); used = true; view = v; };
+  const move = (/** @type {typeof view} */ v, keep = false) => { stop(); used = true; if (!keep) board.follow = false; view = v; };
   function go(/** @type {typeof view} */ to, ms = 1100) {
     stop(); const from = view; if (calm) { view = to; return; }
     const start = performance.now(), step = (/** @type {number} */ now) => { const k = Math.min(1, Math.max(0, (now - start) / ms)); view = between(from, to, k); trip = k < 1 ? requestAnimationFrame(step) : 0; };
@@ -53,6 +53,7 @@
   }
   /** Zoom that keeps the place under the pointer. */
   function near(/** @type {number} */ k, /** @type {number} */ x, /** @type {number} */ y) {
+    if (board.follow) { move(zoom(view, k), true); return; }
     const at = pick(x, y), v = zoom(view, k), s = 1 - v.dist / view.dist;
     move(at && inside(at) ? limit({ ...v, e: v.e + (at[0] - view.e) * s, n: v.n + (at[1] - view.n) * s }) : v);
   }
@@ -69,7 +70,7 @@
   function key(/** @type {KeyboardEvent} */ e) {
     const s = e.shiftKey && solid, act = /** @type {Record<string, () => void>} */ ({
       ArrowLeft: () => move(s ? turn(view, -10, 0) : pan(shownNow(), 60, 0, h)), ArrowRight: () => move(s ? turn(view, 10, 0) : pan(shownNow(), -60, 0, h)), ArrowUp: () => move(s ? turn(view, 0, 6) : pan(shownNow(), 0, 60, h)), ArrowDown: () => move(s ? turn(view, 0, -6) : pan(shownNow(), 0, -60, h)),
-      '+': () => move(zoom(view, 1.3)), '=': () => move(zoom(view, 1.3)), '-': () => move(zoom(view, 1 / 1.3)), Enter: () => tap(w / 2, h / 2), ' ': () => tap(w / 2, h / 2),
+      '+': () => move(zoom(view, 1.3), true), '=': () => move(zoom(view, 1.3), true), '-': () => move(zoom(view, 1 / 1.3), true), Enter: () => tap(w / 2, h / 2), ' ': () => tap(w / 2, h / 2),
     })[e.key];
     if (act) { e.preventDefault(); act(); }
   }
@@ -97,18 +98,23 @@
   $effect(() => { model?.run(solid && !document.hidden); });
   $effect(() => { if (w && h) model?.resize(w, h); });
   $effect(() => { model?.look(view); });
-  $effect(() => { model?.set({ show: board.show, alt: board.alt, dial: board.dial, clock: board.clock, marks: board.marks, to: board.to }, board.low, calm); });
+  $effect(() => { model?.set({ show: board.show, alt: board.alt, dial: board.dial, clock: board.clock, marks: board.marks, to: board.to, me: board.me, track: board.track, near: board.follow }, board.low, calm); });
 
   // On a flight seen from behind, the view goes with the aeroplane.
   $effect(() => { const { trip } = board.show, at = trip?.chase && solid && board.clock > 0 ? planeOf(board.show, 0, board.clock)?.at : null; if (at) untrack(() => { stop(); view = limit({ ...view, e: at[0], n: at[1] }); }); });
 
+  // On a graded flight it also turns with it, softly; on the flat chart north stays up.
+  $effect(() => { const { me, follow } = board; if (me && follow) untrack(() => { if (trip) return; const d = ((me.hdg - view.yaw + 540) % 360) - 180; view = limit({ ...view, e: me.at[0], n: me.at[1], yaw: view.yaw + d * 0.06 }); }); });
+  /** To the aeroplane and with it, or the whole route from above. */
+  export function chase(on = true) { const { me } = board; board.follow = on; if (on && me) go(limit({ e: me.at[0], n: me.at[1], dist: fit(17000), yaw: me.hdg, pitch: 44 }), 900); else frame([...(board.show.rings ?? []), ...(me ? [me.at] : [])]); }
+
   /** How to move, until the first touch. On a phone it gives way to the names of the lines. */
-  const hint = $derived(solid && status === 'ready' && !used && !((w <= 620 || h <= 420) && (board.marks.length || board.show.lines || board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip)));
+  const hint = $derived(solid && status === 'ready' && !used && !((w <= 620 || h <= 420) && (board.marks.length || board.show.lines || board.show.grid || board.show.bare || board.show.rose || board.show.route || board.show.trip || board.me)));
 
   // ---- Names over the drawing ----
   /** Beside the aeroplane: its altitude, and where each airspace over it begins or ends. Only with a few volumes, where they can be read. */
   const heights = $derived.by(() => {
-    const { plane, leg, zones, mast, route, bare } = board.show, at = plane ?? leg?.[0]; if (!at || route || bare) return [];
+    const { plane, leg, zones, mast, route, bare } = board.show, at = plane ?? leg?.[0]; if (board.me) return [{ at: board.me.at, ft: solid ? board.alt : NaN, text: feet(Math.round(board.alt / 10) * 10)[lang], tone: 'me' }]; if (!at || route || bare) return [];
     const runs = /** @type {{ at: Metres, ft: number, text: string, tone: string }[]} */ ([]);
     if (leg) {
       const all = legOf(...leg, board.alt, mast ? withMast(terrain?.height ?? null, mast) : terrain?.height ?? null, 48);
@@ -145,13 +151,14 @@
 <div class="table" bind:this={host} role="application" aria-label={t.board} tabindex="0" onpointerdown={down} onpointermove={moved} onpointerup={up} onpointercancel={() => { spin = null; fingers.cancel(); }} oncontextmenu={(e) => e.preventDefault()} onkeydown={key} onfocus={() => { focused = !!host?.matches(':focus-visible'); }} onblur={() => { focused = false; }}>
   <canvas bind:this={canvas} class:off={!solid || status !== 'ready'}></canvas>
   {#if !solid && w && h}<Flat view={shown} {w} {h} {terrain} />{/if}
-  {#each tags as x (x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:left={'left' in x && x.left} class:big={'big' in x} style:transform="translate({x.x}px, {x.y + ('off' in x ? x.off : 0)}px) translate({'tone' in x ? ('left' in x && x.left ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
+  {#each tags as x ('tone' in x && x.tone === 'me' ? 'me' : x.text + x.at)}<span class="tag {'tone' in x ? `at ${x.tone}` : ''}" class:left={'left' in x && x.left} class:big={'big' in x} style:transform="translate({x.x}px, {x.y + ('off' in x ? x.off : 0)}px) translate({'tone' in x ? ('left' in x && x.left ? 'calc(-100% - 30px)' : '14px') : '-50%'}, -50%)">{x.text}</span>{/each}
   {#if focused}<i class="cross" aria-hidden="true"></i>{/if}
   {#if solid && status === 'loading'}<p class="wait" role="status">{t.loading3d}</p>{/if}
 </div>
 {#if !solid && w > 620}<Cut {t} {lang} {terrain} />{/if}
 <div class="notes">{#if solid}<p>{t.scaleNote}</p>{:else if status === 'none'}<p>{t.noModel}</p>{/if}{#if hint}<p>{touch ? t.howTouch : t.how}</p>{/if}</div>
 {#if solid && status === 'ready'}<button type="button" class="north" onclick={() => go({ ...view, yaw: 0 }, 600)} aria-label={t.north} title={t.north}><svg viewBox="-20 -20 40 40" width="34" height="34" aria-hidden="true" style:transform="rotate({-view.yaw}deg)"><path d="M0-15L6 2H-6Z" fill="#ff6a5a" /><path d="M0 15L6 2H-6Z" fill="#dfe8ee" /></svg></button>{/if}
+{#if board.me}<button type="button" class="with" aria-pressed={board.follow} onclick={() => chase(!board.follow)} aria-label={t.follow} title={t.follow}><svg viewBox="-16 -15 32 30" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M0-13C1.6-13 2-10 2-7L2-4L15-1.5L15 2L2 2L1.3 9L5.5 11L5.5 13L0 12.4L-5.5 13L-5.5 11L-1.3 9L-2 2L-15 2L-15-1.5L-2-4L-2-7C-2-10-1.6-13 0-13Z" /></svg></button>{/if}
 <div class="tools" role="group" aria-label={t.tools}>
   <button type="button" onclick={() => onflat(!flat)} disabled={status === 'none'} aria-pressed={!flat && status !== 'none'}>3D</button>
   {#if solid}<button type="button" onclick={() => go(turn(view, 45, 0), 500)} aria-label={t.turn} title={t.turn}>↻</button><button type="button" onclick={() => go({ ...view, pitch: view.pitch > 65 ? 45 : view.pitch > 35 ? 24 : 88 }, 500)} aria-label={t.tilt} title={t.tilt}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 17L8 11H21L16 17ZM12 3V7M9.5 5L12 2.5L14.5 5" /></svg></button>{/if}
@@ -167,6 +174,7 @@
   .notes { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 74px); display: grid; justify-items: start; gap: 4px; pointer-events: none; } .notes p { margin: 0; padding: 3px 9px; border-radius: 7px; background: #0b0f12d9; font-size: 13px; }
   .wait { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 8px; background: #0b0f12d9; font-size: 14px; pointer-events: none; } .wait { bottom: 50%; }
   .north { position: absolute; right: 10px; top: 10px; width: 44px; padding: 0 !important; display: grid; place-items: center; background: #0b0f12d9 !important; border-radius: 50% !important; }
+  .with { position: absolute; right: 10px; top: 62px; width: 44px; padding: 0 !important; display: grid; place-items: center; } .with:not([aria-pressed='true']) { background: #0b0f12e0 !important; }
   .tools { position: absolute; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; } .tools button { width: 44px; padding: 0; font-size: 17px; } .tools button:not([aria-pressed='true']) { background: #0b0f12e0; }
   @media (max-width: 620px) and (orientation: portrait), (max-height: 460px) { .tools { flex-direction: row; } .notes p { font-size: 12px; } }
   @media (max-width: 350px) { .notes p + p { display: none; } }

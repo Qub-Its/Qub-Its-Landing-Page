@@ -35,6 +35,9 @@ export const BADGES = [
   { id: 'avionics', icon: 'G', lab: 'g1000', es: ['Cabina de cristal', 'Termina el curso G1000'], en: ['Glass cockpit', 'Finish the G1000 course'], at: (c) => all(c, 'g1000', 'task') },
   { id: 'streak', icon: '10', lab: 'e6b', es: ['Diez seguidos', 'Resuelve diez problemas seguidos del E6B'], en: ['Ten in a row', 'Solve ten E6B problems in a row'], at: ({ p }) => [Math.min(10, p.practice.best), 10] },
   { id: 'weather', icon: '☁\uFE0E', lab: 'wx', es: ['Ojo al cielo', 'Consigue nota A o B en los ocho vuelos del curso de meteorología'], en: ['Eye on the sky', 'Get grade A or B in the eight flights of the weather course'], at: ({ p }) => [ITEMS.wx.grade.filter((id) => pass(p.wx.best[id])).length, ITEMS.wx.grade.length] },
+  { id: 'chartwork', icon: 'N', lab: 'chart', es: ['Carta en mano', 'Termina sin ayuda las ocho lecciones de cartas de navegación'], en: ['Chart in hand', 'Finish the eight navigation chart lessons without help'], at: (c) => all(c, 'chart', 'lesson') },
+  { id: 'fix', icon: '⌖', lab: 'chart', es: ['Sé dónde estoy', 'Encuéntrate en la carta y llega a Gillespie con nota A o B'], en: ['I know where I am', 'Find yourself on the chart and reach Gillespie with grade A or B'], at: ({ p }) => yes(pass(p.chart.flights.where)) },
+  { id: 'navigator', icon: '✦', lab: 'chart', es: ['Navegante', 'Haz los cuatro vuelos de cartas con nota A o B'], en: ['Navigator', 'Fly the four chart flights with grade A or B'], at: ({ p }) => [ITEMS.chart.grade.filter((id) => pass(p.chart.flights[id])).length, ITEMS.chart.grade.length] },
   { id: 'allround', icon: '◎', lab: null, es: ['Piloto completo', 'Gana puntos en todos los simuladores'], en: ['All-round pilot', 'Earn points in every simulator'], at: ({ best }) => [LABS.filter((lab) => Object.keys(best).some((k) => k.startsWith(`${lab}.`))).length, LABS.length] },
 ];
 /** @param {Ctx} c @returns {string[]} */

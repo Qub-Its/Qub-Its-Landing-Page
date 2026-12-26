@@ -1,6 +1,7 @@
 // Checks the machinery of the navigation chart course: places on the board, airspace, camera, games and progress.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { AIRPORT } from '../src/labs/chart/content/places.js';
 import { ZONES } from '../src/labs/chart/data/airspace.js';
@@ -8,7 +9,10 @@ import { classAt, clip, legOf, meets, withMast, zonesOver } from '../src/labs/ch
 import { between, FAR, FLATTEST, HOME, limit, metresPerPx, NEAR, pan, turn, zoom } from '../src/labs/chart/lib/camera.js';
 import { COLS, EAST, EDITION, formatLatLon, inside, milesBetween, NORTH, ROWS, SOUTH, toLatLon, toMetres, WEST } from '../src/labs/chart/lib/geo.js';
 import { ahead, arrowsOf, bearing, beside, deg3, drift, magnetic, navlog, planeOf, turnTo } from '../src/labs/chart/lib/plotter.js';
-import { loadProgress, saveLesson } from '../src/labs/chart/lib/progress.js';
+import { createTerrain, SIZE } from '../src/labs/shared/world/terrain.js';
+import { FLIGHTS, SIGHT_NM, SIGHTS } from '../src/labs/chart/content/flights.js';
+import { advance, around, divert, gradeOf, LIMITS, offRoute, pending, review, takeOff, warning } from '../src/labs/chart/lib/flight.js';
+import { loadProgress, saveFlight, saveLesson } from '../src/labs/chart/lib/progress.js';
 import { describe, isRight, makeRound, RULES } from '../src/labs/chart/lib/rounds.js';
 
 const data = join(import.meta.dirname, '../src/labs/chart/data');
@@ -64,9 +68,9 @@ check('every game gives its number of questions, each with an answer that is rig
 });
 check('progress: help finishes the lesson without points, points are never lost, bad data is ignored', () => {
   const box = new Map(), storage = /** @type {any} */ ({ getItem: (/** @type {string} */ k) => box.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => box.set(k, v) });
-  let p = saveLesson(loadProgress(storage), 'scale', false, storage); assert.deepEqual(p, { done: { scale: true }, own: {} });
-  p = saveLesson(p, 'scale', true, storage); p = saveLesson(p, 'scale', false, storage); assert.deepEqual(loadProgress(storage), { done: { scale: true }, own: { scale: true } });
-  for (const bad of ['{', 'null', '[]', '{"done":7,"own":{"a":1}}']) assert.deepEqual(loadProgress(/** @type {any} */ ({ getItem: () => bad })), { done: {}, own: {} });
+  let p = saveLesson(loadProgress(storage), 'scale', false, storage); assert.deepEqual(p, { done: { scale: true }, own: {}, flights: {} });
+  p = saveLesson(p, 'scale', true, storage); p = saveLesson(p, 'scale', false, storage); assert.deepEqual(loadProgress(storage), { done: { scale: true }, own: { scale: true }, flights: {} });
+  for (const bad of ['{', 'null', '[]', '{"done":7,"own":{"a":1}}']) assert.deepEqual(loadProgress(/** @type {any} */ ({ getItem: () => bad })), { done: {}, own: {}, flights: {} });
 });
 check('a mast counts until 500 ft over its tip, and only near it', () => { const m = { at: AIRPORT.SEE.at, ft: 2000 }, h = withMast(null, m); near(h(...m.at), 2500 * 0.3048, 1e-6); assert.equal(h(m.at[0] + 1000, m.at[1]), 0); });
 check('courses are measured from true north, clockwise, and said in three figures', () => {
@@ -81,6 +85,54 @@ check('the wind triangle closes: with the heading of the log, the drift ends at 
 });
 check('an aeroplane under way is where the clock says, and stops at the end', () => {
   const leg = /** @type {[[number, number], [number, number]]} */ ([[0, 0], [0, 18520]]), show = { trip: { leg, gs: 120 } }; near(planeOf(show, 0, 2.5)?.at[1] ?? 0, 9260, 1e-6); near(planeOf(show, 0, 60)?.at[1] ?? 0, 18520, 1e-6); assert.equal(planeOf({}, 0, 0), null); assert.deepEqual(arrowsOf(show, 0).map((x) => x.kind), ["route", "beam"]);
+});
+
+/** Relief of the board, read from its picture without a browser: 8 bits RGB, as in check-airports. */
+function picture(id) {
+  const b = readFileSync(new URL(`../src/labs/shared/world/terrain/${id.toLowerCase()}.png`, import.meta.url)), idat = [];
+  for (let at = 8; at < b.length;) { const len = b.readUInt32BE(at); if (b.toString('latin1', at + 4, at + 8) === 'IDAT') idat.push(b.subarray(at + 8, at + 8 + len)); at += len + 12; }
+  assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20), b[24], b[25]], [SIZE, SIZE, 8, 2]);
+  const raw = inflateSync(Buffer.concat(idat)), row = SIZE * 3, px = new Uint8Array(row * SIZE);
+  for (let y = 0; y < SIZE; y++) { assert.equal(raw[y * (row + 1)], 2); for (let x = 0; x < row; x++) px[y * row + x] = raw[y * (row + 1) + 1 + x] + (y ? px[(y - 1) * row + x] : 0); }
+  return createTerrain(px, 3, id);
+}
+const ground = picture('KSAN').height;
+/** Flies a flight: `aim` sets the heading at every step. @param {any} f @param {any} s @param {(s: any) => void} aim @param {(e: any, s: any) => void} [answer] */
+function flyOut(f, s, aim, answer = (e, q) => { if (e.kind === 'divert') divert(q, e.to.at); if (e.kind === 'pick') q.eta = q.t + e.make(q).min; if (e.kind === 'fix') { q.fixes.push({ at: q.at, real: q.at, nm: 0 }); q.legT = q.t; if (q.fixes.length === 1) q.eta = q.t + 20; } }) {
+  for (let i = 0; i < 4000 && !s.end; i++) { aim(s); advance(f, s, 0.05, ground); const e = pending(f, s); if (e) { answer(e, s); s.fired++; } } return s;
+}
+const steer = (/** @type {any} */ f, /** @type {any} */ w) => (/** @type {any} */ s) => { s.want.alt = f.alt; s.want.hdg = navlog({ from: s.at, to: s.legs[s.leg + 1], tas: f.tas, wdir: w.dir, wspd: w.kt, gph: 1 }).mh; };
+check('a flight flown well gets an A, over the real relief and from every start', () => {
+  const out = []; for (const f of FLIGHTS) for (const from of f.starts ?? [undefined]) { const s = flyOut(f, takeOff(f, from), steer(f, f.real)); assert.equal(s.end, 'there', f.id); assert.equal(s.fired, f.events.length, `${f.id}: something never happened`); assert.equal(gradeOf(f, s), 'A', `${f.id} ${JSON.stringify(review(f, s))}`); assert.ok(s.t < f.max - 5); out.push(`${f.id} ${s.t.toFixed(0)} min`); }
+  return out.join(', ');
+});
+check('the plan is enough when the forecast is right, and not when it is wrong', () => {
+  for (const id of ['first', 'plans', 'gust']) {
+    const f = /** @type {any} */ (FLIGHTS.find((x) => x.id === id)); let leg = -1, w = f.forecast; const s = flyOut(f, takeOff(f), (q) => { if (q.leg !== leg) { leg = q.leg; steer(f, w)(q); } });
+    if (id === 'gust') assert.ok(s.route > LIMITS.route, 'the wind has to be noticed'); else assert.equal(gradeOf(f, s), 'A', id);
+  }
+});
+check('faults cost what the page says', () => {
+  const [first, gust] = FLIGHTS, good = () => flyOut(first, takeOff(first), steer(first, first.real));
+  const bad = good(); bad.faults.plan = 2; assert.equal(gradeOf(first, bad), 'B'); bad.route = 2; assert.equal(gradeOf(first, bad), 'C'); bad.tall = 300; assert.equal(gradeOf(first, bad), 'D');
+  const high = flyOut(gust, takeOff(gust), (q) => { steer(gust, gust.real)(q); q.want.alt = 4500; }); assert.ok(high.zoned); assert.equal(review(gust, high).find((r) => r.key === 'zone')?.cost, 2);
+  const low = flyOut(first, takeOff(first), (q) => { steer(first, first.real)(q); q.want.alt = 1000; }); assert.equal(low.end, 'ground'); assert.equal(gradeOf(first, low), 'D');
+  const s = takeOff(gust); s.at = /** @type {any} */ ([28400, 15000]); s.alt = 3000; s.want = { hdg: 90, alt: 3000 }; assert.equal(warning(gust, s, ground), ''); s.want.alt = 1000; s.alt = 1500; assert.equal(warning(gust, s, ground), 'ground');
+  const out = flyOut(first, takeOff(first), (q) => { q.want.hdg = 80; q.want.alt = 6500; }); assert.equal(out.end, 'out');
+});
+check('questions of the plan: the right answer is among different ones, and the lines of the log fit', () => {
+  for (const f of FLIGHTS) for (const q of f.plan) { for (const l of /** @type {const} */ (['es', 'en'])) { assert.equal(new Set(q.pick.map((o) => o[l])).size, q.pick.length, `${f.id}: ${q.ask[l]}`); assert.ok(q.ask[l].length < 330 && q.why[l].length < 330); } }
+  const [a, , , d] = FLIGHTS, zones = new Set(); for (let k = 0; k <= 40; k++) { const g = /** @type {any} */ (FLIGHTS[1]), p = g.legs[k < 20 ? 0 : 1], q = g.legs[k < 20 ? 1 : 2], x = (k % 20) / 20, at = /** @type {any} */ ([p[0] + (q[0] - p[0]) * x, p[1] + (q[1] - p[1]) * x]); for (const z of zonesOver(at)) if (z.cls === 'B') zones.add(z.floor); assert.ok(ground(...at) / 0.3048 < 2100); } assert.equal(Math.min(...zones), 3800);
+  // The odd and even rule of both straight flights, and Gillespie as the nearest airport when Ramona closes.
+  for (const f of [a, d]) { const mc = magnetic(bearing(f.legs[0], f.legs[1])); assert.ok(mc >= 180 && mc < 360); assert.equal(f.alt, 4500); }
+  const line = Array.from({ length: 41 }, (_, i) => ahead(AIRPORT.SEE.at, bearing(AIRPORT.SEE.at, AIRPORT.RNM.at), (milesBetween(AIRPORT.SEE.at, AIRPORT.RNM.at) * i) / 40)); for (const alt of [3000, 4500]) assert.ok(line.some((p) => classAt(p, alt) === 'B')); assert.equal(Math.min(...line.flatMap((p) => zonesOver(p).filter((z) => z.cls === 'B').map((z) => z.floor))), 1800);
+});
+check('when lost there is always enough to see, and the sights turn with the nose', () => {
+  const f = FLIGHTS[2]; for (const from of f.starts ?? []) { const s = takeOff(f, from), n = around(s, SIGHTS, SIGHT_NM); assert.ok(n.length >= 3, String(from)); assert.ok(milesBetween(from, f.legs[1]) > 6); }
+  const s = { ...takeOff(f, [0, 0]), hdg: 90 }; const [q] = around(s, [{ at: /** @type {[number, number]} */ ([0, 9260]) }], 8); near(q.side, -90, 1e-6); near(q.nm, 5, 1e-6); near(offRoute([1852, 5000], [0, 0], [0, 9000]), 1, 1e-6);
+});
+check('the best grade of a flight stays', () => {
+  const m = new Map(), st = /** @type {any} */ ({ getItem: (/** @type {string} */ k) => m.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => m.set(k, v) }); let p = saveFlight(loadProgress(st), 'first', 'B', st); p = saveFlight(p, 'first', 'D', st); assert.equal(p.flights.first, 'B'); p = saveFlight(saveLesson(p, 'scale', true, st), 'first', 'A', st); assert.deepEqual(loadProgress(st), { done: { scale: true }, own: { scale: true }, flights: { first: 'A' } });
 });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

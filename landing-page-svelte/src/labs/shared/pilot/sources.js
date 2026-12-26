@@ -48,7 +48,7 @@ const WEATHER = {
   clean: (/** @type {any} */ o) => ({ done: flags(o?.done), own: flags(o?.own), best: letters(o?.best), streak: num(o?.streak) ? o.streak : 0 }),
   merge: (/** @type {any} */ a, /** @type {any} */ b) => ({ done: union(a.done, b.done), own: union(a.own, b.own), best: join(a.best, b.best, best), streak: Math.max(a.streak, b.streak) }),
 };
-const LESSONS = { clean: (/** @type {any} */ o) => ({ done: flags(o?.done), own: flags(o?.own) }), merge: (/** @type {any} */ a, /** @type {any} */ b) => ({ done: union(a.done, b.done), own: union(a.own, b.own) }) };
+const LESSONS = { clean: (/** @type {any} */ o) => ({ done: flags(o?.done), own: flags(o?.own), flights: letters(o?.flights) }), merge: (/** @type {any} */ a, /** @type {any} */ b) => ({ done: union(a.done, b.done), own: union(a.own, b.own), flights: join(a.flights, b.flights, best) }) };
 
 /** Name of each source → its key and its shape. */
 export const SOURCES = {
